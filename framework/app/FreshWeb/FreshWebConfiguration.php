@@ -113,7 +113,7 @@ final readonly class FreshWebConfiguration
             }
             [$manifest, $manifestHash, $manifestState] = self::json($directory.'/runtime-admission.json');
             $admission = RuntimeAdmission::fromConfiguration($manifest);
-            if (! in_array($admission->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5', 'vacation-requests-v7', 'vacation-planning-v8', 'contract-account-v9'], true)
+            if (! in_array($admission->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5', 'vacation-requests-v7', 'vacation-planning-v8', 'contract-account-v9', 'contract-balance-v10'], true)
                 || $admission->path !== $directory.'/application.sqlite') {
                 throw new RuntimeException;
             }

@@ -37,7 +37,7 @@ final class VacationWorkflowUpgradeFiles
     private function prefix(): string
     {
         return match ($this->targetVersion) {
-            7 => 'vacation-v7-', 8 => 'vacation-v8-', 9 => 'contract-v9-',
+            7 => 'vacation-v7-', 8 => 'vacation-v8-', 9 => 'contract-v9-', 10 => 'contract-v10-',
         };
     }
 
@@ -202,7 +202,8 @@ final class VacationWorkflowUpgradeFiles
         $fixed = ['setup-operator.lock','setup-closed', $this->stateName(), $this->receiptName(), $this->channelsName(),
             ...$this->metadataNames(), ...array_map($this->stageName(...),$this->metadataNames())];
         if ($this->targetVersion >= 8) { $fixed = [...$fixed, self::STATE, 'device-rebind.pending']; }
-        if ($this->targetVersion === 9) { $fixed[] = 'vacation-v8-upgrade.json'; }
+        if ($this->targetVersion >= 9) { $fixed[] = 'vacation-v8-upgrade.json'; }
+        if ($this->targetVersion === 10) { $fixed[] = 'contract-v9-upgrade.json'; }
         if (!in_array($name,$fixed,true)) {
             throw new RuntimeException('Only a fixed cohort filename is supported.');
         }

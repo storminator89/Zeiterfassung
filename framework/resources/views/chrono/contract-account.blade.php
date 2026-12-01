@@ -11,7 +11,9 @@
     };
     $dateTime = static fn (int $epoch): string => (new DateTimeImmutable('@'.$epoch))
         ->setTimezone(new DateTimeZone('Europe/Berlin'))->format('Y-m-d H:i T');
-    $url = static fn (int $number): string => 'contract_account.php?'.http_build_query(['user_id' => $account['subject']['id'], 'page' => $number]);
+    $url = static fn (int $termsPage, int $entriesPage): string => 'contract_account.php?'.http_build_query([
+        'user_id' => $account['subject']['id'], 'page' => $termsPage, 'ledger_page' => $entriesPage,
+    ]);
 @endphp
 <div class="container mx-auto px-4 py-8">
     <header class="page-header mb-4 d-flex flex-wrap gap-3 justify-content-between align-items-center">
@@ -45,7 +47,12 @@
                 @if ($account['subject']['id'] === $account['id'] && app('router')->has('chrono.contract-preview'))
                     <form method="post" action="contract_time_preview.php">
                         @csrf
-                        <button class="btn btn-outline-primary" type="submit" name="use_opening" value="1">{{ $copy['opening_preview'] }}</button>
+                        @if ($account['ledger'] !== null)
+                            <input type="hidden" name="use_opening" value="1">
+                            <button class="btn btn-outline-primary" type="submit" name="month" value="{{ $todayMonth }}">{{ $copy['current_preview'] }}</button>
+                        @else
+                            <button class="btn btn-outline-primary" type="submit" name="use_opening" value="1">{{ $copy['opening_preview'] }}</button>
+                        @endif
                     </form>
                 @endif
             @else
@@ -78,7 +85,7 @@
         </div>
     </section>
     @if ($account['history']['entries'] !== [])
-        <section class="card">
+        <section class="card mb-4">
             <div class="card-header"><h2 class="card-title">{{ $copy['terms_history'] }}</h2></div>
             <div class="table-responsive">
                 <table class="table table-vcenter mb-0">
@@ -98,11 +105,14 @@
             </div>
             @if ($historyPage > 1 || $account['history']['more'])
                 <div class="card-footer d-flex gap-3">
-                    @if ($historyPage > 1)<a href="{{ $url($historyPage - 1) }}">{{ $copy['newer'] }}</a>@endif
-                    @if ($account['history']['more'])<a href="{{ $url($historyPage + 1) }}">{{ $copy['older'] }}</a>@endif
+                    @if ($historyPage > 1)<a href="{{ $url($historyPage - 1, $ledgerPage) }}">{{ $copy['newer'] }}</a>@endif
+                    @if ($account['history']['more'])<a href="{{ $url($historyPage + 1, $ledgerPage) }}">{{ $copy['older'] }}</a>@endif
                 </div>
             @endif
         </section>
+    @endif
+    @if ($account['ledger'] !== null)
+        @include('chrono.partials.contract-balance-entries')
     @endif
 </div>
 @endsection

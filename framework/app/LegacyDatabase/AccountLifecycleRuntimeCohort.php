@@ -72,7 +72,7 @@ final class AccountLifecycleRuntimeCohort
     /** A cohort is unavailable while an explicit offline vacation upgrade is fenced. */
     public static function requireNoVacationUpgrade(string $directory): void
     {
-        foreach (['vacation-v7-upgrade.json', 'vacation-v8-upgrade.json', 'contract-v9-upgrade.json'] as $name) {
+        foreach (['vacation-v7-upgrade.json', 'vacation-v8-upgrade.json', 'contract-v9-upgrade.json', 'contract-v10-upgrade.json'] as $name) {
             $fence = $directory.'/'.$name;
             clearstatcache(true, $fence);
             if (@lstat($fence) !== false || is_link($fence)) {

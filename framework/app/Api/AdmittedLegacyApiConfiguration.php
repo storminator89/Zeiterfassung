@@ -53,7 +53,7 @@ final readonly class AdmittedLegacyApiConfiguration implements JsonSerializable
             throw new LogicException('The complete fresh profile, shared budget and existing key metadata are required.');
         }
         $database = RuntimeAdmission::fromConfiguration($manifest);
-        if (! in_array($database->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5', 'vacation-requests-v7', 'vacation-planning-v8', 'contract-account-v9'], true)) {
+        if (! in_array($database->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5', 'vacation-requests-v7', 'vacation-planning-v8', 'contract-account-v9', 'contract-balance-v10'], true)) {
             throw new LogicException('The admitted V4 or V5 API database profile is required.');
         }
         $v5 = $database->isGenerationBoundAccountProfile();

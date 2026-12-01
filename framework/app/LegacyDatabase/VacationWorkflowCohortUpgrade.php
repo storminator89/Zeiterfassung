@@ -4,6 +4,7 @@ namespace App\LegacyDatabase;
 
 use App\Api\ExistingApiKeyAdmission;
 use App\Chrono\ContractAccountSchema;
+use App\Chrono\ContractBalanceSchema;
 use App\FreshWeb\FreshWebLdapSyncProfile;
 use App\Ldap\LdapSyncFileSources;
 use App\Terminal\ExistingTerminalRootAdmission;
@@ -21,7 +22,7 @@ final class VacationWorkflowCohortUpgrade
     public function __construct(private readonly OfflineFiles $files,private readonly array $mapping,
         private readonly array $forbiddenRoots,private readonly int $targetVersion = 7)
     {
-        if (!in_array($targetVersion, [7, 8, 9], true)) {
+        if (!in_array($targetVersion, [7, 8, 9, 10], true)) {
             throw new RuntimeException('Unknown offline upgrade target.');
         }
     }
@@ -40,8 +41,11 @@ final class VacationWorkflowCohortUpgrade
             if ($this->targetVersion >= 8 && ($cohort->exists(VacationWorkflowUpgradeFiles::STATE) || $cohort->exists('device-rebind.pending'))) {
                 throw new RuntimeException('A prior vacation or device recovery is still pending.');
             }
-            if ($this->targetVersion === 9 && $cohort->exists('vacation-v8-upgrade.json')) {
+            if ($this->targetVersion >= 9 && $cohort->exists('vacation-v8-upgrade.json')) {
                 throw new RuntimeException('The V8 upgrade is still pending.');
+            }
+            if ($this->targetVersion === 10 && $cohort->exists('contract-v9-upgrade.json')) {
+                throw new RuntimeException('The V9 upgrade is still pending.');
             }
             $upgrade=$this->upgrade();
             if ($cohort->exists($cohort->receiptName()) && !$cohort->exists($cohort->stateName())) {
@@ -72,7 +76,8 @@ final class VacationWorkflowCohortUpgrade
             $snapshot=$this->files->snapshot($plan['old_manifest']['path']);
             $configuration=$this->files->readWriteConfiguration($plan['old_manifest']['path'],$snapshot);
             $configuration['name'] = match ($this->targetVersion) {
-                7 => 'chrono_offline_vacation_v7', 8 => 'chrono_offline_vacation_v8', 9 => 'chrono_offline_contract_v9',
+                7 => 'chrono_offline_vacation_v7', 8 => 'chrono_offline_vacation_v8',
+                9 => 'chrono_offline_contract_v9', 10 => 'chrono_offline_contract_v10',
             };
             $pdo=$connection=null;
             try {
@@ -307,34 +312,35 @@ final class VacationWorkflowCohortUpgrade
 
     private function upgrade(): VacationWorkflowV7Upgrade|VacationPlanningV8Upgrade
     {
-        return $this->targetVersion >= 8 ? new VacationPlanningV8Upgrade($this->mapping, $this->targetVersion === 9) : new VacationWorkflowV7Upgrade($this->mapping);
+        return $this->targetVersion >= 8 ? new VacationPlanningV8Upgrade($this->mapping, $this->targetVersion) : new VacationWorkflowV7Upgrade($this->mapping);
     }
 
     private function oldProfile(): string
     {
         return match ($this->targetVersion) {
-            7 => 'account-lifecycle-v5', 8 => VacationSchema::PROFILE, 9 => PlanningSchema::PROFILE,
+            7 => 'account-lifecycle-v5', 8 => VacationSchema::PROFILE, 9 => PlanningSchema::PROFILE, 10 => ContractAccountSchema::PROFILE,
         };
     }
 
     private function newProfile(): string
     {
         return match ($this->targetVersion) {
-            7 => VacationSchema::PROFILE, 8 => PlanningSchema::PROFILE, 9 => ContractAccountSchema::PROFILE,
+            7 => VacationSchema::PROFILE, 8 => PlanningSchema::PROFILE, 9 => ContractAccountSchema::PROFILE, 10 => ContractBalanceSchema::PROFILE,
         };
     }
 
     private function newTables(): array
     {
         return match ($this->targetVersion) {
-            7 => VacationSchema::tables(), 8 => PlanningSchema::tables(), 9 => ContractAccountSchema::tables(),
+            7 => VacationSchema::tables(), 8 => PlanningSchema::tables(), 9 => ContractAccountSchema::tables(), 10 => ContractBalanceSchema::tables(),
         };
     }
 
     private function statementCount(): int
     {
         return count(match ($this->targetVersion) {
-            7 => VacationSchema::createStatements(), 8 => PlanningSchema::createStatements(), 9 => ContractAccountSchema::createStatements(),
+            7 => VacationSchema::createStatements(), 8 => PlanningSchema::createStatements(),
+            9 => ContractAccountSchema::createStatements(), 10 => ContractBalanceSchema::createStatements(),
         });
     }
     private function optionalMetadata(): array

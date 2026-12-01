@@ -3,6 +3,7 @@
 use App\Accounts\AccountLifecycleAuthority;
 use App\Api\ExistingApiKeyAdmission;
 use App\Chrono\ContractAccountTerms;
+use App\Chrono\ContractBalanceEntries;
 use App\Ldap\LdapSyncFileSources;
 use App\LegacyDatabase\AuditContext;
 use App\LegacyDatabase\AuditFunctions;
@@ -184,7 +185,7 @@ try {
     $v8Backup = $parent.'/v8-cold-backup.sqlite';
     copy($dbPath, $v8Backup);
     $v8Hash = hash_file('sha256', $v8Backup);
-    $contractInspector = new VacationPlanningV8Upgrade($mapping, contractAccount: true);
+    $contractInspector = new VacationPlanningV8Upgrade($mapping, targetVersion: 9);
     $v8 = $files->openReadOnly($dbPath);
     $v8Source = $contractInspector->preservedSource($v8);
     $v8 = null;
@@ -237,6 +238,73 @@ try {
     $newRequest = $writer->vacationWorkflow($owner, ['action' => 'request', 'command_id' => str_repeat('8',32),
         'reason' => 'Synthetic V9 vacation request', 'start_date' => '2030-01-08', 'end_date' => '2030-01-08']);
     check($newRequest['state'] === 'pending', 'An existing vacation writer remains usable on V9');
+    $writer = $runtime = $read = null;
+    $v9Backup = $parent.'/v9-cold-backup.sqlite';
+    copy($dbPath, $v9Backup);
+    $v9Hash = hash_file('sha256', $v9Backup);
+    $balanceInspector = new VacationPlanningV8Upgrade($mapping, targetVersion: 10);
+    $v9Reader = $files->openReadOnly($dbPath);
+    $v9Source = $balanceInspector->preservedSource($v9Reader);
+    $v9Reader = null;
+    $balanceCommand = 'chrono:contract-balance-v10';
+    $stage = $instance.'/contract-v10-new-runtime-admission.json';
+    file_put_contents($stage, "unexpected\n");
+    [$status] = artisan($root, $instance, $v9Backup, ['--offline'], $balanceCommand);
+    check($status !== 0 && file_exists($instance.'/contract-v10-upgrade.json') && manifest($instance)->isContractAccountV9(),
+        'Interrupted V10 retains the V9 manifest and fence until resume');
+    try {
+        (new RuntimeDatabase($v9, $files))->readConnection($v9->configuration(), 'chrono');
+        $blocked = false;
+    } catch (Throwable) { $blocked = true; }
+    check($blocked, 'A pending V10 handoff blocks runtime admission');
+    unlink($stage);
+    [$status, $result] = artisan($root, $instance, $v9Backup, ['--offline', '--resume'], $balanceCommand);
+    $v10 = manifest($instance);
+    check($status === 0 && $result['changed'] === true && $v10->isContractBalanceV10()
+        && $v10->contractAccountSchemaSignature() === $v9->schemaSignature && hash_file('sha256', $v9Backup) === $v9Hash,
+        'V10 resumes from the exact V9 lineage and retains the original cold backup');
+    $runtime = new RuntimeDatabase($v10, $files);
+    $read = $runtime->readConnection($v10->configuration(), 'chrono');
+    check($balanceInspector->preservedSource($read->getPdo()) === $v9Source, 'V10 keeps existing account revisions, vacation and booking rows');
+    $read->disconnect();
+    [$status, $result] = artisan($root, $instance, $v9Backup, ['--offline'], $balanceCommand);
+    check($status === 0 && $result['changed'] === false, 'Completed V10 accepts an exact no-change replay');
+
+    $writer = $runtime->writer($context, new AuditFunctions(static fn () => $context));
+    $adjustment = ['user_id' => (string)$owner->id, 'revision' => '2', 'effective_on' => '2026-01-19',
+        'delta' => '+01:00', 'reason' => 'Synthetic payroll adjustment', 'command_id' => str_repeat('9', 32)];
+    try {
+        $writer->postContractBalanceEntry($owner, $adjustment);
+        $blocked = false;
+    } catch (\Illuminate\Auth\Access\AuthorizationException) { $blocked = true; }
+    check($blocked, 'An employee cannot post a balance adjustment');
+    try {
+        $writer->postContractBalanceEntry($admin, ['revision' => '1'] + $adjustment);
+        $blocked = false;
+    } catch (AttendanceError $error) { $blocked = $error->status === 409; }
+    check($blocked, 'A dated adjustment must use the current terms revision');
+    try {
+        $writer->postContractBalanceEntry($admin, ['effective_on' => '2026-01-18'] + $adjustment);
+        $blocked = false;
+    } catch (InvalidArgumentException) { $blocked = true; }
+    check($blocked, 'An adjustment before the opening date is refused');
+    $writer->postContractBalanceEntry($admin, $adjustment);
+    $writer->postContractBalanceEntry($admin, $adjustment);
+    $changedTerms = ['revision' => '2', 'opening_on' => '2026-01-20', 'command_id' => str_repeat('a',32)] + $input;
+    try {
+        $writer->changeContractAccount($admin, $changedTerms);
+        $blocked = false;
+    } catch (AttendanceError $error) { $blocked = $error->status === 422; }
+    check($blocked, 'A terms revision cannot silently drop a posted adjustment');
+    $writer->postContractBalanceEntry($admin, ['command_id' => str_repeat('b',32), 'delta' => '-01:00',
+        'reason' => 'Synthetic payroll reversal'] + $adjustment);
+    $writer->changeContractAccount($admin, $changedTerms);
+    $read = $runtime->readConnection($v10->configuration(), 'chrono');
+    $entries = $read->transaction(fn () => ContractBalanceEntries::history($read->getPdo(), $owner->id, 1));
+    check(array_column($entries['entries'], 'delta_minutes') === [-60, 60]
+        && array_column($entries['entries'], 'effective_on') === ['2026-01-19', '2026-01-19'],
+        'An exact retry counts once and dated counter-entry retains the original after period change');
+    $read->disconnect();
 } finally {
     removeFixture($parent);
 }

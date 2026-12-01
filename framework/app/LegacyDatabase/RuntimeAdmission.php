@@ -4,6 +4,7 @@ namespace App\LegacyDatabase;
 
 use App\Accounts\IntakePolicy;
 use App\Chrono\ContractAccountSchema;
+use App\Chrono\ContractBalanceSchema;
 use App\Vacation\PlanningSchema;
 use App\Vacation\VacationSchema;
 use LogicException;
@@ -19,6 +20,7 @@ final readonly class RuntimeAdmission
     private string $accountLifecycleSchemaSignature;
     private string $vacationWorkflowSchemaSignature;
     private string $vacationPlanningSchemaSignature;
+    private string $contractAccountSchemaSignature;
 
     public function accountLifecycleSchemaSignature(): ?string
     {
@@ -33,6 +35,11 @@ final readonly class RuntimeAdmission
     public function vacationPlanningSchemaSignature(): ?string
     {
         return $this->vacationPlanningSchemaSignature ?? null;
+    }
+
+    public function contractAccountSchemaSignature(): ?string
+    {
+        return $this->contractAccountSchemaSignature ?? null;
     }
 
     private function __construct(
@@ -51,10 +58,12 @@ final readonly class RuntimeAdmission
         ?string $accountLifecycleSignature = null,
         ?string $vacationWorkflowSignature = null,
         ?string $vacationPlanningSignature = null,
+        ?string $contractAccountSignature = null,
     ) {
         if ($accountLifecycleSignature !== null) { $this->accountLifecycleSchemaSignature = $accountLifecycleSignature; }
         if ($vacationWorkflowSignature !== null) { $this->vacationWorkflowSchemaSignature = $vacationWorkflowSignature; }
         if ($vacationPlanningSignature !== null) { $this->vacationPlanningSchemaSignature = $vacationPlanningSignature; }
+        if ($contractAccountSignature !== null) { $this->contractAccountSchemaSignature = $contractAccountSignature; }
     }
 
     /** Pure manifest lineage capability; runtime file admission is still mandatory. */
@@ -75,7 +84,27 @@ final readonly class RuntimeAdmission
 
     public function supportsVacationPlanning(): bool
     {
-        return $this->isVacationPlanningV8() || $this->isContractAccountV9();
+        return $this->planningSchemaVersion() >= 8;
+    }
+
+    public function planningSchemaVersion(): int
+    {
+        return match ($this->schemaProfile) {
+            PlanningSchema::PROFILE => 8,
+            ContractAccountSchema::PROFILE => 9,
+            ContractBalanceSchema::PROFILE => 10,
+            default => 0,
+        };
+    }
+
+    public function supportsContractAccount(): bool
+    {
+        return $this->planningSchemaVersion() >= 9;
+    }
+
+    public function isContractBalanceV10(): bool
+    {
+        return $this->schemaProfile === ContractBalanceSchema::PROFILE;
     }
 
     public function isContractAccountV9(): bool
@@ -94,13 +123,14 @@ final readonly class RuntimeAdmission
         $accountLifecycleSignature = null;
         $vacationWorkflowSignature = null;
         $vacationPlanningSignature = null;
+        $contractAccountSignature = null;
         if (array_key_exists('schema_profile', $manifest) || array_key_exists('base_schema_signature', $manifest)
             || array_key_exists('user_audit_schema_signature', $manifest)
             || array_key_exists('intake_policy_schema_signature', $manifest)) {
             $keys = [...$keys, 'schema_profile', 'base_schema_signature'];
             $profile = $manifest['schema_profile'] ?? null;
             $baseSignature = $manifest['base_schema_signature'] ?? null;
-            if (in_array($profile, [VacationSchema::PROFILE, PlanningSchema::PROFILE, ContractAccountSchema::PROFILE], true)) {
+            if (in_array($profile, [VacationSchema::PROFILE, PlanningSchema::PROFILE, ContractAccountSchema::PROFILE, ContractBalanceSchema::PROFILE], true)) {
                 $keys = [...$keys, 'user_audit_schema_signature', 'intake_policy_schema_signature', 'account_lifecycle_schema_signature'];
                 $userAuditSignature = $manifest['user_audit_schema_signature'] ?? null;
                 $intakePolicySignature = $manifest['intake_policy_schema_signature'] ?? null;
@@ -112,12 +142,21 @@ final readonly class RuntimeAdmission
                     $keys[] = 'vacation_workflow_schema_signature';
                     $vacationWorkflowSignature = $manifest['vacation_workflow_schema_signature'] ?? null;
                     if (!is_string($vacationWorkflowSignature)) { throw new LogicException('A complete V7 predecessor signature is required.'); }
-                    if ($profile === ContractAccountSchema::PROFILE) {
+                    if ($profile === ContractAccountSchema::PROFILE || $profile === ContractBalanceSchema::PROFILE) {
                         $keys[] = 'vacation_planning_schema_signature';
                         $vacationPlanningSignature = $manifest['vacation_planning_schema_signature'] ?? null;
                         if (!is_string($vacationPlanningSignature)) { throw new LogicException('A complete V8 predecessor signature is required.'); }
-                        self::contractAccountV9LedgerRows($baseSignature, $userAuditSignature, $intakePolicySignature,
-                            $accountLifecycleSignature, $vacationWorkflowSignature, $vacationPlanningSignature, $manifest['schema_signature']);
+                        if ($profile === ContractBalanceSchema::PROFILE) {
+                            $keys[] = 'contract_account_schema_signature';
+                            $contractAccountSignature = $manifest['contract_account_schema_signature'] ?? null;
+                            if (!is_string($contractAccountSignature)) { throw new LogicException('A complete V9 predecessor signature is required.'); }
+                            self::contractBalanceV10LedgerRows($baseSignature, $userAuditSignature, $intakePolicySignature,
+                                $accountLifecycleSignature, $vacationWorkflowSignature, $vacationPlanningSignature,
+                                $contractAccountSignature, $manifest['schema_signature']);
+                        } else {
+                            self::contractAccountV9LedgerRows($baseSignature, $userAuditSignature, $intakePolicySignature,
+                                $accountLifecycleSignature, $vacationWorkflowSignature, $vacationPlanningSignature, $manifest['schema_signature']);
+                        }
                     } else {
                         self::vacationPlanningV8LedgerRows($baseSignature, $userAuditSignature, $intakePolicySignature,
                             $accountLifecycleSignature, $vacationWorkflowSignature, $manifest['schema_signature']);
@@ -172,13 +211,14 @@ final readonly class RuntimeAdmission
             throw new LogicException('The runtime database identity and approved settings are invalid.');
         }
 
-        return new self($path, $device, $inode, $version, $signature, $foreignKeys, $manifest['journal_mode'], $synchronous, $profile, $baseSignature, $userAuditSignature, $intakePolicySignature, $accountLifecycleSignature, $vacationWorkflowSignature, $vacationPlanningSignature);
+        return new self($path, $device, $inode, $version, $signature, $foreignKeys, $manifest['journal_mode'], $synchronous, $profile, $baseSignature, $userAuditSignature, $intakePolicySignature, $accountLifecycleSignature, $vacationWorkflowSignature, $vacationPlanningSignature, $contractAccountSignature);
     }
 
     /** Pure exact ledger projection shared by all PDO/SQLite3 admission sites. */
     public function expectedLedgerRows(): array
     {
         return match ($this->schemaProfile) {
+            ContractBalanceSchema::PROFILE => self::contractBalanceV10LedgerRows(...array_values($this->vacationSchemaSignatures())),
             ContractAccountSchema::PROFILE => self::contractAccountV9LedgerRows(...array_values($this->vacationSchemaSignatures())),
             PlanningSchema::PROFILE => self::vacationPlanningV8LedgerRows($this->baseSchemaSignature, $this->userAuditSchemaSignature,
                 $this->intakePolicySchemaSignature, $this->accountLifecycleSchemaSignature(), $this->vacationWorkflowSchemaSignature(), $this->schemaSignature),
@@ -217,6 +257,7 @@ final readonly class RuntimeAdmission
             VacationSchema::PROFILE => VacationSchema::VERSIONS,
             PlanningSchema::PROFILE => PlanningSchema::VERSIONS,
             ContractAccountSchema::PROFILE => ContractAccountSchema::VERSIONS,
+            ContractBalanceSchema::PROFILE => ContractBalanceSchema::VERSIONS,
             default => throw new LogicException('Explicit vacation profile required.'),
         };
     }
@@ -247,8 +288,11 @@ final readonly class RuntimeAdmission
         if ($this->supportsVacationPlanning()) {
             $signatures['vacation_workflow_schema_signature'] = $this->vacationWorkflowSchemaSignature();
         }
-        if ($this->isContractAccountV9()) {
+        if ($this->supportsContractAccount()) {
             $signatures['vacation_planning_schema_signature'] = $this->vacationPlanningSchemaSignature();
+        }
+        if ($this->isContractBalanceV10()) {
+            $signatures['contract_account_schema_signature'] = $this->contractAccountSchemaSignature();
         }
         return $signatures + ['schema_signature' => $this->schemaSignature];
     }
@@ -261,6 +305,16 @@ final readonly class RuntimeAdmission
         }
         return [...self::vacationPlanningV8LedgerRows($base, $audit, $intake, $lifecycle, $vacation, $planning),
             ['id' => 7, 'migration' => '2026_12_01_000009_contract_account_v9_'.$post, 'batch' => 7]];
+    }
+
+    public static function contractBalanceV10LedgerRows(string $base, string $audit, string $intake,
+        string $lifecycle, string $vacation, string $planning, string $terms, string $post): array
+    {
+        if (preg_match('/\A[a-f0-9]{64}\z/', $post) !== 1 || in_array($post, [$base, $audit, $intake, $lifecycle, $vacation, $planning, $terms], true)) {
+            throw new LogicException('A distinct V10 contract balance schema signature is required.');
+        }
+        return [...self::contractAccountV9LedgerRows($base, $audit, $intake, $lifecycle, $vacation, $planning, $terms),
+            ['id' => 8, 'migration' => '2026_12_01_000010_contract_balance_v10_'.$post, 'batch' => 8]];
     }
 
     public static function accountLifecycleV5LedgerRows(string $baseSignature, string $userAuditSignature, string $intakePolicySignature, string $postSignature): array

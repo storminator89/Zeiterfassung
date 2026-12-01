@@ -4,6 +4,7 @@ namespace App\LegacyDatabase;
 
 use App\Accounts\AccountLifecycleAuthority;
 use App\Chrono\ContractAccountTerms;
+use App\Chrono\ContractBalanceEntries;
 use App\Terminal\AdmittedTerminalKeys;
 use App\Terminal\LegacyTerminalRequest;
 use Closure;
@@ -95,12 +96,23 @@ final class AttendanceWriter
 
     public function changeContractAccount(AccountLifecycleAuthority $authority, array $input): void
     {
-        if (!$this->vacationAdmission?->isContractAccountV9()) {
+        if (!$this->vacationAdmission?->supportsContractAccount()) {
             throw new LogicException('An admitted contract account profile is required.');
         }
         $this->executeLocked(function () use ($authority, $input): void {
             $this->requireVacationWriterProfile();
-            ContractAccountTerms::writeLocked($this->pdo, $authority, $input);
+            ContractAccountTerms::writeLocked($this->pdo, $authority, $input, $this->vacationAdmission->isContractBalanceV10());
+        }, lifecycleReady: true);
+    }
+
+    public function postContractBalanceEntry(AccountLifecycleAuthority $authority, array $input): void
+    {
+        if (!$this->vacationAdmission?->isContractBalanceV10()) {
+            throw new LogicException('An admitted contract balance profile is required.');
+        }
+        $this->executeLocked(function () use ($authority, $input): void {
+            $this->requireVacationWriterProfile();
+            ContractBalanceEntries::writeLocked($this->pdo, $authority, $input);
         }, lifecycleReady: true);
     }
 

@@ -60,7 +60,7 @@ final class LocalWebRoutes
     {
         $vacationEnabled=$app->bound(RuntimeDatabase::class) && $app->make(RuntimeDatabase::class)->isVacationWorkflowV7();
         $planningEnabled = $vacationEnabled && $app->make(RuntimeDatabase::class)->supportsVacationPlanning();
-        $contractEnabled = $planningEnabled && $app->make(RuntimeDatabase::class)->isContractAccountV9();
+        $contractEnabled = $planningEnabled && $app->make(RuntimeDatabase::class)->supportsContractAccount();
         if ($vacationEnabled) {
             if (!$app->bound(AttendanceWriter::class)) { throw new LogicException('Vacation routes require their admitted writer.'); }
             $app->scoped(VacationWeb::class,fn($app)=>new VacationWeb($app->make('auth'),$app->make('db'),

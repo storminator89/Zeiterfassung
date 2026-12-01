@@ -34,7 +34,7 @@ final class ContractAccountTerms
         return ['entries' => array_slice($entries, 0, 20), 'more' => count($entries) > 20];
     }
 
-    public static function writeLocked(PDO $db, AccountLifecycleAuthority $authority, array $input): void
+    public static function requireAdministrator(PDO $db, AccountLifecycleAuthority $authority): void
     {
         self::requireSnapshot($db);
         $actor = \att_one($db, 'SELECT id,role,auth_source,password,account_status,auth_generation FROM users WHERE id=?', [$authority->id]);
@@ -44,6 +44,11 @@ final class ContractAccountTerms
         if ($authority->role !== 'admin') {
             throw new AuthorizationException;
         }
+    }
+
+    public static function writeLocked(PDO $db, AccountLifecycleAuthority $authority, array $input, bool $hasBalanceEntries = false): void
+    {
+        self::requireAdministrator($db, $authority);
         $keys = ['user_id', 'revision', 'employed_from', 'employed_through', 'opening_on', 'opening', 'reason', 'command_id'];
         if (count($input) !== count($keys) || array_diff($keys, array_keys($input)) !== []) {
             throw new InvalidArgumentException;
@@ -58,12 +63,8 @@ final class ContractAccountTerms
         ]);
         $from = $parsed->employedFrom->format('Y-m-d');
         $through = $parsed->employedThrough?->format('Y-m-d');
-        $reason = is_string($input['reason']) ? trim($input['reason']) : '';
-        $command = $input['command_id'];
-        if ($expected === PHP_INT_MAX || $openingOn < $from || ($through !== null && $openingOn > $through)
-            || strlen($reason) < 5 || strlen($reason) > 1000 || preg_match('//u', $reason) !== 1
-            || preg_match('/[\x00-\x1F\x7F]/u', $reason) === 1
-            || !is_string($command) || preg_match('/\A[0-9a-f]{32}\z/', $command) !== 1) {
+        [$reason, $command] = self::auditInput($input['reason'], $input['command_id']);
+        if ($expected === PHP_INT_MAX || $openingOn < $from || ($through !== null && $openingOn > $through)) {
             throw new InvalidArgumentException;
         }
         if (\att_one($db, 'SELECT id FROM users WHERE id=?', [$user]) === null) {
@@ -82,8 +83,22 @@ final class ContractAccountTerms
         if ($replay !== null || $expected !== ($current['revision'] ?? 0)) {
             throw new AttendanceError('Der Stand hat sich geändert. Bitte neu laden.', 409);
         }
+        if ($hasBalanceEntries) {
+            ContractBalanceEntries::assertTermsBounds($db, $user, $openingOn, $through);
+        }
         \att_exec($db, 'INSERT INTO contract_account_terms(user_id,revision,employed_from,employed_through,opening_on,opening_minutes,reason,actor_id,occurred_at,command_id)
             VALUES(?,?,?,?,?,?,?,?,?,?)', [...array_values($revision), time(), $command]);
+    }
+
+    public static function auditInput(mixed $reason, mixed $command): array
+    {
+        $reason = is_string($reason) ? trim($reason) : '';
+        if (strlen($reason) < 5 || strlen($reason) > 1000 || preg_match('//u', $reason) !== 1
+            || preg_match('/[\x00-\x1F\x7F]/u', $reason) === 1
+            || !is_string($command) || preg_match('/\A[0-9a-f]{32}\z/', $command) !== 1) {
+            throw new InvalidArgumentException;
+        }
+        return [$reason, $command];
     }
 
     public static function identifier(mixed $value, bool $allowZero = false): int

@@ -4,6 +4,7 @@ require __DIR__.'/../lib/attendance.php';
 require __DIR__.'/../framework/app/Accounts/AccountLifecycleAuthority.php';
 require __DIR__.'/../framework/app/Vacation/VacationCommand.php';
 require __DIR__.'/../framework/app/Chrono/ContractAccountSchema.php';
+require __DIR__.'/../framework/app/Chrono/ContractBalanceSchema.php';
 require __DIR__.'/../framework/app/Vacation/PlanningSchema.php';
 require __DIR__.'/../framework/app/Vacation/ReviewDelegation.php';
 
