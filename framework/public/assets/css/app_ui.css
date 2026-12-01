@@ -1022,3 +1022,217 @@
         position:relative;
     }
 }
+
+.chrono-local-ui.chrono-calm {
+    --scene-clock:url("../illustrations/scene-clock.webp");
+    --scene-planning:url("../illustrations/scene-planning.webp");
+    --scene-contactless:url("../illustrations/scene-contactless.webp");
+    --scene-wash:18%;
+    background:
+        radial-gradient(ellipse at 75% 0, color-mix(in oklab,var(--color-accent) 9%,var(--color-paper-2)), transparent 52rem),
+        var(--color-paper-2);
+}
+
+[data-theme="dark"] .chrono-local-ui.chrono-calm {
+    --scene-wash:84%;
+}
+
+.chrono-header .sidebar-link.active {
+    background:color-mix(in oklab,var(--color-accent) 10%,var(--color-paper));
+    font-weight:650;
+}
+
+.chrono-page-banner {
+    --banner-art:var(--scene-planning);
+    --banner-surface:color-mix(in oklab,var(--color-accent) 4%,var(--color-paper));
+    padding:var(--space-sm) var(--space-lg);
+    border:1px solid color-mix(in oklab,var(--color-accent) 13%,var(--color-rule));
+    border-radius:var(--space-md);
+    background:
+        linear-gradient(90deg,var(--banner-surface) 35%,color-mix(in oklab,var(--banner-surface) var(--scene-wash),transparent) 100%),
+        var(--banner-art) right 62% / min(60%, 40rem) auto no-repeat,
+        var(--banner-surface);
+}
+
+.chrono-banner-time { --banner-art:var(--scene-clock); }
+.chrono-banner-terminal { --banner-art:var(--scene-contactless); }
+
+.chrono-page-banner .page-title {
+    font-size:clamp(1.45rem,3vi,2rem);
+    line-height:1.16;
+    overflow-wrap:anywhere;
+}
+
+.chrono-local-ui .chrono-today-workspace {
+    box-shadow:0 10px 24px color-mix(in oklab,var(--color-accent) 7%,transparent);
+}
+
+.chrono-today-workspace .chrono-clock-main {
+    --clock-surface:color-mix(in oklab,var(--color-accent) 4%,var(--color-paper));
+    border-start-start-radius:var(--space-md);
+    border-end-start-radius:var(--space-md);
+    background:
+        linear-gradient(90deg,var(--clock-surface) 12%,color-mix(in oklab,var(--clock-surface) var(--scene-wash),transparent) 100%),
+        var(--scene-clock) right center / cover no-repeat,
+        var(--clock-surface);
+}
+
+.chrono-local-ui[data-attendance-state="working"] .chrono-clock-label .chrono-icon {
+    color:var(--color-success);
+}
+
+.chrono-local-ui[data-attendance-state="paused"] .chrono-clock-label .chrono-icon {
+    color:color-mix(in oklab,#e89632 56%,var(--color-ink));
+}
+
+.chrono-local-ui .chrono-metric-featured {
+    background:
+        linear-gradient(115deg,#301a5e 10%,#4d239fee 67%,#4b219ccf),
+        var(--scene-clock) right center / cover no-repeat,
+        #4d239f;
+}
+
+.chrono-local-ui .chrono-leave-metrics .chrono-metric-featured {
+    background:
+        linear-gradient(115deg,#301a5e 10%,#4d239fe8 67%,#4b219ccf),
+        var(--scene-planning) right center / cover no-repeat,
+        #4d239f;
+}
+
+.chrono-auth .page:has(.chrono-sign-in) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    place-items:center;
+    padding:var(--space-xl) var(--space-lg);
+    background:radial-gradient(ellipse at 77% 8%,#e9def7 0%,transparent 62%),var(--color-paper-2);
+}
+
+.chrono-sign-in {
+    width:min(100%, 64rem);
+    display:grid;
+    grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);
+    min-height:32rem;
+    border:1px solid var(--color-rule);
+    border-radius:var(--space-lg);
+    overflow:hidden;
+    background:var(--color-paper);
+    box-shadow:0 24px 64px #3819661a;
+}
+
+.chrono-sign-in-form {
+    min-width:0;
+    align-self:center;
+    padding:clamp(1.35rem,4vi,4rem);
+}
+
+.chrono-sign-in-brand {
+    display:flex;
+    align-items:center;
+    gap:var(--space-sm);
+    margin-block-end:var(--space-xl);
+    color:var(--color-ink);
+    font-size:1.05rem;
+    font-weight:650;
+}
+
+.chrono-sign-in-form h1 {
+    margin:0 0 var(--space-lg);
+    color:var(--color-ink);
+    font-size:clamp(1.85rem,4vi,2.65rem);
+    line-height:1.13;
+    letter-spacing:var(--tracking-display);
+}
+
+.chrono-sign-in-form :is(.form-control,.btn) {
+    min-height:46px;
+}
+
+.chrono-sign-in-form .form-footer {
+    margin-top:var(--space-lg);
+}
+
+.chrono-sign-in-links {
+    display:flex;
+    flex-wrap:wrap;
+    gap:var(--space-sm) var(--space-lg);
+    margin-block-start:var(--space-lg);
+}
+
+.chrono-sign-in-art {
+    background:#e4d7ed url("../illustrations/scene-sign-in.webp") 90% center / cover no-repeat;
+}
+
+@media (max-width:800px) {
+    .chrono-local-ui .chrono-today-workspace {
+        grid-template-columns:minmax(0,1fr);
+    }
+
+    .chrono-today-workspace .chrono-clock-main {
+        border-radius:var(--space-md) var(--space-md) 0 0;
+    }
+
+    .chrono-today-workspace .chrono-balance-strip {
+        border-inline-start:0;
+        border-block-start:1px solid var(--color-rule);
+    }
+}
+
+@media (max-width:640px) {
+    .chrono-page-banner {
+        padding:var(--space-xs) var(--space-sm);
+        background-size:auto, min(66%, 20rem) auto, auto;
+    }
+
+    .chrono-page-banner .chrono-page-illustration {
+        width:3.6rem;
+        height:3.6rem;
+    }
+
+    .chrono-page-banner:has(.chrono-help) {
+        position:relative;
+    }
+
+    .chrono-page-banner .chrono-help {
+        position:static;
+    }
+
+    .chrono-page-banner .chrono-help-panel {
+        inset-inline-start:var(--space-sm);
+        inset-block-start:calc(100% + var(--space-xs));
+    }
+
+    .chrono-auth .page:has(.chrono-sign-in) {
+        padding:var(--space-md);
+    }
+
+    .chrono-sign-in {
+        min-height:0;
+        grid-template-columns:minmax(0,1fr);
+        border-radius:var(--space-md);
+    }
+
+    .chrono-sign-in-art {
+        grid-row:1;
+        min-height:clamp(7.5rem,34vi,10rem);
+        background-position:65% 54%;
+    }
+
+    .chrono-sign-in-brand {
+        margin-block-end:var(--space-lg);
+    }
+}
+
+@media (forced-colors:active) {
+    .chrono-local-ui.chrono-calm,
+    .chrono-page-banner,
+    .chrono-today-workspace .chrono-clock-main,
+    .chrono-local-ui .chrono-metric-featured,
+    .chrono-local-ui .chrono-leave-metrics .chrono-metric-featured,
+    .chrono-auth .page:has(.chrono-sign-in) {
+        background:Canvas;
+    }
+
+    .chrono-sign-in-art {
+        display:none;
+    }
+}

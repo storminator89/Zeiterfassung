@@ -15,7 +15,7 @@
         : $date;
 @endphp
 <main class="container chrono-page">
-    <header class="chrono-page-intro chrono-contract-intro">
+    <header class="chrono-page-intro chrono-page-banner chrono-banner-time chrono-contract-intro">
         <h1 class="page-title"><x-chrono-icon name="clock" size="24" /> {{ $copy['title'] }}</h1>
         @if (app('router')->has('chrono.contract-account'))
             <a href="contract_account.php" class="btn btn-outline-secondary">

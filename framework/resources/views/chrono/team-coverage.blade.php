@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page">
-    <header class="chrono-page-intro"><h1 class="page-title">{{ $coverageLabels['title'] }}</h1><x-chrono-page-art name="team" /></header>
+    <header class="chrono-page-intro chrono-page-banner"><h1 class="page-title">{{ $coverageLabels['title'] }}</h1><x-chrono-page-art name="team" /></header>
     @if ($coverageError)<div class="alert alert-danger" role="alert">{{ $coverageError }}</div>@endif
     @if ($coverageSaved)<div class="alert alert-success" role="status">{{ $coverageLabels['saved'] }}</div>@endif
     @if ($coverage !== null && $coverage['selected'] === null)

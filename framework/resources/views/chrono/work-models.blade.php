@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page">
-    <div class="chrono-page-intro"><h1 class="text-2xl font-bold"><x-chrono-icon name="briefcase" size="24" /> Arbeitszeitmodelle</h1><x-chrono-page-art name="settings" /></div>
+    <div class="chrono-page-intro chrono-page-banner"><h1 class="text-2xl font-bold"><x-chrono-icon name="briefcase" size="24" /> Arbeitszeitmodelle</h1><x-chrono-page-art name="settings" /></div>
     <x-chrono-help><p>Das gültige Modell bestimmt das Soll. Feiertage haben null Sollminuten.</p>
 <p class="text-sm opacity-70 mb-4">Gebuchte Gutschriften lassen sich über einen Korrekturantrag ändern.</p></x-chrono-help>
     @if ($workModels->error)<div class="alert alert-error mb-6" role="alert">{{ $workModels->error }}</div>@endif

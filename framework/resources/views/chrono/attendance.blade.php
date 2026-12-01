@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page chrono-today">
-    <header class="chrono-today-heading"><div><h1>Heute</h1></div><x-chrono-page-art name="time" /></header>
+    <header class="chrono-today-heading"><h1>Heute</h1></header>
     <div class="chrono-clock-layout chrono-today-workspace">
         <div class="min-w-0 chrono-clock-main">
             <section class="card bg-base-100 shadow-xl">

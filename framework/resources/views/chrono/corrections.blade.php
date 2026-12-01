@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page chrono-corrections">
-    <div class="chrono-today-heading"><h1>Korrekturen</h1><x-chrono-page-art name="review" /></div>
+    <div class="chrono-today-heading chrono-page-banner"><h1>Korrekturen</h1><x-chrono-page-art name="review" /></div>
     @php
         $selectedBooking = collect($corrections->recordOptions)->firstWhere('id', $corrections->selectedRecordId);
         $editMode = request()->query('edit', 'time');

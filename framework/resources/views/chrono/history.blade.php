@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page">
-    <div class="chrono-page-intro"><h1 class="text-2xl font-bold"><x-chrono-icon name="history" size="24" /> Verlauf</h1><x-chrono-page-art name="review" /></div>
+    <div class="chrono-page-intro chrono-page-banner"><h1 class="text-2xl font-bold"><x-chrono-icon name="history" size="24" /> Verlauf</h1><x-chrono-page-art name="review" /></div>
     <x-chrono-help><p>Änderungen mit Zeitpunkt, Person und Vorher-/Nachher-Werten. Altbestand ab Upgrade.</p></x-chrono-help>
     <details class="chrono-disclosure mb-6" @if($history->errors || array_filter($history->values, fn($v) => $v !== '')) open @endif><summary><x-chrono-icon name="filter" size="20" /> Verlauf filtern</summary><div>
         <form method="get" action="history.php">

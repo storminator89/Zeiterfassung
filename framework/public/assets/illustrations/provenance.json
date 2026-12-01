@@ -82,5 +82,33 @@
     "mode": "generated transparent atlas, cropped and encoded as WebP",
     "prompt": "Weekly calendar and gear. Simple soft 3D product icon with purple and lavender shading on a transparent backdrop.",
     "sha256": "01e9317341accf29f1952ae42b3db8514cde0664f510f2c931341f7cc86704e2"
+  },
+  {
+    "file": "scene-clock.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "generated 2×2 background atlas, cropped and encoded as WebP",
+    "prompt": "Soft violet daylight, quiet negative space and concentric frosted time rings.",
+    "sha256": "4062dfcada732e055a82979862195fd3c9b2d9d3ceb6f5ea979d49f064c62a1f"
+  },
+  {
+    "file": "scene-planning.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "generated 2×2 background atlas, cropped and encoded as WebP",
+    "prompt": "Layered ivory and lavender paper folds with a soft sage highlight.",
+    "sha256": "83673780b481145026dac92c0575e9364243861c104828b8ee4526343cbaa2d1"
+  },
+  {
+    "file": "scene-sign-in.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "generated 2×2 background atlas, cropped and encoded as WebP",
+    "prompt": "Ceramic time dial and frosted acrylic ring on studio plinths in lavender daylight.",
+    "sha256": "da53c617fe28a96f6a8605230da6e8f029b75e7e27c2b962fd242c54b1a1376f"
+  },
+  {
+    "file": "scene-contactless.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "generated 2×2 background atlas, cropped and encoded as WebP",
+    "prompt": "Soft lilac contactless card with raised arcs above sculpted paper folds.",
+    "sha256": "12f982a5b7cb51e22fbeaf7b6dbd511ab6e0ef8e1a4311ea5da0e599c1a621bc"
   }
 ]

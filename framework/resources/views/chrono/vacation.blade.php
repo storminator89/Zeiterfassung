@@ -5,7 +5,7 @@
 <main class="container mx-auto px-4 py-8 chrono-page chrono-vacation">
     @php($vacationRequestDraft = $vacationError && request()->isMethod('POST') && request()->input('action') === 'request')
     @php($vacationDraftReason = $vacationError && request()->isMethod('POST') && is_string(request()->input('reason')) && strlen(request()->input('reason')) <= 2000 ? request()->input('reason') : '')
-    <header class="chrono-vacation-heading"><h1>{{ $vacationCopy->text('title') }}</h1><x-chrono-page-art name="leave" /></header>
+    <header class="chrono-vacation-heading chrono-page-banner"><h1>{{ $vacationCopy->text('title') }}</h1><x-chrono-page-art name="leave" /></header>
     @if ($vacationError)<div class="alert alert-danger my-4" role="alert">{{ $vacationError }}</div>@endif
     @if ($vacation !== null)
     @if ($vacation['planning_enabled'] ?? false)

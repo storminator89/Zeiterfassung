@@ -5,7 +5,7 @@
     $managedUsersEnabled = $managedUsersEnabled ?? false;
 @endphp
 <main class="container mx-auto px-4 py-8 chrono-page">
-    <div class="chrono-page-intro"><h1 class="text-2xl font-bold"><x-chrono-icon name="settings" size="24" /> Verwaltung</h1><x-chrono-page-art name="settings" /></div>
+    <div class="chrono-page-intro chrono-page-banner"><h1 class="text-2xl font-bold"><x-chrono-icon name="settings" size="24" /> Verwaltung</h1><x-chrono-page-art name="settings" /></div>
     @if ($adminPauseSettings->error)
     <div class="alert alert-error shadow-lg mb-4" role="alert"><div><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>{{ $adminPauseSettings->error }}</span></div></div>
     @endif

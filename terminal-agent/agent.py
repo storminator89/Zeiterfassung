@@ -204,6 +204,7 @@ def main():
             if not self.valid_host():self.send_json(403,{'success':False});return
             if self.path=='/':self.send_data(200,(ROOT/'kiosk.html').read_bytes().replace(b'__CSRF__',browser_token.encode()),'text/html; charset=utf-8')
             elif self.path in ('/kiosk.js','/kiosk.css'):self.send_data(200,(ROOT/self.path[1:]).read_bytes(),'text/javascript' if self.path.endswith('.js') else 'text/css')
+            elif self.path=='/kiosk-background.webp':self.send_data(200,(ROOT/'kiosk-background.webp').read_bytes(),'image/webp')
             else:self.send_json(404,{'success':False})
         def do_POST(self):
             nonlocal grant,grant_record,grant_deadline,pending

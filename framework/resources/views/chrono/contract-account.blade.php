@@ -16,7 +16,7 @@
     ]);
 @endphp
 <main class="container chrono-page">
-    <header class="chrono-page-intro flex-wrap">
+    <header class="chrono-page-intro chrono-page-banner chrono-banner-time flex-wrap">
         <h1 class="page-title">{{ $copy['terms_title'] }}</h1>
         <div class="d-flex align-items-center gap-2">
             @if (app('router')->has('chrono.contract-preview'))

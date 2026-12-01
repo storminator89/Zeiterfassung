@@ -6,7 +6,7 @@
 <main class="container mx-auto px-4 py-8 chrono-settings chrono-form-panel">
     <div class="card bg-base-100 shadow-xl">
         <div class="card-body">
-            <header class="chrono-page-intro"><h1 class="page-title">{{ $page->copy->text('SETTINGS_TITLE') }}</h1><x-chrono-page-art name="settings" /></header>
+            <header class="chrono-page-intro chrono-page-banner"><h1 class="page-title">{{ $page->copy->text('SETTINGS_TITLE') }}</h1><x-chrono-page-art name="settings" /></header>
 
             @if ($settings->error)
                 <div class="alert alert-error shadow-lg mb-4">

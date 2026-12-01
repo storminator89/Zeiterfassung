@@ -17,7 +17,7 @@
     $terminalSites = $terminalDevices->pairingSites;
 @endphp
 <main class="container mx-auto px-4 py-8 chrono-page chrono-terminals">
-    <header class="chrono-page-intro chrono-terminal-intro">
+    <header class="chrono-page-intro chrono-page-banner chrono-banner-terminal chrono-terminal-intro">
         <h1 class="text-2xl font-bold"><x-chrono-icon name="device-desktop" size="24" /> Terminals</h1>
         <x-chrono-page-art name="terminal" />
     </header>

@@ -25,7 +25,13 @@
 <link rel="stylesheet" href="vendor/fullcalendar/7.1.3/themes/classic/theme.css" />
 <link rel="stylesheet" href="vendor/fullcalendar/7.1.3/themes/classic/palette.css" />
     <div class="container mx-auto px-4 py-8 chrono-dashboard">
-        <header class="page-header mb-4"><div class="row align-items-center"><div class="col"><h1 class="page-title"><x-chrono-icon name="chart-bar" size="24" /> Übersicht</h1></div><div class="col-auto"><x-chrono-page-art name="time" /></div><div class="col-auto"><x-chrono-help label="Berechnung der Auswertung"><p>{{ $page->copy->text('DASHBOARD_PERIOD_BASIS') }}</p></x-chrono-help></div></div></header>
+        <header class="chrono-page-intro chrono-page-banner chrono-banner-time">
+            <div class="d-flex align-items-center gap-2">
+                <h1 class="page-title"><x-chrono-icon name="chart-bar" size="24" /> Übersicht</h1>
+                <x-chrono-help label="Berechnung der Auswertung"><p>{{ $page->copy->text('DASHBOARD_PERIOD_BASIS') }}</p></x-chrono-help>
+            </div>
+            <x-chrono-page-art name="time" />
+        </header>
         <div class="chrono-metric-grid chrono-dashboard-metrics mb-4" @if($dashboardTab !== 'calendar') hidden @endif>
             <section @class(['chrono-metric', 'chrono-metric-featured' => $dashboard->presentation('all') === 'current'])>
                 <div class="chrono-metric-heading">
