@@ -23,9 +23,9 @@ final class HumanTime
             return $date->setTimezone(new DateTimeZone('Europe/Berlin'));
         } catch (\Throwable) { return null; }
     }
-    public static function full(mixed $value): string
+    public static function full(mixed $value, bool $includeSeconds = false): string
     {
-        return self::parse($value)?->format('d.m.Y, H:i') ?? self::day($value);
+        return self::parse($value)?->format($includeSeconds ? 'd.m.Y, H:i:s T' : 'd.m.Y, H:i') ?? self::day($value);
     }
 
     public static function day(mixed $value): string

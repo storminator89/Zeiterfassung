@@ -5,29 +5,39 @@
 <main class="container mx-auto px-4 py-8 chrono-page chrono-vacation">
     @php($vacationRequestDraft = $vacationError && request()->isMethod('POST') && request()->input('action') === 'request')
     @php($vacationDraftReason = $vacationError && request()->isMethod('POST') && is_string(request()->input('reason')) && strlen(request()->input('reason')) <= 2000 ? request()->input('reason') : '')
-    <header class="chrono-vacation-heading chrono-page-banner"><h1>{{ $vacationCopy->text('title') }}</h1><x-chrono-page-art name="leave" /></header>
+    <header class="chrono-vacation-heading chrono-page-banner">
+        <h1>{{ $vacationCopy->text('title') }}</h1>
+        @if (($vacation['scope'] ?? null) === 'own')
+            <x-chrono-page-art name="leave-request" class="chrono-vacation-mobile-art" />
+        @else
+            <x-chrono-page-art name="leave" />
+        @endif
+    </header>
     @if ($vacationError)<div class="alert alert-danger my-4" role="alert">{{ $vacationError }}</div>@endif
     @if ($vacation !== null)
     @if ($vacation['planning_enabled'] ?? false)
     @php($leaveCopy = require lang_path($page->copy->language.'/leave-account.php'))
-    <nav class="mb-3 d-flex gap-2" aria-label="{{ $vacationCopy->text('title') }}">
+    <nav class="mb-3 d-flex flex-wrap gap-2" aria-label="{{ $vacationCopy->text('title') }}">
         <a class="btn btn-outline-secondary" href="leave_account.php">{{ $leaveCopy['title'] }}</a>
         <a class="btn btn-outline-secondary" href="coverage.php">{{ $leaveCopy['coverage'] }}</a>
     </nav>
     @endif
     @if ($vacation['scope']==='own')
     <section id="vacation-create" class="chrono-vacation-compose" aria-labelledby="vacation-create-title">
-        <header><h2 id="vacation-create-title"><x-chrono-icon name="plane" size="20" /> {{ $vacationCopy->text('new') }}</h2><x-chrono-help label="Urlaubsantrag"><p>{{ $vacationCopy->text('intro') }}</p><p>{{ $vacationCopy->text('reason_privacy') }}</p></x-chrono-help></header>
-        <form method="post" action="vacation.php?scope=own&amp;state=all&amp;page=1">
-            @csrf
-            <input type="hidden" name="action" value="request"><input type="hidden" name="command_id" value="{{ bin2hex(random_bytes(16)) }}">
-            <div class="chrono-vacation-date-pair">
-                <div><label class="form-label" for="vacation-start-date">{{ $vacationCopy->text('from') }}</label><input type="date" id="vacation-start-date" name="start_date" value="{{ $vacationRequestDraft && is_string(request()->input('start_date')) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/D',request()->input('start_date')) ? request()->input('start_date') : '' }}" required class="form-control"></div>
-                <div><label class="form-label" for="vacation-end-date">{{ $vacationCopy->text('through') }}</label><input type="date" id="vacation-end-date" name="end_date" value="{{ $vacationRequestDraft && is_string(request()->input('end_date')) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/D',request()->input('end_date')) ? request()->input('end_date') : '' }}" required class="form-control"></div>
-            </div>
-            <div class="chrono-vacation-reason"><label class="form-label" for="vacation-reason">{{ $vacationCopy->text('reason') }}</label><textarea id="vacation-reason" name="reason" required maxlength="2000" rows="2" class="form-control">{{ $vacationRequestDraft ? $vacationDraftReason : '' }}</textarea></div>
-            <footer><a href="attendance.php">{{ $vacationCopy->text('back') }}</a><button type="submit" class="btn btn-primary">{{ $vacationCopy->text('submit') }}</button></footer>
-        </form>
+        <div class="chrono-vacation-compose-fields">
+            <header><h2 id="vacation-create-title"><x-chrono-icon name="plane" size="20" /> {{ $vacationCopy->text('new') }}</h2><x-chrono-help label="Urlaubsantrag"><p>{{ $vacationCopy->text('intro') }}</p><p>{{ $vacationCopy->text('reason_privacy') }}</p></x-chrono-help></header>
+            <form method="post" action="vacation.php?scope=own&amp;state=all&amp;page=1">
+                @csrf
+                <input type="hidden" name="action" value="request"><input type="hidden" name="command_id" value="{{ bin2hex(random_bytes(16)) }}">
+                <div class="chrono-vacation-date-pair">
+                    <div><label class="form-label" for="vacation-start-date">{{ $vacationCopy->text('from') }}</label><input type="date" id="vacation-start-date" name="start_date" value="{{ $vacationRequestDraft && is_string(request()->input('start_date')) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/D',request()->input('start_date')) ? request()->input('start_date') : '' }}" required class="form-control"></div>
+                    <div><label class="form-label" for="vacation-end-date">{{ $vacationCopy->text('through') }}</label><input type="date" id="vacation-end-date" name="end_date" value="{{ $vacationRequestDraft && is_string(request()->input('end_date')) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/D',request()->input('end_date')) ? request()->input('end_date') : '' }}" required class="form-control"></div>
+                </div>
+                <div class="chrono-vacation-reason"><label class="form-label" for="vacation-reason">{{ $vacationCopy->text('reason') }}</label><textarea id="vacation-reason" name="reason" required maxlength="2000" rows="2" class="form-control">{{ $vacationRequestDraft ? $vacationDraftReason : '' }}</textarea></div>
+                <footer><a href="attendance.php">{{ $vacationCopy->text('back') }}</a><button type="submit" class="btn btn-primary">{{ $vacationCopy->text('submit') }}</button></footer>
+            </form>
+        </div>
+        <div class="chrono-vacation-compose-art"><x-chrono-page-art name="leave-request" class="chrono-action-art" /></div>
     </section>
     @else
     <div class="chrono-vacation-own-link"><a href="vacation.php?scope=own&amp;state=all#vacation-create" class="btn btn-outline-secondary"><x-chrono-icon name="plus" size="18" /> {{ $vacationCopy->text('new') }}</a></div>
@@ -48,17 +58,23 @@
                 <button class="btn btn-outline-secondary" type="submit">{{ $vacationCopy->text('filter') }}</button>
             </form>
         </header>
-        @if ($vacation['rows']===[])<div class="chrono-vacation-empty"><x-chrono-icon name="calendar-off" size="32" /><p role="status">{{ $vacationCopy->text('empty') }}</p></div>@endif
+        @if ($vacation['rows']===[])
+            <x-chrono-empty-state art="requests-empty" :message="$vacationCopy->text('empty')">
+                @if ($vacation['state'] !== 'all')
+                    <a class="btn btn-outline-secondary btn-sm" href="{{ 'vacation.php?'.http_build_query(['scope'=>$vacation['scope'],'state'=>'all']) }}">{{ $vacationCopy->text('all') }}</a>
+                @endif
+            </x-chrono-empty-state>
+        @endif
         @foreach ($vacation['rows'] as $request)
         @php($base='vacation.php?'.http_build_query(['scope'=>$vacation['scope'],'state'=>$vacation['state'],'page'=>$vacation['page']]))
         @php($requestReason = collect($request['history'])->firstWhere('action', 'request')['reason'] ?? null)
-        <article class="chrono-vacation-request" id="vacation-{{ $request['id'] }}">
+        <article class="chrono-vacation-request chrono-workflow-card" id="vacation-{{ $request['id'] }}" data-workflow-state="{{ $request['state'] }}">
             <header class="chrono-vacation-request-heading">
                 <div>
                     @if ($vacation['scope']==='review')<h2>{{ $request['username'] }}</h2>@endif
                     <p class="chrono-vacation-range"><x-chrono-icon name="calendar" size="20" /><time datetime="{{ $request['start_date'] }}">{{ (new \DateTimeImmutable($request['start_date']))->format('d.m.Y') }}</time>@if ($request['end_date'] !== $request['start_date'])<span>{{ $vacationCopy->text('range_until') }}</span><time datetime="{{ $request['end_date'] }}">{{ (new \DateTimeImmutable($request['end_date']))->format('d.m.Y') }}</time>@endif</p>
                 </div>
-                <span class="chrono-vacation-state" data-vacation-state="{{ $request['state'] }}">{{ $vacationCopy->state($request['state']) }}</span>
+                <span class="chrono-workflow-state" data-vacation-state="{{ $request['state'] }}">{{ $vacationCopy->state($request['state']) }}</span>
             </header>
             @if ($requestReason !== null)<p class="chrono-vacation-request-reason">{{ $requestReason }}</p>@endif
             @php($actions=[])
@@ -76,11 +92,24 @@
                     @php($coverage = $vacation['approval']['coverage'])
                     @if ($coverage['warning'])<p class="alert alert-warning" role="status">{{ $coverageCopy['below_after'] }}</p>@endif
                     @if ($coverage['incomplete'])<p class="alert alert-warning" role="status">{{ $coverageCopy['incomplete'] }}</p>@endif
-                    <details class="chrono-vacation-credit-details" @if ($coverage['warning']) open @endif>
+                    <details class="chrono-vacation-credit-details chrono-vacation-coverage" @if ($coverage['warning']) open @endif>
                         <summary>{{ $coverageCopy['title'] }} · {{ $coverage['team'] }}</summary>
-                        <div class="table-responsive"><table class="table table-vcenter">
-                            <thead><tr>@foreach (['date','remaining','after','minimum'] as $key)<th scope="col">{{ $coverageCopy[$key] }}</th>@endforeach</tr></thead>
-                            <tbody>@foreach ($coverage['days'] as $day)<tr><td>{{ \App\View\ExistingUi\HumanTime::day($day['date']) }}</td><td>{{ $day['remaining'] ?? '–' }}</td><td>{{ $day['remaining_after'] ?? '–' }}</td><td>{{ $day['minimum'] ?? '–' }}</td></tr>@endforeach</tbody>
+                        <div class="table-responsive"><table class="table table-vcenter chrono-data-table">
+                            <thead><tr>
+                                @foreach (['date','remaining','after','minimum'] as $key)
+                                    <th scope="col" @class(['chrono-table-primary' => $key === 'after'])>{{ $coverageCopy[$key] }}</th>
+                                @endforeach
+                            </tr></thead>
+                            <tbody>
+                                @foreach ($coverage['days'] as $day)
+                                    <tr @class(['chrono-row-warning' => $day['shortfall']])>
+                                        <th scope="row" class="text-nowrap">{{ \App\View\ExistingUi\HumanTime::day($day['date']) }}</th>
+                                        <td>{{ $day['remaining'] ?? '–' }}</td>
+                                        <td class="chrono-table-primary chrono-table-value">{{ $day['remaining_after'] ?? '–' }}</td>
+                                        <td>{{ $day['minimum'] ?? '–' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
                         </table></div>
                     </details>
                     @endif

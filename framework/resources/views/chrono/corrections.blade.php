@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page chrono-corrections">
-    <div class="chrono-today-heading chrono-page-banner"><h1>Korrekturen</h1><x-chrono-page-art name="review" /></div>
+    <div class="chrono-today-heading chrono-page-banner"><h1>Korrekturen</h1><x-chrono-page-art name="booking-edit" /></div>
     @php
         $selectedBooking = collect($corrections->recordOptions)->firstWhere('id', $corrections->selectedRecordId);
         $editMode = request()->query('edit', 'time');
@@ -131,17 +131,19 @@
     </details>
     <h2 class="text-xl font-semibold mb-4">Anträge</h2>
     @if ($corrections->requestTotal > 0)<p class="text-sm opacity-70 mb-4">{{ $corrections->requestTotal }} {{ $corrections->requestTotal === 1 ? 'Antrag' : 'Anträge' }} @if ($corrections->requestPages > 1), Seite {{ $corrections->requestPage }} von {{ $corrections->requestPages }}@endif</p>@endif
-    @if (! $corrections->requests)<p class="mb-6" role="status">Keine Anträge in dieser Auswahl.</p>@endif
+    @if (! $corrections->requests)
+        <x-chrono-empty-state art="requests-empty" message="Keine Anträge in dieser Auswahl." />
+    @endif
     @foreach ($corrections->requests as $a)
     @php
         $metadataPreview = $a['metadata_preview'] ?? null;
         $requestKind = $metadataPreview !== null ? 'Arbeitsort & Notiz' : ($a['cancel'] ? 'Stornierung' : 'Zeitänderung');
     @endphp
-    <article id="balance-preview-{{ $a['id'] }}" class="card chrono-request-card mb-4" aria-label="{{ $requestKind.' #'.$a['id'] }}">
+    <article id="balance-preview-{{ $a['id'] }}" class="card chrono-request-card chrono-workflow-card mb-4" data-workflow-state="{{ $a['status'] }}" aria-label="{{ $requestKind.' #'.$a['id'] }}">
         <header class="chrono-request-header"><div><h3>{{ $requestKind }}</h3>
             @if($a['user_id'] !== $page->userId)<p>{{ $a['username'] }}</p>@endif
             @if(isset($a['lifecycle']))<p data-correction-lifecycle>Eingereicht {{ \App\View\ExistingUi\HumanTime::full($a['lifecycle']['created'] ?? null) }}</p>@endif
-        </div><span class="badge {{ $a['status'] === 'pending' ? 'bg-warning-lt' : ($a['status'] === 'approved' ? 'bg-success-lt' : 'bg-secondary-lt') }}">{{ ['pending'=>'Offen','approved'=>'Freigegeben','rejected'=>'Abgelehnt','withdrawn'=>'Zurückgenommen'][$a['status']] }}</span></header>
+        </div><span class="chrono-workflow-state">{{ ['pending'=>'Offen','approved'=>'Freigegeben','rejected'=>'Abgelehnt','withdrawn'=>'Zurückgenommen'][$a['status']] }}</span></header>
         <div class="chrono-request-body">
         @if($metadataPreview !== null)
             @if($metadataPreview['available'])

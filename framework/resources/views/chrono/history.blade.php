@@ -2,9 +2,28 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page">
-    <div class="chrono-page-intro chrono-page-banner"><h1 class="text-2xl font-bold"><x-chrono-icon name="history" size="24" /> Verlauf</h1><x-chrono-page-art name="review" /></div>
-    <x-chrono-help><p>Änderungen mit Zeitpunkt, Person und Vorher-/Nachher-Werten. Altbestand ab Upgrade.</p></x-chrono-help>
-    <details class="chrono-disclosure mb-6" @if($history->errors || array_filter($history->values, fn($v) => $v !== '')) open @endif><summary><x-chrono-icon name="filter" size="20" /> Verlauf filtern</summary><div>
+    <header class="chrono-page-intro chrono-page-banner">
+        <div class="d-flex align-items-center gap-2">
+            <h1 class="page-title"><x-chrono-icon name="history" size="24" /> Verlauf</h1>
+            <x-chrono-help label="Was der Verlauf zeigt"><p>Änderungen mit Zeitpunkt, Person und Vorher-/Nachher-Werten. Altbestand ab Upgrade.</p></x-chrono-help>
+        </div>
+        <x-chrono-page-art name="review" />
+    </header>
+    @php
+        $historyFilters = array_filter(
+            array_diff_key($history->values, ['before' => true]),
+            static fn ($value) => $value !== '',
+        );
+        $historyResetUrl = $history->showRelations ? 'history.php?relations=1' : 'history.php';
+    @endphp
+    @if (!$history->errors && !$history->entries)
+        <x-chrono-empty-state art="history-empty" message="Keine sichtbaren Einträge für diese Filter.">
+            @if ($historyFilters)<a class="btn btn-outline-secondary btn-sm" href="{{ $historyResetUrl }}">Filter zurücksetzen</a>@endif
+        </x-chrono-empty-state>
+    @endif
+    <details id="history-filters" class="chrono-disclosure mb-6" @if($history->errors) open @endif>
+        <summary><x-chrono-icon name="filter" size="20" /> Verlauf filtern @if ($historyFilters)<span class="text-secondary">({{ count($historyFilters) }})</span>@endif</summary>
+        <div>
         <form method="get" action="history.php">
             @if ($history->showRelations)<input type="hidden" name="relations" value="1">@endif
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -22,13 +41,11 @@
                 </div>
                 <x-chrono-help><p class="text-sm opacity-70 mt-3">Mit der Antrags-ID findest du Änderungen am Antrag.</p></x-chrono-help>
             </details>
-            <div class="flex flex-wrap gap-3 mt-5"><button class="btn btn-primary">Filtern</button><a class="btn btn-outline-secondary" href="{{ $history->showRelations ? 'history.php?relations=1' : 'history.php' }}">Filter zurücksetzen</a></div>
+            <div class="flex flex-wrap gap-3 mt-5"><button class="btn btn-primary">Filtern</button><a class="btn btn-outline-secondary" href="{{ $historyResetUrl }}">Filter zurücksetzen</a></div>
         </form>
     </div></details>
     @if ($history->errors)
     <div class="alert alert-error mb-6" role="alert"><ul>@foreach ($history->errors as $error)<li>{{ $error }}</li>@endforeach</ul></div>
-    @elseif (! $history->entries)
-    <p class="mb-6" role="status">Keine sichtbaren Einträge für diese Filter.</p>
     @endif
     @if ($history->newestUrl !== null)<p class="mb-6"><a href="{{ $history->newestUrl }}">Neueste Treffer mit diesen Filtern</a></p>@endif
     <details class="chrono-history-tools mb-4"><summary>Weitere Optionen</summary><div class="flex flex-wrap gap-3 mt-3">    @if ($history->relationsUrl !== null)<p class="mb-2"><a class="btn btn-outline-secondary" href="{{ $history->relationsUrl }}">{{ $history->showRelations ? 'Bezüge ausblenden' : 'Verknüpfte Buchungen' }}</a></p>@endif
@@ -44,64 +61,77 @@
             }
             $activities[$key][] = $entry;
         }
+        $activityDays = collect($activities)->groupBy(static fn (array $activity) => substr($activity[0]['occurred_at'], 0, 10));
     @endphp
-    <div class="chrono-history-feed">
-    @foreach ($activities as $activity)
-    @php
-        $r = $activity[0];
-    @endphp
-    @php
-        $historyAction = match(strtoupper($r['operation'])) {'INSERT'=>'angelegt', 'UPDATE'=>'geändert', 'DELETE'=>'entfernt', 'BASELINE'=>'übernommen', default=>$r['operation']};
-        $historyTitle = $r['entity'].' '.$historyAction;
-        if (preg_match('/^Stempelereignis (start|end|pause_start|pause_end)\s*\//', $r['reason'], $eventMatch)) {
-            $historyTitle = ['start'=>'Eingestempelt', 'end'=>'Ausgestempelt', 'pause_start'=>'Pause begonnen', 'pause_end'=>'Pause beendet'][$eventMatch[1]];
-        }
-    @endphp
-    <section class="chrono-history-entry">
-        <div class="chrono-history-mark"><x-chrono-icon name="history" size="18" /></div>
-        <div class="chrono-history-content">
-        <time class="text-sm text-secondary">{{ \App\View\ExistingUi\HumanTime::full($r['occurred_at']) }}</time>
-        <h2 class="text-base font-semibold mt-1 mb-2">{{ $historyTitle }}</h2>
-        <details><summary>Änderung ansehen</summary>
-        @foreach ($activity as $r)
-        @if (count($activity) > 1)<h3 class="text-sm font-semibold mt-3 mb-2">{{ $r['entity'] }}</h3>@endif
-        @if ($history->showRelations)
-        @php
-            $relation = $r['relation'] ?? null;
-        @endphp
-        @if ($relation === null || $relation['status'] === 'unresolved')
-        <p class="text-sm mt-3">Bezug ungeklärt.</p>
-        @elseif ($relation['status'] === 'not_applicable')
-        <p class="text-sm mt-3">Für diesen Bereich kein Buchungsbezug.</p>
-        @else
-        <x-chrono-help><p class="text-sm mt-3">Bezüge:
-            @foreach ($relation['session_ids'] as $id)<a class="link mr-2" href="#history-session-{{ $id }}">Sitzung #{{ $id }}</a>@endforeach
-            @foreach ($relation['event_ids'] as $id)<a class="link mr-2" href="#history-event-{{ $id }}">Ereignis #{{ $id }}</a>@endforeach
-            @foreach ($relation['request_ids'] as $id)<a class="link mr-2" href="#history-request-{{ $id }}">Antrag #{{ $id }}</a>@endforeach
-            @if ($relation['current_request_relation'])<span class="badge badge-ghost">heutige Antragszuordnung</span>@endif
-        </p></x-chrono-help>
-        @endif
-        @endif
-            <dl class="chrono-history-technical"><div><dt>Eintrag</dt><dd>#{{ $r['id'] }}</dd></div><div><dt>Bereich</dt><dd>{{ $r['entity'] }} #{{ $r['record_id'] }}</dd></div><div><dt>Vorgang</dt><dd>{{ $r['operation'] }}</dd></div><div><dt>Ausgeführt durch</dt><dd>{{ $r['actor'] }}</dd></div><div><dt>Grund / Referenz</dt><dd>{{ $r['reason'] }}</dd></div></dl>
-            <p class="text-sm opacity-70 my-3">Ausgewählte Felder als Vergleich und JSON.</p>
-            @if ($r['presentation']['limited'])<p class="text-sm opacity-70 my-3">Lange Werte können gekürzt sein.</p>@endif
-            @if ($r['presentation']['rows'])
-            <div class="overflow-x-auto"><table class="table w-full"><thead><tr><th scope="col">Feld</th><th scope="col">Vorher</th><th scope="col">Nachher</th></tr></thead><tbody>
-                @foreach ($r['presentation']['rows'] as $change)
-                <tr><th scope="row">{{ $change['field'] }}</th><td style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $change['before'] }}</td><td style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $change['after'] }}</td></tr>
+    @foreach ($activityDays as $day => $dayActivities)
+        <section class="chrono-history-day" aria-labelledby="history-day-{{ $day }}">
+            <h2 id="history-day-{{ $day }}"><time datetime="{{ $day }}">{{ \App\View\ExistingUi\HumanTime::day($day) }}</time></h2>
+            <div class="chrono-history-feed">
+                @foreach ($dayActivities as $activity)
+                    @php
+                        $entry = $activity[0];
+                        $operation = strtoupper($entry['operation']);
+                        $verb = match ($operation) {
+                            'INSERT' => 'angelegt', 'UPDATE' => 'geändert', 'DELETE' => 'entfernt',
+                            'BASELINE' => 'übernommen', default => $entry['operation'],
+                        };
+                        $title = $entry['entity'].' '.$verb;
+                        $icon = match ($operation) {
+                            'INSERT' => 'plus', 'UPDATE' => 'pencil', 'DELETE' => 'list-details', default => 'history',
+                        };
+                        if (preg_match('/^Stempelereignis (start|end|pause_start|pause_end)\s*\//', $entry['reason'], $eventMatch)) {
+                            [$title, $icon] = [
+                                'start' => ['Eingestempelt', 'login'], 'end' => ['Ausgestempelt', 'logout'],
+                                'pause_start' => ['Pause begonnen', 'coffee'], 'pause_end' => ['Pause beendet', 'clock'],
+                            ][$eventMatch[1]];
+                        }
+                        $comparisons = array_filter($activity, static fn (array $item) => $item['presentation']['rows'] !== []);
+                        $available = array_column(array_column($activity, 'presentation'), 'available');
+                    @endphp
+                    <details class="chrono-history-entry">
+                        <summary class="chrono-history-summary">
+                            <span class="chrono-history-mark"><x-chrono-icon :name="$icon" size="20" /></span>
+                            <span class="chrono-history-summary-label">
+                                <strong>{{ $title }}</strong>
+                                <span>{{ \App\View\ExistingUi\HistoryPage::actorLabel($entry['actor'], $page->userId, $page->username) }}</span>
+                            </span>
+                            <time datetime="{{ $entry['occurred_at'] }}">{{ \App\View\ExistingUi\HumanTime::clock($entry['occurred_at']) }}</time>
+                            <x-chrono-icon name="chevron-down" size="18" />
+                        </summary>
+                        <div class="chrono-history-entry-body">
+                            @if ($comparisons)
+                                <table class="table chrono-data-table chrono-history-comparison">
+                                    <thead><tr><th scope="col">Feld</th><th scope="col">Vorher</th><th scope="col" class="chrono-table-primary">Nachher</th></tr></thead>
+                                    <tbody>
+                                        @foreach ($comparisons as $item)
+                                            @foreach ($item['presentation']['rows'] as $change)
+                                                <tr>
+                                                    <th scope="row">
+                                                        {{ str_replace(' (Unixsekunden)', '', $change['field']) }}
+                                                        @if (count($comparisons) > 1)<small>{{ $item['entity'] }} #{{ $item['record_id'] }}</small>@endif
+                                                    </th>
+                                                    <td>{{ \App\View\ExistingUi\HistoryPage::comparisonValue($change['field'], $change['before']) }}</td>
+                                                    <td class="chrono-table-primary">{{ \App\View\ExistingUi\HistoryPage::comparisonValue($change['field'], $change['after']) }}</td>
+                                                </tr>
+                                            @endforeach
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            @else
+                                <p class="chrono-history-comparison-note">{{ in_array(false, $available, true) ? 'Vergleich nicht verfügbar.' : 'Keine sichtbaren Feldänderungen.' }}</p>
+                            @endif
+                            <details class="chrono-history-record-details">
+                                <summary>Eintragsdetails</summary>
+                                @foreach ($activity as $item)
+                                    @include('chrono.partials.history-entry-technical', ['item' => $item])
+                                @endforeach
+                            </details>
+                        </div>
+                    </details>
                 @endforeach
-            </tbody></table></div>
-            @else
-            <p class="my-3">{{ $r['presentation']['available'] ? 'Keine Änderungen an darstellbaren Feldern.' : 'Feldvergleich nicht verfügbar.' }}</p>
-            @endif
-            <details class="mt-3"><summary>Technische Daten (JSON)</summary><h3 class="font-semibold mt-4">Vorher</h3><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $r['presentation']['before'] }}</pre>
-            <h3 class="font-semibold mt-4">Nachher</h3><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $r['presentation']['after'] }}</pre></details>
-        @endforeach
-        </details>
-        </div>
-    </section>
+            </div>
+        </section>
     @endforeach
-    </div>
     @if ($history->relations !== null)
     <section class="card bg-base-100 shadow-xl p-6 mb-6" aria-labelledby="history-relations-title">
         <h2 class="text-xl font-semibold mb-4" id="history-relations-title">Bezüge dieser Treffer</h2>
@@ -109,17 +139,17 @@
         @if (in_array(true, $history->relations['truncated'], true))<p class="alert alert-warning mb-4" role="status">Bezüge gekürzt; fehlende Zuordnungen bleiben ungeklärt.</p>@endif
         @if (! $history->relations['sessions'] && ! $history->relations['events'] && ! $history->relations['requests'])<p role="status">Keine darstellbaren Bezüge. Das belegt nicht, dass keine weiteren bestehen.</p>@endif
         @if ($history->relations['sessions'])
-        <details class="mb-4" open><summary>Sitzungen</summary><div class="overflow-x-auto"><table class="table w-full"><thead><tr><th scope="col">Sitzung</th><th scope="col">Buchung</th></tr></thead><tbody>
+        <details class="mb-4" open><summary>Sitzungen</summary><div class="overflow-x-auto"><table class="table chrono-data-table w-full"><thead><tr><th scope="col">Sitzung</th><th scope="col">Buchung</th></tr></thead><tbody>
             @foreach ($history->relations['sessions'] as $row)<tr id="history-session-{{ $row['id'] }}"><th scope="row">#{{ $row['id'] }}</th><td>#{{ $row['record_id'] }}</td></tr>@endforeach
         </tbody></table></div></details>
         @endif
         @if ($history->relations['events'])
-        <details class="mb-4" open><summary>Ereignisse</summary><div class="overflow-x-auto"><table class="table w-full"><thead><tr><th scope="col">Ereignis</th><th scope="col">Art / Zeitpunkt</th><th scope="col">Sitzung</th></tr></thead><tbody>
+        <details class="mb-4" open><summary>Ereignisse</summary><div class="overflow-x-auto"><table class="table chrono-data-table w-full"><thead><tr><th scope="col">Ereignis</th><th scope="col">Art / Zeitpunkt</th><th scope="col">Sitzung</th></tr></thead><tbody>
             @foreach ($history->relations['events'] as $row)<tr id="history-event-{{ $row['id'] }}"><th scope="row">#{{ $row['id'] }}<code class="block break-all">{{ $row['event_id'] }}</code></th><td>{{ $row['kind_label'] }}<span class="block">{{ $row['received_label'] }}</span></td><td><a class="link" href="#history-session-{{ $row['session_id'] }}">#{{ $row['session_id'] }}</a></td></tr>@endforeach
         </tbody></table></div></details>
         @endif
         @if ($history->relations['requests'])
-        <details open><summary>Korrekturanträge</summary><div class="overflow-x-auto"><table class="table w-full"><thead><tr><th scope="col">Antrag</th><th scope="col">Buchung</th><th scope="col">Status / Art</th></tr></thead><tbody>
+        <details open><summary>Korrekturanträge</summary><div class="overflow-x-auto"><table class="table chrono-data-table w-full"><thead><tr><th scope="col">Antrag</th><th scope="col">Buchung</th><th scope="col">Status / Art</th></tr></thead><tbody>
             @foreach ($history->relations['requests'] as $row)<tr id="history-request-{{ $row['id'] }}"><th scope="row">#{{ $row['id'] }}</th><td>{{ $row['record_id'] === null ? 'ungeklärt' : '#'.$row['record_id'] }}</td><td>{{ ['pending' => 'Offen', 'approved' => 'Freigegeben', 'rejected' => 'Abgelehnt', 'withdrawn' => 'Zurückgenommen'][$row['status']] }} · {{ $row['cancel'] ? 'Storno' : 'Korrektur' }}</td></tr>@endforeach
         </tbody></table></div></details>
         @endif

@@ -58,10 +58,10 @@
         </aside>
     </div>
     <nav class="chrono-today-shortcuts" aria-label="Weitere Aufgaben">
-        @if ($vacationAvailable)<a href="vacation.php"><x-chrono-icon name="plane" size="20" />Urlaub beantragen</a>@endif
-        <a href="attendance.php?panel=absence#home-absence" data-home-dialog="home-absence"><x-chrono-icon name="calendar-off" size="20" />{{ $vacationAvailable ? 'Krankheit melden' : 'Abwesenheit erfassen' }}</a>
-        <a href="adjustments.php"><x-chrono-icon name="pencil" size="20" />Zeit korrigieren</a>
-        <a href="attendance.php?panel=reports#home-reports" data-home-dialog="home-reports"><x-chrono-icon name="chart-bar" size="20" />Berichte &amp; Export</a>
+        @if ($vacationAvailable)<a href="vacation.php"><span class="chrono-shortcut-icon"><x-chrono-icon name="plane" size="20" /></span><span>Urlaub beantragen</span></a>@endif
+        <a href="attendance.php?panel=absence#home-absence" data-home-dialog="home-absence"><span class="chrono-shortcut-icon"><x-chrono-icon name="calendar-off" size="20" /></span><span>{{ $vacationAvailable ? 'Krankheit melden' : 'Abwesenheit erfassen' }}</span></a>
+        <a href="adjustments.php"><span class="chrono-shortcut-icon"><x-chrono-icon name="pencil" size="20" /></span><span>Zeit korrigieren</span></a>
+        <a href="attendance.php?panel=reports#home-reports" data-home-dialog="home-reports"><span class="chrono-shortcut-icon"><x-chrono-icon name="chart-bar" size="20" /></span><span>Berichte &amp; Export</span></a>
     </nav>
 
     @if ($page->interactions->home)
