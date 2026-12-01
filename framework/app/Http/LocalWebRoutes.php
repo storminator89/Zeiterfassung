@@ -10,6 +10,7 @@ use App\Http\Controllers\LocalWebCsvExportController;
 use App\Http\Controllers\LocalWebStoredValuesExportController;
 use App\Http\Controllers\LocalWebDatabaseSnapshotController;
 use App\Http\Controllers\LocalWebDashboardController;
+use App\Http\Controllers\LocalWebContractTimePreviewController;
 use App\Http\Controllers\LocalWebHomeController;
 use App\Http\Controllers\LocalWebLatestRecordController;
 use App\Http\Controllers\LocalWebLegacyMutationDeniedController;
@@ -172,6 +173,7 @@ final class LocalWebRoutes
         // Native attendance/correction/model fields were never globally trimmed/coerced.
         // " 1 " must not become either a confirmation or a cancellation flag.
         $nativeFormPath = fn (Request $request): bool => in_array($request->path(), ['/', 'index.php', 'attendance.php', 'adjustments.php', 'get_time_records.php', 'save.php', 'vacation.php', 'work_models.php', 'get_latest_record.php', 'delete.php', 'import.php'], true)
+            || ($includeDashboard && $request->path() === 'contract_time_preview.php')
             || ($planningEnabled && in_array($request->path(), ['vacation_delegations.php', 'coverage.php'], true))
             || ($includeSettings && $request->path() === 'settings.php')
             || ($includeAdminPauseSettings && $request->path() === 'admin.php')
@@ -206,6 +208,7 @@ final class LocalWebRoutes
                     ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store']);
             }
             if (($includeSettings && $request->path() === 'settings.php')
+                || ($includeDashboard && $request->path() === 'contract_time_preview.php')
                 || ($planningEnabled && in_array($request->path(), ['vacation_delegations.php', 'coverage.php'], true))
                 || ($includeAdminPauseSettings && $request->path() === 'admin.php')) {
                 return $request->isMethod('POST')
@@ -294,6 +297,8 @@ final class LocalWebRoutes
                 }
                 if ($includeDashboard) {
                     $router->get('dashboard.php', [LocalWebDashboardController::class, 'index']);
+                    $router->match(['GET', 'POST'], 'contract_time_preview.php', LocalWebContractTimePreviewController::class)
+                        ->name('chrono.contract-preview');
                 }
                 if ($includeCsv) {
                     $router->get('export_csv.php', [LocalWebCsvExportController::class, 'index'])->name('chrono.export-csv');
