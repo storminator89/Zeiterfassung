@@ -23,6 +23,8 @@ final readonly class TimeRecordsPage
         /** Visible own-row participant flags only; no counterpart/account data. */
         public array $workOverlapFindings = [],
         public bool $storedValuesExport = false,
+        /** Visible own-row flags, without other entries or account data. */
+        public array $absenceOverlapFindings = [],
     ) {}
 
     public function location(mixed $value): string

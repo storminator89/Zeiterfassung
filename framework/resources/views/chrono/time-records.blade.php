@@ -7,7 +7,7 @@
             @if ($records->csvExport)<a href="export_csv.php" target="_blank" rel="noopener noreferrer" title="{{ $records->copy->text('CSV_EXPORT_NEW_CONTEXT_HINT') }}">CSV herunterladen</a>@else<span>CSV nicht verfügbar</span>@endif
             @if ($records->storedValuesExport)<a href="export_stored_values.php" target="_blank" rel="noopener noreferrer">Rohdaten (JSON)</a><x-chrono-help><p>{{ $records->storedValuesText('note') }}</p></x-chrono-help>@endif
         </div></details>
-        <x-chrono-help label="Prüfhinweise der Buchungen"><p>Prüfhinweise zu ungültigen Zeiten und Überschneidungen.</p></x-chrono-help>
+        <x-chrono-help label="Prüfhinweise der Buchungen"><p>Prüfhinweise zu ungültigen Zeiten, Überschneidungen und mehrfachen Abwesenheitsbuchungen.</p></x-chrono-help>
     </div>
 </header>
 @if ($records->totalRecords === 0)
@@ -68,6 +68,7 @@
                                             @if ($row['comment'] !== '')<p class="chrono-entry-note">{{ $row['comment'] }}</p>@endif
                                             <div class="chrono-entry-findings">@if ($row['is_invalid'])<span class="block text-sm text-warning">{{ $row['validation_error'] }}</span>@endif @if ($row['is_unresolved'])<span class="block text-sm text-warning">Klärung offen: Überschneidung mit Arbeitszeit / Abwesenheit. Einzelwert unverändert.</span>@endif
                                             @if (!empty($records->workOverlapFindings[(string) $row['id']]))<span class="block text-sm text-warning">Prüfhinweis: Abgeschlossene Arbeitszeiten überschneiden sich. Bruttointervalle, keine Pausenlage; keine automatische Kürzung. Dauer und Summen unverändert. Über Korrektur / Storno manuell klären.</span>@endif
+                                            @if (!empty($records->absenceOverlapFindings[(string) $row['id']]))<span class="block text-sm text-warning">Prüfhinweis: Mehrere Abwesenheitsbuchungen am selben Tag.</span>@endif
                                             @foreach ($records->localTimeFindings[(string) $row['id']] ?? [] as $column => $category)
                                             @if ($category === 'invalid_timestamp')
                                             <span class="block text-sm text-warning">Altzeit-Prüfhinweis ({{ $column === 'startzeit' ? 'Start' : 'Ende' }}): von der strengen Altzeitdiagnose als ungültig erkannt. Bestehende Laufzeitberechnung unverändert, nicht neu bestätigt. Über Korrektur / Storno prüfen.</span>
