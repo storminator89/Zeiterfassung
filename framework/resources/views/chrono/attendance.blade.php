@@ -65,7 +65,13 @@
     </nav>
 
     @if ($page->interactions->home)
-    <section id="timeRecordsContainer" class="mt-8" aria-label="Erfasste Arbeitszeiten"><p role="status">Arbeitszeiten werden geladen …</p></section>
+    <div id="time-records-feedback" class="chrono-ledger-feedback mt-8" hidden>
+        <p id="time-records-message" role="status"></p>
+        <button id="time-records-retry" type="button" class="btn btn-primary">Erneut laden</button>
+    </div>
+    <section id="timeRecordsContainer" class="mt-8" aria-label="Erfasste Arbeitszeiten">
+        <p data-records-loading role="status">Arbeitszeiten werden geladen …</p>
+    </section>
     @else
     <section class="mt-8" aria-label="Erfasste Arbeitszeiten"><p role="status">Arbeitszeitliste in diesem Profil nicht verfügbar.</p></section>
     @endif

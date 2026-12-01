@@ -9,6 +9,7 @@
     const expandedDates = new Set();
     let tableRequest = 0;
     let requestedReview = null, requestedPage = null;
+    let recordsRetry = null;
 
     function prepareTimeRecords(container) {
         container.querySelectorAll('.summary-row').forEach(row => {
@@ -45,7 +46,7 @@
         return {from, to, details};
     }
 
-    function tableMessage(container, message) {
+    function tableMessage(container, message, retry = null) {
         let status = document.getElementById('time-records-message');
         if (!status) {
             status = document.createElement('p');
@@ -54,7 +55,15 @@
             status.setAttribute('aria-live', 'polite');
             container.before(status);
         }
+        recordsRetry = retry;
         status.textContent = message;
+        const panel = document.getElementById('time-records-feedback');
+        const button = document.getElementById('time-records-retry');
+        if (panel) panel.hidden = !message;
+        if (button) {
+            button.hidden = retry === null;
+            button.setAttribute('aria-disabled', 'false');
+        }
     }
 
     // Used by the existing server-rendered pagination buttons and attendance.js.
@@ -75,14 +84,17 @@
         requestedReview = selectedReview;
         requestedPage = selectedPage;
         const request = ++tableRequest;
+        const retryButton = document.getElementById('time-records-retry');
+        recordsRetry = null;
+        retryButton?.setAttribute('aria-disabled', 'true');
         container.setAttribute('aria-busy', 'true');
         try {
             const response = await fetch(`get_time_records.php?page=${selectedPage}${selectedReview === 'review' ? '&review=1' : ''}`, {cache: 'no-store', redirect: 'error'});
-            if (!response.ok) throw new Error('Arbeitszeiten konnten nicht geladen werden. Bitte erneut versuchen.');
+            if (!response.ok) throw new Error();
             const html = await response.text();
             if (request !== tableRequest) return true;
             const restorePaginationFocus = container.contains(document.activeElement)
-                && document.activeElement.matches('.btn-group button');
+                && document.activeElement.matches('[data-record-page], .btn-group button');
             const restoreFilterFocus = container.contains(document.activeElement)
                 && document.activeElement.matches('[data-record-review-filter]');
             // Capture at the last possible moment, AFTER the latest-response guard:
@@ -112,15 +124,20 @@
             prepareTimeRecords(container);
             if (restorePaginationFocus) container.querySelector('[aria-current="page"]')?.focus();
             if (restoreFilterFocus) reviewControl?.focus();
+            if (document.activeElement === retryButton) container.querySelector('#time-records-title')?.focus();
             tableMessage(container, '');
             return true;
-        } catch (error) {
+        } catch (_) {
             if (request === tableRequest) {
                 const reviewControl = container.querySelector('[data-record-review-filter]');
                 if (reviewControl) reviewControl.value = container.dataset.review ?? 'all';
                 requestedReview = container.dataset.review ?? 'all';
                 requestedPage = container.dataset.page ?? '1';
-                tableMessage(container, error.message || 'Arbeitszeiten konnten nicht geladen werden.');
+                const loading = container.querySelector('[data-records-loading]');
+                if (loading) loading.hidden = true;
+                tableMessage(container, 'Buchungen konnten nicht geladen werden.', {
+                    page: selectedPage, review: selectedReview,
+                });
             }
             return false;
         } finally {
@@ -184,12 +201,20 @@
 
         const container = document.getElementById('timeRecordsContainer');
         if (container) {
+            document.getElementById('time-records-retry')?.addEventListener('click', () => {
+                if (recordsRetry) void window.updateTimeRecordsTable(recordsRetry.page, recordsRetry.review);
+            });
             container.addEventListener('change', event => {
                 if (event.target.matches('[data-record-review-filter]')) {
                     void window.updateTimeRecordsTable(1, event.target.value);
                 }
             });
             container.addEventListener('click', event => {
+                const pageButton = event.target.closest('[data-record-page]');
+                if (pageButton) {
+                    if (!pageButton.hasAttribute('aria-current')) void window.updateTimeRecordsTable(pageButton.dataset.recordPage);
+                    return;
+                }
                 if (event.target.closest('a, button, input, select, textarea')) return;
                 const row = event.target.closest('.summary-row');
                 if (!row) return;

@@ -1,6 +1,8 @@
 {{-- Existing header.php markup; no legacy PHP bootstrap, data or network scripts. --}}
 @php
     $navPage = basename(parse_url(request()->getRequestUri(), PHP_URL_PATH) ?: '') ?: 'index.php';
+    $homePage = in_array($navPage, ['index.php', 'attendance.php'], true);
+    $vacationNavigation = app('router')->has('chrono.vacation');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $page->copy->language }}" data-theme="{{ $page->theme }}" data-bs-theme="{{ $page->theme }}">
@@ -20,25 +22,26 @@
     <link rel="stylesheet" href="assets/css/app_ui.css?v={{ substr(hash_file('sha256', public_path('assets/css/app_ui.css')),0,12) }}">
     <link rel="stylesheet" href="assets/css/chrono-date-fields.css?v={{ substr(hash_file('sha256', public_path('assets/css/chrono-date-fields.css')),0,12) }}">
     <script src="assets/js/chrono-date-fields.js?v={{ substr(hash_file('sha256', public_path('assets/js/chrono-date-fields.js')),0,12) }}" defer></script>
+    <script src="assets/js/chrono-navigation.js?v={{ substr(hash_file('sha256', public_path('assets/js/chrono-navigation.js')),0,12) }}" defer></script>
     @if ($page->interactions->home)<script src="assets/js/main.js?v={{ substr(hash_file('sha256', public_path('assets/js/main.js')),0,12) }}" defer></script>@endif
     @if ($page->interactions->attendance)<script src="assets/js/chrono-local-web.js?v={{ substr(hash_file('sha256', public_path('assets/js/chrono-local-web.js')),0,12) }}" data-attendance-src="assets/js/attendance.js?v={{ substr(hash_file('sha256', public_path('assets/js/attendance.js')),0,12) }}" defer></script>@endif
     @if ($navPage === 'supervisor.php')<script src="assets/vendor/chartjs/4.6.1/chart.umd.min.js" defer></script>@endif
 </head>
 
 <body class="chrono-local-ui chrono-calm{{ $page->cspNonce !== null ? ' chrono-admin-credential' : '' }}" data-attendance-state="{{ $page->state }}" data-attendance-user="{{ $page->userId }}" data-attendance-record="{{ $page->expectedRecord ?? '' }}">
+    <a class="chrono-skip-link" href="#main-content">Zum Inhalt</a>
     <header class="chrono-header">
         <div class="chrono-header-inner">
-            <button id="sidebar-toggle" type="button" class="btn btn-ghost chrono-mobile-menu" aria-label="Menü öffnen oder schließen" aria-controls="sidebar" aria-expanded="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
             <a href="index.php" class="sidebar-brand-row" aria-label="Quodara Chrono, Heute"><span class="sidebar-brand-mark"><img src="assets/brand/app-icon-192.png?v={{ substr(hash_file('sha256', public_path('assets/brand/app-icon-192.png')),0,12) }}" alt="" aria-hidden="true"></span><span>Quodara Chrono</span></a>
             <nav id="sidebar" class="sidebar-navigation" aria-label="{{ $page->copy->text('NAV_MAIN_MENU') }}">
-                <button type="button" class="sidebar-close btn btn-ghost" id="sidebar-close" aria-label="Menü schließen">Schließen</button><div class="sidebar-items chrono-primary-nav">
-                    <a href="index.php" class="sidebar-link {{ in_array($navPage, ['index.php', 'attendance.php'], true) ? 'active' : '' }}" @if (in_array($navPage, ['index.php', 'attendance.php'], true)) aria-current="page" @endif><x-chrono-icon name="clock" size="20" />
+                <div class="sidebar-items chrono-primary-nav">
+                    <a href="index.php" class="sidebar-link {{ $homePage ? 'active' : '' }}" @if ($homePage) aria-current="page" @endif><x-chrono-icon name="clock" size="20" />
                             <span>Heute</span>
                         </a>
 <a href="dashboard.php" class="sidebar-link {{ $navPage === 'dashboard.php' ? 'active' : '' }}" @if ($navPage === 'dashboard.php') aria-current="page" @endif><x-chrono-icon name="chart-bar" size="20" />
                             <span>Übersicht</span>
                         </a>
-                    @if (app('router')->has('chrono.vacation'))
+                    @if ($vacationNavigation)
                     <a href="vacation.php" class="sidebar-link {{ $navPage === 'vacation.php' ? 'active' : '' }}" @if ($navPage === 'vacation.php') aria-current="page" @endif><x-chrono-icon name="calendar-check" size="20" /><span>Urlaub</span></a>
                     @endif
                     @if (app('router')->has('chrono.coverage'))
@@ -88,7 +91,7 @@
                         </form>
 
                 </div></details>
-    <div class="navbar-end" @if(in_array($navPage,['index.php','attendance.php'],true)) data-home-header @endif>
+    <div class="navbar-end" @if($homePage) data-home-header @endif>
         <div id="timer" data-attendance-status class="hidden lg:inline-block text-sm mr-3" role="status" aria-live="polite">{{ $page->statusLabel() }}</div>
         <div class="hidden lg:flex items-center gap-2 mr-3" aria-label="Arbeitszeit buchen">
             <button id="startButton" type="button" disabled data-attendance-action="start" class="btn btn-primary btn-sm" @if ($page->state !== 'absent') hidden @endif><i class="fas fa-sign-in-alt" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v18h-7M3 12h14M11 6l6 6-6 6"/></svg></i><span>Kommen</span></button>
@@ -110,6 +113,26 @@
         </div>
     </header>
 
+    <nav class="chrono-mobile-dock" aria-label="Schnellnavigation">
+        <a href="index.php" @if ($homePage) aria-current="page" @endif><x-chrono-icon name="clock" size="22" /><span>Heute</span></a>
+        <a href="dashboard.php" @if ($navPage === 'dashboard.php') aria-current="page" @endif><x-chrono-icon name="chart-bar" size="22" /><span>Übersicht</span></a>
+        @if ($vacationNavigation)
+            <a href="vacation.php" @if ($navPage === 'vacation.php') aria-current="page" @endif><x-chrono-icon name="calendar-check" size="22" /><span>Urlaub</span></a>
+        @endif
+        <button id="sidebar-toggle" type="button" aria-haspopup="dialog" aria-controls="mobile-navigation" aria-expanded="false">
+            <x-chrono-icon name="list-details" size="22" /><span>Menü</span>
+        </button>
+    </nav>
+    <dialog id="mobile-navigation" class="chrono-mobile-dialog" aria-labelledby="mobile-navigation-title">
+        <div class="chrono-mobile-panel">
+            <header>
+                <h2 id="mobile-navigation-title">Menü</h2>
+                <form method="dialog"><button class="btn btn-outline-secondary" type="submit" autofocus>Schließen</button></form>
+            </header>
+            <div class="chrono-mobile-nav-content"></div>
+        </div>
+    </dialog>
+
     <!-- About Modal -->
     <dialog id="aboutModal" class="modal">
         <div class="modal-box">
@@ -124,7 +147,7 @@
     <p id="attendance-message" class="attendance-feedback text-sm" role="status" aria-live="polite"></p>
 
     <!-- Main content wrapper -->
-    <div id="main-content" class="main-content page-wrapper">
+    <div id="main-content" class="main-content page-wrapper" tabindex="-1">
 
         <div id="report-finality-notice" class="alert alert-warning mb-4" role="alert" @if (! $page->reportUnresolved) hidden @endif>
             <span data-report-finality-message><strong>Klärung offen: Arbeitszeit überschneidet sich mit ganztägiger Abwesenheit.</strong>
@@ -252,57 +275,6 @@
         // Prevent any other scripts from showing the event selection fields
 
         // Record changes and cancellations are handled by approved correction requests.
-
-        document.querySelectorAll('.chrono-header details, .chrono-person-menu').forEach(menu => {
-            document.addEventListener('click', e => { if (!menu.contains(e.target)) menu.open = false; });
-            menu.addEventListener('keydown', e => { if (e.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); } });
-        });
-
-        // Sidebar toggle functionality
-        const sidebar = document.getElementById('sidebar');
-        const navbar = document.getElementById('navbar');
-        const mainContent = document.getElementById('main-content');
-        const sidebarToggle = document.getElementById('sidebar-toggle');
-
-        function setSidebarCollapsed(collapsed) {
-            if (window.innerWidth >= 960) collapsed = false;
-            sidebar.classList.toggle('collapsed', collapsed);
-            navbar.classList.toggle('expanded', collapsed);
-            mainContent.classList.toggle('expanded', collapsed);
-            sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
-            sidebar.setAttribute('aria-hidden', String(collapsed));
-            sidebar.inert = collapsed;
-        }
-
-        function toggleSidebar() {
-            const collapsed = !sidebar.classList.contains('collapsed');
-            setSidebarCollapsed(collapsed);
-            chronoWritePreference('sidebarCollapsed', String(collapsed));
-        }
-
-        // Off-canvas links must not remain in the keyboard order on narrow screens.
-        setSidebarCollapsed(window.innerWidth < 960);
-        sidebarToggle.addEventListener('click', toggleSidebar);
-        document.getElementById('sidebar-close').addEventListener('click', function() {
-            setSidebarCollapsed(true);
-            if (sidebarToggle.getClientRects().length > 0 && getComputedStyle(sidebarToggle).visibility === 'visible') {
-                sidebarToggle.focus();
-            }
-        });
-        document.addEventListener('click', function(e) {
-            if (window.innerWidth < 960 && !sidebar.contains(e.target) && !sidebarToggle.contains(e.target)) {
-                setSidebarCollapsed(true);
-            }
-        });
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' && !sidebar.classList.contains('collapsed') && window.innerWidth < 960) {
-                setSidebarCollapsed(true);
-                sidebarToggle.focus();
-            }
-        });
-        window.addEventListener('resize', function() {
-            setSidebarCollapsed(window.innerWidth < 960);
-        });
 
     </script>
 

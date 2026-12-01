@@ -4,21 +4,26 @@
 {{-- Native Settings UI; only ordinary session preferences are connected. --}}
 
 <main class="container mx-auto px-4 py-8 chrono-settings chrono-form-panel">
-    <div class="card bg-base-100 shadow-xl">
+    <header class="chrono-page-intro chrono-page-banner">
+        <h1 class="page-title">{{ $page->copy->text('SETTINGS_TITLE') }}</h1>
+        <x-chrono-page-art name="settings" />
+    </header>
+
+    @if ($settings->error)
+        <div id="settings-error" class="alert alert-danger chrono-settings-feedback mb-3" role="alert" tabindex="-1">
+            <x-chrono-icon name="info-circle" size="20" /><span>{{ $settings->error }}</span>
+        </div>
+    @elseif ($settings->saved)
+        <div id="successModal" class="alert alert-success chrono-settings-feedback mb-3" role="status" tabindex="-1">
+            <x-chrono-icon name="check" size="20" /><span>{{ $page->copy->text('SETTINGS_SAVE_SUCCESS_MESSAGE') }}</span>
+        </div>
+    @endif
+
+    <section class="card mb-4" aria-labelledby="preferences-title">
         <div class="card-body">
-            <header class="chrono-page-intro chrono-page-banner"><h1 class="page-title">{{ $page->copy->text('SETTINGS_TITLE') }}</h1><x-chrono-page-art name="settings" /></header>
-
-            @if ($settings->error)
-                <div class="alert alert-error shadow-lg mb-4">
-                    <div>
-                        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="stroke-current flex-shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                        <span>{{ $settings->error }}</span>
-                    </div>
-                </div>
-            @endif
-
+            <h2 id="preferences-title" class="card-title mb-3">{{ ['de'=>'Sprache und Darstellung','en'=>'Language and appearance','zh'=>'语言和外观'][$page->copy->language] }}</h2>
             <form method="post" class="space-y-4" aria-label="Persönliche Einstellungen">
-@csrf
+                @csrf
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="chrono-field">
                         <label class="label" for="lang">
@@ -65,8 +70,10 @@
                     <button type="submit" class="btn btn-primary">{{ $page->copy->text('BUTTON_SAVE_CHANGES') }}</button>
                 </div>
             </form>
+        </div>
+    </section>
 
-            <details class="chrono-disclosure mt-4"><summary><x-chrono-icon name="user" size="20" /> Mein Profil und Arbeitszeitmodell</summary>
+    <details class="chrono-disclosure mt-4"><summary><x-chrono-icon name="user" size="20" /> Mein Profil und Arbeitszeitmodell</summary>
                 @include('chrono.partials.settings-profile')
             </details>
 
@@ -126,44 +133,13 @@
                 </div>
                 </details>
             @endif
-        </div>
-    </div>
     <h2 class="h3 mt-5 mb-3">Integrationen</h2>
     @include('chrono.partials.mcp-connection')
 </main>
 
-@if ($settings->saved)
-    <div id="successModal" class="alert alert-success" role="status">
-        <span>{{ $page->copy->text('SETTINGS_SAVE_SUCCESS_TITLE') }}</span>
-        <button type="button" onclick="closeModal()" class="btn btn-ghost">{{ $page->copy->text('BUTTON_CLOSE') }}</button>
-    </div>
-
-    <script>
-        function closeModal() {
-            document.getElementById('successModal').hidden = true;
-        }
-    </script>
-@endif
-
 <script>
-    // Funktion zum Aktualisieren des Themes
-    function updateTheme(theme) {
-        // Reuse the standard chrome's single raw-choice/System resolver.
-        setTheme(theme);
-    }
-
-    // Theme beim Laden der Seite setzen
-    document.addEventListener('DOMContentLoaded', function() {
-        const savedTheme = chronoReadPreference('theme') || 'light';
-        updateTheme(savedTheme);
-    });
-
-    // Theme-Wechsel überwachen
-    const themeSelect = document.getElementById('theme_mode');
-    if (themeSelect) {
-        themeSelect.addEventListener('change', function() {
-            updateTheme(this.value);
-        });
-    }
+    document.getElementById('theme_mode')?.addEventListener('change', event => setTheme(event.target.value));
+    const settingsFeedback = document.querySelector('#settings-error, #successModal');
+    settingsFeedback?.focus();
 </script>
 @endsection
