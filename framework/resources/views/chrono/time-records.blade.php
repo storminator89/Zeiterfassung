@@ -1,6 +1,6 @@
 {{-- Native get_time_records.php fragment; all prepared values are escaped here. --}}
 <header class="chrono-ledger-toolbar">
-    <h2>{{ $records->copy->text('UI_MY_RECORDS') }}</h2>
+    <h2 id="time-records-title" tabindex="-1">{{ $records->copy->text('UI_MY_RECORDS') }}</h2>
     <div class="chrono-ledger-controls">
         <label class="sr-only" for="time-record-review">Buchungen filtern</label><select id="time-record-review" data-record-review-filter data-page="{{ $records->page }}" class="form-select form-select-sm" aria-label="Buchungen filtern"><option value="all" @selected(! $records->reviewOnly)>Alle Buchungen</option><option value="review" @selected($records->reviewOnly)>Mit Prüfhinweis</option></select>
         <details class="chrono-ledger-export"><summary class="btn btn-sm btn-outline-secondary"><x-chrono-icon name="file-export" size="18" /> Export</summary><div class="chrono-ledger-export-menu">
@@ -10,9 +10,9 @@
         <x-chrono-help label="Prüfhinweise der Buchungen"><p>Prüfhinweise zu ungültigen Zeiten und Überschneidungen.</p></x-chrono-help>
     </div>
 </header>
-@if ($records->reviewOnly && $records->totalRecords === 0)
-<p class="text-sm mb-4" role="status">Keine Prüfhinweise in dieser Auswahl.</p>
-@endif
+@if ($records->totalRecords === 0)
+    <x-chrono-empty-state art="requests-empty" :message="$records->reviewOnly ? 'Keine Prüfhinweise in dieser Auswahl.' : 'Noch keine Buchungen.'" />
+@else
 <div id="timeRecordsTable" class="card chrono-ledger">
     <div class="chrono-ledger-body">
         <div class="chrono-ledger-days">
@@ -90,21 +90,23 @@
             </table>
         </div>
         @if ($records->totalPages > 1)
-        <div class="flex justify-center mt-4">
-            <div class="btn-group">
+        <nav class="chrono-ledger-pagination" aria-label="Buchungsseiten">
+            <span>Seite {{ $records->page }} von {{ $records->totalPages }}</span>
+            <div class="chrono-ledger-page-controls">
                 @if ($records->page > 1)
-                    <button onclick="updateTimeRecordsTable(1)" class="btn">«</button>
-                    <button onclick="updateTimeRecordsTable({{ $records->page - 1 }})" class="btn">‹</button>
+                    <button type="button" data-record-page="1" class="btn btn-outline-secondary" aria-label="Erste Seite">«</button>
+                    <button type="button" data-record-page="{{ $records->page - 1 }}" class="btn btn-outline-secondary" aria-label="Vorherige Seite">‹</button>
                 @endif
                 @for ($i = max(1, $records->page - 2); $i <= min($records->totalPages, $records->page + 2); $i++)
-                    <button onclick="updateTimeRecordsTable({{ $i }})" class="btn {{ $i === $records->page ? 'btn-active' : '' }}">{{ $i }}</button>
+                    <button type="button" data-record-page="{{ $i }}" class="btn {{ $i === $records->page ? 'btn-primary' : 'btn-outline-secondary' }}" aria-label="Seite {{ $i }}" @if ($i === $records->page) aria-current="page" @endif>{{ $i }}</button>
                 @endfor
                 @if ($records->page < $records->totalPages)
-                    <button onclick="updateTimeRecordsTable({{ $records->page + 1 }})" class="btn">›</button>
-                    <button onclick="updateTimeRecordsTable({{ $records->totalPages }})" class="btn">»</button>
+                    <button type="button" data-record-page="{{ $records->page + 1 }}" class="btn btn-outline-secondary" aria-label="Nächste Seite">›</button>
+                    <button type="button" data-record-page="{{ $records->totalPages }}" class="btn btn-outline-secondary" aria-label="Letzte Seite">»</button>
                 @endif
             </div>
-        </div>
+        </nav>
         @endif
     </div>
 </div>
+@endif

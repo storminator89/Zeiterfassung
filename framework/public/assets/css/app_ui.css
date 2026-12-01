@@ -183,7 +183,6 @@
 .chrono-header .navbar-end {display:flex;align-items:center;width:auto;}
 .chrono-header #timer {display:none;}
 .chrono-header [data-home-header] > [aria-label="Arbeitszeit buchen"] {display:none;}
-.chrono-header .sidebar-close,.chrono-mobile-menu {display:none;}
 .chrono-header .swap {position:relative;display:grid;place-items:center;width:40px;height:40px;margin:0;cursor:pointer;}
 .chrono-header .swap input {position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
 .chrono-header .swap svg {width:22px;height:22px;grid-area:1/1;fill:currentColor;}
@@ -270,15 +269,8 @@
 .chrono-auth .card {background:var(--color-paper);color:var(--color-ink);border-color:var(--color-rule);box-shadow:none;}
 .chrono-auth .card-body {padding:var(--space-xl);}
 .chrono-auth .form-footer .btn {min-height:44px;}
-@media (max-width:959px) {
+@media (max-width:1059px) {
  .chrono-header-inner {gap:var(--space-sm);padding-inline:var(--space-md);}
- .chrono-mobile-menu {display:inline-flex;}
- .chrono-header .sidebar-navigation {position:fixed;left:0;top:0;bottom:0;width:260px;padding:var(--space-lg);background:var(--color-paper);border-right:1px solid var(--color-rule);display:flex;flex-direction:column;align-items:stretch;gap:var(--space-lg);overflow-y:auto;}
- .chrono-header .sidebar-navigation.collapsed {display:none;}
- .chrono-header .chrono-primary-nav {flex-direction:column;}
- .chrono-header .chrono-primary-nav .sidebar-link svg {display:block;}
- .chrono-header .sidebar-close {display:block;}
- .chrono-header .sidebar-navigation .chrono-nav-more[open] > .sidebar-items {position:static;box-shadow:none;padding:0;}
  .chrono-header .navbar-end > [aria-label="Arbeitszeit buchen"] {display:none;}
  .chrono-local-ui .main-content {padding:var(--space-lg) var(--space-md);}
 }
@@ -827,8 +819,9 @@
 @media(max-width:640px) {
  .chrono-local-ui .chrono-analysis-table {table-layout:fixed;width:100%;min-width:0;}
  .chrono-local-ui .chrono-analysis-table :is(th,td) {white-space:normal;overflow-wrap:anywhere;padding:var(--space-xs);}
- .chrono-local-ui .chrono-dashboard-tabs {flex-wrap:wrap;gap:var(--space-sm);overflow:visible;}
- .chrono-local-ui .chrono-dashboard-tabs .nav-link {font-size:.875rem;}
+ .chrono-local-ui .chrono-dashboard-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2xs);overflow:visible;}
+ .chrono-local-ui .chrono-dashboard-tabs .nav-link {justify-content:center;min-height:44px;gap:var(--space-2xs);font-size:.8125rem;white-space:normal;}
+ .chrono-local-ui .chrono-dashboard-tabs .nav-link svg {width:16px;height:16px;flex:none;}
 }
 
 /* Work-model preview: one readable comparison, contextual technical detail. */
@@ -1537,4 +1530,258 @@
         width:3.75rem;
         height:3.75rem;
     }
+}
+
+.chrono-skip-link {
+    position:fixed;
+    z-index:var(--z-tooltip);
+    inset-block-start:var(--space-sm);
+    inset-inline-start:var(--space-md);
+    padding:var(--space-sm) var(--space-md);
+    transform:translateY(calc(-100% - var(--space-lg)));
+    border-radius:var(--space-xs);
+    background:var(--color-paper);
+    color:var(--color-ink);
+}
+
+.chrono-skip-link:focus {
+    transform:none;
+}
+
+#main-content {
+    scroll-margin-block-start:80px;
+}
+
+.chrono-mobile-dock {
+    display:none;
+}
+
+.chrono-header details:has(a[aria-current="page"]) > summary {
+    border-radius:var(--space-xs);
+    background:color-mix(in oklab,var(--color-accent) 10%,var(--color-paper));
+    color:var(--color-accent);
+    font-weight:650;
+}
+
+@media (max-width:1059px) {
+    html.chrono-mobile-navigation-ready {
+        scroll-padding-block-end:calc(68px + env(safe-area-inset-bottom));
+    }
+
+    .chrono-mobile-navigation-ready .main-content {
+        padding-block-end:calc(80px + env(safe-area-inset-bottom));
+    }
+
+    html:not(.chrono-mobile-navigation-ready) .chrono-header {
+        height:auto;
+        position:relative;
+    }
+
+    html:not(.chrono-mobile-navigation-ready) .chrono-header-inner {
+        flex-wrap:wrap;
+    }
+
+    html:not(.chrono-mobile-navigation-ready) .chrono-header .sidebar-navigation {
+        order:1;
+        flex-basis:100%;
+        flex-wrap:wrap;
+    }
+
+    html:not(.chrono-mobile-navigation-ready) .chrono-header .sidebar-navigation .sidebar-items {
+        position:static;
+        flex-wrap:wrap;
+        min-width:0;
+        box-shadow:none;
+    }
+
+    .chrono-mobile-navigation-ready .chrono-mobile-dock {
+        position:fixed;
+        z-index:var(--z-sticky-nav);
+        inset:auto 0 0;
+        display:grid;
+        grid-auto-flow:column;
+        grid-auto-columns:minmax(0,1fr);
+        gap:var(--space-2xs);
+        padding:var(--space-2xs) max(var(--space-2xs),env(safe-area-inset-right)) max(var(--space-2xs),env(safe-area-inset-bottom)) max(var(--space-2xs),env(safe-area-inset-left));
+        border-block-start:1px solid var(--color-rule);
+        background:var(--color-paper);
+    }
+
+    .chrono-mobile-dock > :is(a,button) {
+        display:grid;
+        place-content:center;
+        justify-items:center;
+        min-width:0;
+        min-height:52px;
+        gap:var(--space-2xs);
+        padding:var(--space-2xs);
+        border:0;
+        border-radius:var(--space-xs);
+        background:none;
+        color:var(--color-muted);
+        font:inherit;
+        font-size:.75rem;
+        line-height:1.2;
+        text-align:center;
+        text-decoration:none;
+        overflow-wrap:anywhere;
+    }
+
+    .chrono-mobile-dock > :is([aria-current="page"],[aria-expanded="true"],:hover) {
+        background:color-mix(in oklab,var(--color-accent) 10%,var(--color-paper));
+        color:var(--color-accent);
+        font-weight:650;
+    }
+
+    .chrono-mobile-dialog {
+        position:fixed;
+        inset:auto 0 max(var(--space-xs),env(safe-area-inset-bottom));
+        width:min(38rem,calc(100% - 24px));
+        max-height:min(80dvh,44rem);
+        margin:0 auto;
+        padding:0;
+        overflow:auto;
+        overscroll-behavior:contain;
+        border:1px solid var(--color-rule);
+        border-radius:var(--space-lg);
+        background:var(--color-paper);
+        color:var(--color-ink);
+        box-shadow:var(--shadow-popover);
+    }
+
+    body:has(.chrono-mobile-dialog[open]) {
+        overflow:hidden;
+    }
+
+    .chrono-mobile-panel {
+        padding:var(--space-md);
+    }
+
+    .chrono-mobile-panel > header {
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:var(--space-sm);
+        margin-block-end:var(--space-sm);
+    }
+
+    .chrono-mobile-panel > header h2 {
+        margin:0;
+        font-size:1.3rem;
+    }
+
+    .chrono-mobile-panel .sidebar-items {
+        display:grid;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:var(--space-2xs);
+    }
+
+    .chrono-mobile-panel .sidebar-link {
+        display:flex;
+        align-items:center;
+        gap:var(--space-xs);
+        min-height:44px;
+        min-width:0;
+        padding:var(--space-xs);
+        border-radius:var(--space-xs);
+        color:var(--color-ink);
+        font-size:.875rem;
+        text-decoration:none;
+        overflow-wrap:anywhere;
+    }
+
+    .chrono-mobile-panel .sidebar-link svg {
+        flex:none;
+        color:var(--color-accent);
+    }
+
+    .chrono-mobile-panel .sidebar-link:is(:hover,[aria-current="page"]) {
+        background:color-mix(in oklab,var(--color-accent) 10%,var(--color-paper));
+    }
+
+    .chrono-mobile-panel .chrono-nav-more {
+        margin-block-start:var(--space-xs);
+        border-block-start:1px solid var(--color-rule);
+    }
+
+    .chrono-mobile-panel .chrono-nav-more > summary {
+        width:max-content;
+        max-width:100%;
+        min-height:40px;
+        padding:var(--space-xs);
+        color:var(--color-muted);
+        font-size:.8125rem;
+        font-weight:650;
+        cursor:pointer;
+    }
+}
+
+.chrono-ledger-feedback {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:var(--space-sm);
+    padding:var(--space-sm) var(--space-md);
+    border:1px solid color-mix(in oklab,#ec9b4e 50%,var(--color-rule));
+    border-radius:var(--space-sm);
+    background:color-mix(in oklab,#ec9b4e 16%,var(--color-paper));
+    color:var(--color-ink);
+}
+
+@media (max-width:450px) {
+    .chrono-mobile-panel .chrono-nav-more > .sidebar-items {
+        grid-template-columns:minmax(0,1fr);
+    }
+
+    .chrono-local-ui .chrono-dashboard-tabs .nav-link {
+        overflow-wrap:anywhere;
+    }
+
+    .chrono-local-ui .chrono-dashboard-tabs .nav-link svg {
+        display:none;
+    }
+}
+
+.chrono-ledger-feedback p {
+    margin:0;
+}
+
+.chrono-ledger-feedback [aria-disabled="true"] {
+    opacity:.65;
+    cursor:wait;
+}
+
+.chrono-ledger-pagination {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:var(--space-sm);
+    padding:var(--space-md);
+    color:var(--color-muted);
+    font-size:.875rem;
+}
+
+.chrono-ledger-page-controls {
+    display:flex;
+    flex-wrap:wrap;
+    gap:var(--space-2xs);
+}
+
+.chrono-ledger-page-controls .btn {
+    min-width:42px;
+    min-height:42px;
+    padding:var(--space-xs);
+}
+
+.chrono-settings-feedback {
+    display:flex;
+    align-items:center;
+    gap:var(--space-xs);
+    scroll-margin-block-start:80px;
+}
+
+#time-records-title {
+    scroll-margin-block-start:80px;
 }

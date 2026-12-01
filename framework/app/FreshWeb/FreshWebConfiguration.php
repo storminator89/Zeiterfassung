@@ -476,10 +476,11 @@ final readonly class FreshWebConfiguration
             'assets/css/terminal_ui.css' => 'e39c5831d2def1150020189d78d335ebc4173cd075f6c65c944e09d5c91bdeb2',
             'assets/css/vacation_ui.css' => '08e14a53e42c3759ed04ac64c91de1a6c540cdd53ada1b9081102ac5d2875b5b',
             'assets/css/supervisor_ui.css' => '2aa7dee7471b3aae875ab241b9d7f31e3099c12f1bb88486c862e694a2111e2a',
-            'assets/css/app_ui.css' => '95987a85304d653b33d09fc1fb08f2b6e9a2b1c7dcd7671645842115842664fe',
+            'assets/css/app_ui.css' => '60ff75846ddb99444589bb14a775cad1a14f565e77b65eb324e915d9490224c4',
             'assets/css/chrono-date-fields.css' => 'bfc0803f107613d360fb9f3427f6ec95b786acc586a41715b60ade644c236820',
             'assets/js/chrono-date-fields.js' => 'ef208ae9aa66bfd9004e47bd7455b117ab8d3d9d4d7600562feb949480f44eb7',
-            'assets/js/main.js' => '11bb9d367475614eefd30fba8c93055f74ef78d875f02d8ef96110c20340775e',
+            'assets/js/main.js' => '10dd311e47d6de4895d5f2c74eaedf8236f00c858d5cd91f8fa8628b480c267f',
+            'assets/js/chrono-navigation.js' => '35fa1df3ba7afb273528a09b77ad94966af4e6e008084e7f68639e18073827a3',
             'assets/js/attendance.js' => '3510f614dd8fa18697d51089b68c41b231039a7340e8bd736a793c1b05357c62',
             'assets/js/chrono-local-web.js' => '7c2d604dbb88920f6d9c6f1b0307bbb368b6e703d2b5d64b5831865c37ead831',
         ] as $name => $hash) {
