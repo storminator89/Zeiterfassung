@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Chrono\ChronoReads;
+use App\Chrono\HolidayRefillPreviewReads;
 use App\Chrono\LocalWebApiManagement;
 use App\Api\Management\ApiPolicyChange;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use App\Chrono\DepartmentIntegrityReads;
+use App\Chrono\AdminRuntimeObservationReads;
+use App\View\ExistingUi\RuntimeObservation;
 use App\Chrono\LocalWebAccountLifecycle;
 use App\Chrono\LocalWebLdapSync;
 use App\Chrono\LocalWebLdapSessionRevocations;
@@ -54,6 +57,7 @@ final class LocalWebAdminPauseSettingsController extends Controller
         private ?LocalWebLdapSessionRevocations $ldapSessions = null,
         private ?LocalWebAccountLifecycle $accountLifecycle = null,
         private ?LocalWebApiManagement $apiManagement = null,
+        private ?\App\Chrono\LocalWebHolidayRefill $holidayRefill = null,
     ) {}
 
     public function index(Request $request): Response
@@ -89,7 +93,7 @@ final class LocalWebAdminPauseSettingsController extends Controller
     }
 
     // Only the separately registered POST route can reach this mutation.
-    public function store(Request $request): Response|RedirectResponse
+    public function store(Request $request): Response|RedirectResponse|JsonResponse
     {
         $actor = $this->adminActor();
         $form = $request->request->all();
@@ -98,7 +102,7 @@ final class LocalWebAdminPauseSettingsController extends Controller
         if ($this->userMutationsEnabled()) {
             $supported += LocalWebAdminUserMutations::COMMAND_FIELDS;
         }
-        if ($this->intake?->isV4() === true || $this->intake?->isV5() === true) {
+        if ($this->intake?->isV4() === true || $this->intake?->hasGenerationBoundAccountAuthority() === true) {
             $supported['update_intake_policy'] = ['update_intake_policy', 'revision', 'manual_enabled', 'ldap_sync_enabled', 'registration_enabled'];
             if ($this->ldapHttpEnabled()) { $supported['sync_ldap'] = LocalWebLdapSync::COMMAND_FIELDS; }
         }
@@ -108,7 +112,16 @@ final class LocalWebAdminPauseSettingsController extends Controller
         if ($this->accountLifecycleEnabled()) {
             $supported['change_account_lifecycle'] = LocalWebAccountLifecycle::COMMAND_FIELDS;
         }
+        $supported['mcp_management'] = \App\Mcp\ManagedProfile::FIELDS;
         if ($this->apiManagement !== null) { $supported['api_management'] = ApiPolicyChange::FIELDS; }
+        if ($this->holidayRefill !== null && $this->interactions->adminPauseSettings) {
+            $supported['refill_holidays'] = \App\Chrono\LocalWebHolidayRefill::COMMAND_FIELDS;
+            if ($this->reads instanceof HolidayRefillPreviewReads) {
+                $supported['preview_holidays'] = HolidayRefillPreviewReads::COMMAND_FIELDS;
+                $supported['load_holidays'] = ['load_holidays','holiday_year'];
+                $supported['import_holidays'] = ['import_holidays','holiday_import_token','confirm_bw_source'];
+            }
+        }
         $actions = [];
         foreach ($supported as $flag => $fields) {
             if (isset($form[$flag])) {
@@ -130,6 +143,11 @@ final class LocalWebAdminPauseSettingsController extends Controller
             throw new AuthorizationException('Diese Sicherheitsverwaltung erfordert lokale Administration.');
         }
 
+        if ($actions[0] === 'load_holidays') { return $this->loadAutomaticHolidays($request, $form); }
+        if ($actions[0] === 'import_holidays') { return $this->importAutomaticHolidays($request, $form); }
+        if ($actions[0] === 'preview_holidays') { return $this->previewHolidays($form); }
+        if ($actions[0] === 'refill_holidays') { return $this->refillHolidays($request, $form); }
+
         if ($actions[0] === 'change_account_lifecycle') {
             return $this->changeAccountLifecycle($request, $form);
         }
@@ -142,6 +160,7 @@ final class LocalWebAdminPauseSettingsController extends Controller
             return $this->synchronizeLdap($request, $form);
         }
 
+        if ($actions[0] === 'mcp_management') { return $this->changeMcp($request, $form); }
         if ($actions[0] === 'api_management') { return $this->changeApi($request, $form); }
         if ($actions[0] === 'update_intake_policy') {
             return $this->intakePolicy($request, $form);
@@ -163,7 +182,7 @@ final class LocalWebAdminPauseSettingsController extends Controller
             $this->pauseSettings->apply(array_diff_key($form, array_flip(['_token', 'csrf_token'])));
 
             // The native handler redirects after commit; no invented flash success.
-            return new RedirectResponse('admin.php#pause-settings');
+            return new RedirectResponse('admin.php?section=rules#pause-settings');
         } catch (AuthenticationException|AuthorizationException $error) {
             throw $error;
         } catch (InvalidArgumentException $error) {
@@ -172,6 +191,104 @@ final class LocalWebAdminPauseSettingsController extends Controller
             return $this->page($request,
                 'Pauseneinstellungen konnten nicht gespeichert werden. Bitte neu laden und den gespeicherten Stand prüfen.');
         }
+    }
+
+    /** Fetching and comparing never resolve a writer or submit calendar changes. */
+    private function loadAutomaticHolidays(Request $request, array $form): Response|RedirectResponse
+    {
+        $request->session()->forget(['chrono_holiday_automatic','chrono_holiday_refill_receipt']);
+        if (($form['load_holidays'] ?? null) !== '1' || !$this->reads instanceof HolidayRefillPreviewReads) {
+            return $this->page($request, error: 'Feiertagsvorschau nicht verfügbar.')->setStatusCode(400);
+        }
+        try {
+            $year=\App\Chrono\HolidayApiSource::year($form['holiday_year'] ?? null);
+            $json=app(\App\Chrono\HolidayApiSource::class)->load($year);
+            $preview=$this->reads->holidayRefillPreview($year,'BW',$json);
+            $actor=$this->adminActor();
+            $request->session()->put('chrono_holiday_automatic',[
+                'actor'=>(int)$actor->getKey(), 'generation'=>$actor->auth_generation,
+                'year'=>$year, 'json'=>$json, 'preview'=>$preview, 'token'=>bin2hex(random_bytes(32)), 'loaded_at'=>time(),
+            ]);
+            return (new RedirectResponse('admin.php?section=system#holiday-refill',303))->header('Cache-Control','no-store');
+        } catch (AuthenticationException|AuthorizationException $error) { throw $error; }
+        catch (InvalidArgumentException $error) { return $this->page($request,error:$error->getMessage(),holidayRefillDraft:['year'=>$year ?? ''])->setStatusCode(400); }
+        catch (Throwable) { return $this->page($request,error:'Feiertage konnten nicht geladen werden. Bitte später erneut versuchen.',holidayRefillDraft:['year'=>$year ?? ''])->setStatusCode(503); }
+    }
+
+    private function automaticHolidayDraft(Request $request): ?array
+    {
+        $draft=$request->session()->get('chrono_holiday_automatic');$actor=$this->adminActor();
+        if (!is_array($draft) || ($draft['actor'] ?? null)!==(int)$actor->getKey()
+            || ($draft['generation'] ?? null)!==$actor->auth_generation
+            || !is_int($draft['loaded_at'] ?? null) || $draft['loaded_at']>time() || time()-$draft['loaded_at']>600
+            || !is_string($draft['token'] ?? null) || !preg_match('/\A[a-f0-9]{64}\z/D',$draft['token'])
+            || !is_string($draft['year'] ?? null) || !is_string($draft['json'] ?? null) || !is_array($draft['preview'] ?? null)) {
+            return null;
+        }
+        return $draft;
+    }
+
+    /** The opaque form token selects only the public source already stored in this admin session. */
+    private function importAutomaticHolidays(Request $request,array $form): Response|RedirectResponse
+    {
+        $draft=$this->automaticHolidayDraft($request);
+        if (($form['import_holidays'] ?? null)!=='1' || ($form['confirm_bw_source'] ?? null)!=='BW'
+            || !is_string($form['holiday_import_token'] ?? null) || $draft===null
+            || !hash_equals($draft['token'],$form['holiday_import_token'])) {
+            return $this->page($request,error:'Bitte Feiertage erneut laden und die Übernahme bestätigen.')->setStatusCode(400);
+        }
+        // Never reuse a proposal after an uncertain write result; the original writer owns conflict/replay checks.
+        $request->session()->forget('chrono_holiday_automatic');
+        return $this->refillHolidays($request,[
+            'refill_holidays'=>'1', 'holiday_year'=>$draft['year'], 'confirm_bw_source'=>'BW', 'holiday_json'=>$draft['json'],
+        ]);
+    }
+
+    /** No page(), session/preferences/notices, form issuance, writer or persistent preview receipt. */
+    private function previewHolidays(#[\SensitiveParameter] array $form): JsonResponse
+    {
+        $headers = ['Cache-Control'=>'no-store','X-Content-Type-Options'=>'nosniff'];
+        if (($form['preview_holidays'] ?? null) !== '1' || !$this->reads instanceof HolidayRefillPreviewReads) {
+            return new JsonResponse(['success'=>false,'message'=>'Ungültige Feiertagsprüfung.'],400,$headers);
+        }
+        try {
+            $preview = $this->reads->holidayRefillPreview($form['holiday_year'] ?? null,
+                $form['confirm_bw_source'] ?? null, $form['holiday_json'] ?? null);
+            return new JsonResponse(['success'=>true,'data'=>$preview],200,$headers);
+        } catch (AuthenticationException|AuthorizationException $error) {
+            throw $error;
+        } catch (InvalidArgumentException $error) {
+            return new JsonResponse(['success'=>false,'message'=>$error->getMessage()],400,$headers);
+        } catch (Throwable) {
+            return new JsonResponse(['success'=>false,'message'=>'Feiertagsprüfung nicht verfügbar. Neu laden und Eingaben prüfen; nichts automatisch erneut senden.'],503,$headers);
+        }
+    }
+
+    private function refillHolidays(Request $request, array $form): Response|RedirectResponse
+    {
+        // A new refused attempt must never display a previous successful receipt.
+        $request->session()->forget('chrono_holiday_refill_receipt');
+        require_once dirname(__DIR__, 4).'/lib/holiday_refill_draft.php';
+        try {
+            $receipt = $this->holidayRefill->apply(array_diff_key($form, array_flip(['_token', 'csrf_token'])));
+        } catch (AuthenticationException|AuthorizationException $error) {
+            throw $error;
+        } catch (InvalidArgumentException $error) {
+            return $this->page($request, $error->getMessage(), holidayRefillDraft: \holiday_refill_rejected_draft($form))->setStatusCode(400);
+        } catch (DomainException $error) {
+            return $this->page($request, $error->getMessage(), holidayRefillDraft: \holiday_refill_rejected_draft($form))->setStatusCode(409);
+        } catch (Throwable) {
+            return $this->userMutationText('Feiertagsergänzung nicht bestätigt. Neu laden und gespeichertes Jahr prüfen; nicht automatisch wiederholen.', 503);
+        }
+        // Only after confirmed COMMIT. Fixed minimal receipt; no raw source or
+        // old form/session state is retained and no automatic replay is offered.
+        try {
+            $actor = $this->auth->guard('web')->user();
+            $request->session()->flash('chrono_holiday_refill_receipt', ['actor' => (int) $actor->getAuthIdentifier(), 'result' => $receipt]);
+        } catch (Throwable) {
+            return $this->userMutationText('Feiertagsergänzung gespeichert. Gespeicherten Jahrgang prüfen; nicht erneut senden.', 200);
+        }
+        return (new RedirectResponse('admin.php?section=system#holiday-refill', 303))->header('Cache-Control', 'no-store');
     }
 
     /** Prepared FreshWeb V5 binding follows its unchanged Runtime/route gate; no default binding. */
@@ -213,12 +330,12 @@ final class LocalWebAdminPauseSettingsController extends Controller
         } catch (Throwable) {
             return $this->userMutationText('Kontostatus gespeichert. Bitte neu laden und den gespeicherten Stand prüfen; nicht erneut senden.', 200);
         }
-        return (new RedirectResponse('admin.php#user-management', 303))->header('Cache-Control', 'no-store');
+        return (new RedirectResponse('admin.php?section=users#user-management', 303))->header('Cache-Control', 'no-store');
     }
 
     private function ldapSessionsEnabled(): bool
     {
-        return ($this->intake?->isV4() === true || $this->intake?->isV5() === true) && $this->config?->get('app.debug') === false
+        return ($this->intake?->isV4() === true || $this->intake?->hasGenerationBoundAccountAuthority() === true) && $this->config?->get('app.debug') === false
             && $this->config?->get('chrono_ldap_sessions.http_enabled', false) === true
             && $this->interactions->adminPauseSettings && $this->interactions->ldapSessionRevocations
             && $this->ldapSessions !== null;
@@ -242,7 +359,7 @@ final class LocalWebAdminPauseSettingsController extends Controller
         try {
             $actor = $this->auth->guard('web')->user();
             $request->session()->flash('chrono_ldap_sessions_revoked', (int) $actor->getAuthIdentifier());
-            return new RedirectResponse('admin.php#user-management', 303,
+            return new RedirectResponse('admin.php?section=users#user-management', 303,
                 ['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
         } catch (Throwable) {
             return $this->userMutationText('Sitzungsänderung gespeichert. Die Antwort konnte nicht abgeschlossen werden; nicht erneut senden.', 503);
@@ -251,14 +368,14 @@ final class LocalWebAdminPauseSettingsController extends Controller
 
     private function ldapHttpEnabled(): bool
     {
-        return ($this->intake?->isV4() === true || $this->intake?->isV5() === true) && $this->ldapSync !== null
+        return ($this->intake?->isV4() === true || $this->intake?->hasGenerationBoundAccountAuthority() === true) && $this->ldapSync !== null
             && $this->config?->get('chrono_ldap_sync.http_enabled', false) === true;
     }
 
     /** Only the admitted private credential-document branch may expose password editing. */
     private function userMutationsEnabled(): bool
     {
-        return ($this->intake?->isV4() === true || $this->intake?->isV5() === true)
+        return ($this->intake?->isV4() === true || $this->intake?->hasGenerationBoundAccountAuthority() === true)
             && $this->config?->get('app.debug') === false
             && $this->interactions->adminPauseSettings && $this->userMutations !== null;
     }
@@ -336,7 +453,7 @@ final class LocalWebAdminPauseSettingsController extends Controller
             if ($id < 1) { throw new \RuntimeException; }
             $request->session()->flash('chrono_ldap_sync_result', ['actor_id' => $id, 'display' => $outcome->toDisplay()]);
 
-            return new RedirectResponse('admin.php#ldap-sync', 303, ['Cache-Control' => 'no-store']);
+            return new RedirectResponse('admin.php?section=access#ldap-sync', 303, ['Cache-Control' => 'no-store']);
         } catch (Throwable) {
             return $this->ldapFailure('LDAP synchronization could not be confirmed. Reload and inspect the stored state; do not retry automatically.', 503);
         }
@@ -357,7 +474,7 @@ final class LocalWebAdminPauseSettingsController extends Controller
         try {
             $this->intake->change(array_diff_key($form, array_flip(['_token', 'csrf_token', 'update_intake_policy'])));
 
-            return new RedirectResponse('admin.php#user-intake-policy');
+            return new RedirectResponse('admin.php?section=access#user-intake-policy');
         } catch (AuthenticationException|AuthorizationException $error) {
             throw $error;
         } catch (InvalidArgumentException|DomainException $error) {
@@ -398,7 +515,7 @@ final class LocalWebAdminPauseSettingsController extends Controller
                 return $this->page($request, errorKey: 'ERROR_ALL_FIELDS_REQUIRED');
             }
 
-            return new RedirectResponse('admin.php#department-management');
+            return new RedirectResponse('admin.php?section=departments#department-management');
         } catch (AuthenticationException|AuthorizationException $error) {
             throw $error;
         } catch (InvalidArgumentException|DomainException $error) {
@@ -425,9 +542,34 @@ final class LocalWebAdminPauseSettingsController extends Controller
         return $actor;
     }
 
+    private function changeMcp(Request $request, #[\SensitiveParameter] array $form): Response|RedirectResponse
+    {
+        $actor = $this->adminActor();
+        if ($actor->auth_source !== 'local' || $this->config?->get('app.debug') !== false
+            || ! app()->bound(\App\FreshWeb\FreshWebConfiguration::class)) {
+            throw new AuthorizationException('MCP-Verwaltung erfordert lokale Administration.');
+        }
+        try {
+            app(\App\Api\Management\ApiAdminBudget::class)->consume((int) $actor->getKey(), (string) $request->server('REMOTE_ADDR', 'local'));
+            $password = $form['current_password'] ?? null;
+            if (! is_string($password) || $password === '' || strlen($password) > 4096
+                || ! app(\Illuminate\Contracts\Hashing\Hasher::class)->check($password, $actor->getAuthPassword())) {
+                throw new InvalidArgumentException('Aktuelles Passwort prüfen.');
+            }
+            app(\App\Mcp\ManagedProfile::class)->change($form);
+        } catch (HttpResponseException $error) { throw $error; }
+        catch (InvalidArgumentException $error) { return $this->page($request, error: $error->getMessage())->setStatusCode(400); }
+        catch (DomainException $error) { return $this->page($request, error: $error->getMessage())->setStatusCode(409); }
+        catch (Throwable) { return $this->page($request, error: 'MCP-Einstellungen nicht bestätigt. Bitte neu laden.')->setStatusCode(503); }
+        $request->session()->flash('chrono_mcp_notice', 'MCP-Einstellungen gespeichert. Die Freigabe gilt für jeden neuen HTTP-Aufruf.');
+        return (new RedirectResponse('admin.php?section=system#mcp-management', 303))->header('Cache-Control', 'no-store');
+    }
+
     private function changeApi(Request $request, #[\SensitiveParameter] array $form): Response|RedirectResponse
     {
         if ($this->apiManagement === null) { throw new AuthorizationException('API-Verwaltung nicht zugelassen.'); }
+        // A new attempt must not inherit a previous confirmed-state display receipt.
+        $request->session()->forget('chrono_api_notice');
         try {
             $state = $this->apiManagement->change($form, (string) ($request->server('REMOTE_ADDR') ?? 'local'));
         } catch (AuthenticationException|AuthorizationException|HttpResponseException $error) { throw $error; }
@@ -438,17 +580,31 @@ final class LocalWebAdminPauseSettingsController extends Controller
         }
         // No raw form/password, key metadata or secret is flashed or echoed.
         $request->session()->flash('chrono_api_notice', $state->enabled ? 'enabled' : 'disabled');
-        return (new RedirectResponse('admin.php#api-management', 303))->header('Cache-Control', 'no-store');
+        return (new RedirectResponse('admin.php?section=system#api-management', 303))->header('Cache-Control', 'no-store');
     }
 
-    private function page(Request $request, ?string $error = null, ?string $errorKey = null, ?string $successKey = null, ?array $createUserDraft = null): Response
+    private function page(Request $request, ?string $error = null, ?string $errorKey = null, ?string $successKey = null, ?array $createUserDraft = null, ?array $holidayRefillDraft = null): Response
     {
         $actor = $this->adminActor();
         $localSecurityControls = $actor->auth_source === 'local';
         $v4 = $this->intake?->isV4() === true;
-        $v5 = $this->intake?->isV5() === true;
+        $v5 = $this->intake?->hasGenerationBoundAccountAuthority() === true;
         if (($v4 || $v5) && $this->config?->get('app.debug') !== false) {
             return $this->ldapFailure('Private non-debug Admin document composition is required.', 503);
+        }
+        $holidayRefillReceipt = null;
+        $holidayReceipt = $request->session()->pull('chrono_holiday_refill_receipt');
+        if ($localSecurityControls && is_array($holidayReceipt) && ($holidayReceipt['actor'] ?? null) === (int) $actor->getAuthIdentifier()
+            && is_array($holidayReceipt['result'] ?? null)) {
+            $value = $holidayReceipt['result'];
+            if (is_int($value['year'] ?? null) && $value['year'] >= 1 && $value['year'] <= 9999
+                && ($value['region'] ?? null) === 'BW') {
+                $valid = true;
+                foreach (['inserted', 'unchanged', 'conditional_omitted'] as $field) {
+                    $valid = $valid && is_int($value[$field] ?? null) && $value[$field] >= 0 && $value[$field] <= 366;
+                }
+                if ($valid) { $holidayRefillReceipt = array_intersect_key($value, array_flip(['year', 'inserted', 'unchanged', 'conditional_omitted'])); }
+            }
         }
         $apiManagement = null; $apiManagementUnavailable = false;
         if ($localSecurityControls && $this->apiManagement !== null) {
@@ -486,6 +642,32 @@ final class LocalWebAdminPauseSettingsController extends Controller
             } catch (Throwable) {
                 // Unavailable is not an empty or healthy inventory; no raw diagnostics.
                 $departmentIntegrity = null;
+            }
+        }
+        $runtimeObservationSnapshot = null;
+        $runtimeObservationRequested = false;
+        // Preserve the exact explicit selector, not middleware-trimmed request values.
+        parse_str((string) $request->server->get('QUERY_STRING', ''), $runtimeQuery);
+        if ($request->isMethod('GET') && (array_key_exists('runtime_observation', $runtimeQuery)
+            || array_key_exists('runtime_terminal', $runtimeQuery))) {
+            if (! $localSecurityControls) {
+                throw new AuthorizationException('Nur lokale Administration darf Betriebsbeobachtungen lesen.');
+            }
+            if (($runtimeQuery['runtime_observation'] ?? null) !== '1'
+                || (array_key_exists('runtime_terminal', $runtimeQuery) && $runtimeQuery['runtime_terminal'] !== '1')) {
+                return new Response('Ungültige Beobachtungsauswahl.', 400,
+                    ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store']);
+            }
+            $runtimeObservationRequested = true;
+            try {
+                if ($this->reads instanceof AdminRuntimeObservationReads) {
+                    $runtimeObservationSnapshot = $this->reads->adminRuntimeObservation(
+                        array_key_exists('runtime_terminal', $runtimeQuery));
+                }
+            } catch (AuthenticationException|AuthorizationException $error) {
+                throw $error; // Never show observations after losing current local-Admin authority.
+            } catch (Throwable) {
+                $runtimeObservationSnapshot = null; // Unknown, never an empty or healthy result.
             }
         }
         // Business readers reload current role/source/version/generation before
@@ -587,9 +769,25 @@ final class LocalWebAdminPauseSettingsController extends Controller
         $request->session()->put('lang', $language);
         $copy = new Copy($language);
 
+        $runtimeObservation = null;
+        if ($localSecurityControls && ($runtimeObservationRequested || $this->reads instanceof AdminRuntimeObservationReads)) {
+            try { $runtimeObservation = new RuntimeObservation($runtimeObservationSnapshot, $language, $runtimeObservationRequested); }
+            catch (Throwable) { $runtimeObservation = new RuntimeObservation(null, $language, $runtimeObservationRequested); }
+        }
+
         $response = response()->view('chrono.admin-pause-settings', [
+            'mcpManagement' => $localSecurityControls ? app(\App\Mcp\ManagedProfile::class)->status() : null,
+            'mcpNotice' => $localSecurityControls ? $request->session()->pull('chrono_mcp_notice') : null,
+            'runtimeObservation' => $runtimeObservation,
             'managedUsersEnabled' => $localSecurityControls && $this->userMutationsEnabled(),
             'apiManagement' => $apiManagement, 'apiManagementUnavailable' => $apiManagementUnavailable,
+            'holidayAutomaticPreview' => $localSecurityControls && $this->reads instanceof HolidayRefillPreviewReads
+                ? (($draft=$this->automaticHolidayDraft($request))===null ? null : array_intersect_key($draft,array_flip(['year','token','preview','loaded_at']))) : null,
+            'holidayRefillReceipt' => $holidayRefillReceipt,
+            'holidayRefillPreviewEnabled' => $localSecurityControls && $this->holidayRefill !== null
+                && $this->interactions->adminPauseSettings && $this->reads instanceof HolidayRefillPreviewReads,
+            'holidayRefillDraft' => $localSecurityControls ? $holidayRefillDraft : null,
+            'holidayRefillEnabled' => $localSecurityControls && $this->holidayRefill !== null && $this->interactions->adminPauseSettings,
             'page' => new AttendancePage(
                 $copy, (int) $actor->getAuthIdentifier(), $actor->username,
                 $actor->role, $this->reads->attendanceStatus(),
@@ -610,7 +808,7 @@ final class LocalWebAdminPauseSettingsController extends Controller
                 departmentIntegrity: $departmentIntegrity,
                 departmentIntegrityRequested: $departmentIntegrityRequested,
             ),
-        ], 200, ['Cache-Control' => 'no-store']);
+        ], $runtimeObservationRequested && $runtimeObservation?->measurements === null ? 503 : 200, ['Cache-Control' => 'no-store']);
         if ($nonce !== null) {
             foreach (AdminCredentialDocument::headers($nonce) as $name => $value) {
                 // Multiple CSPs intersect: never replace an existing stricter one.

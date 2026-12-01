@@ -22,8 +22,9 @@ $passwordFormRequested = $_SERVER['REQUEST_METHOD'] === 'POST'
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$passwordFormRequested && isset($_POST['lang'])) {
     $_SESSION['lang'] = valid_language($_POST['lang']);
 }
-// Preserve header.php's existing final priority when GET and POST both name a language.
-if (!$passwordFormRequested && isset($_GET['lang'])) {
+// Resolve header.php's existing GET priority before defining any dictionary,
+// including a password form that may redisplay after a known refusal.
+if (isset($_GET['lang'])) {
     $_SESSION['lang'] = valid_language($_GET['lang']);
 }
 
@@ -97,13 +98,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$passwordFormRequested) {
     if (isset($_POST['ueberstunden']) && $user_role === 'admin') {
         try {
             $carryIn = settings_carry_in_value($_POST['ueberstunden']);
-        } catch (InvalidArgumentException $carryInException) {
-            $carryInError = $carryInException->getMessage();
+        } catch (InvalidArgumentException $exception) {
+            $carryInError = $exception->getMessage();
             http_response_code(400);
         }
         if ($carryInError === '') {
             $stmt = settings_carry_in_prepare($conn);
-            // Preserve validated raw text; float-to-string would lose precision.
             $stmt->execute([':ueberstunden' => $carryIn['text'], ':id' => $user_id]);
             $userInfo['ueberstunden'] = $carryIn['value'];
         }
@@ -113,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$passwordFormRequested) {
             $theme_mode = in_array($_POST['theme_mode'], ['light', 'dark', 'system'], true) ? $_POST['theme_mode'] : 'light';
             $_SESSION['theme_mode'] = $theme_mode;
         }
-        $successMessage = 'Einstellungen erfolgreich aktualisiert!';
+        $successMessage = SETTINGS_SAVE_SUCCESS_MESSAGE;
         $showSuccessModal = true;
     }
 }
@@ -137,6 +137,35 @@ if ($carryInError !== '') {
     $successMessage = '';
     $showSuccessModal = false;
 }
+
+// Own display only, after all existing form handling. Reuse the definitions-only
+// shared snapshot and DTO/labels without a Laravel bootstrap or a new selector.
+require_once __DIR__ . '/lib/own_settings_profile.php';
+require_once __DIR__ . '/framework/app/View/ExistingUi/OwnSettingsProfile.php';
+$ownSettingsProfileTransaction = false;
+try {
+    if ($conn->inTransaction()) {
+        throw new LogicException('Own settings profile requires an idle connection.');
+    }
+    if (!$conn->beginTransaction()) {
+        throw new RuntimeException('Own settings profile unavailable.');
+    }
+    $ownSettingsProfileTransaction = true;
+    $ownSettingsProfile = new \App\View\ExistingUi\OwnSettingsProfile(
+        own_settings_profile_snapshot($conn, (int)$user_id), $lang);
+    if (!$conn->commit()) {
+        throw new RuntimeException('Own settings profile unavailable.');
+    }
+    $ownSettingsProfileTransaction = false;
+} catch (Throwable) {
+    if ($ownSettingsProfileTransaction && $conn->inTransaction()) {
+        try { $conn->rollBack(); } catch (Throwable) {}
+    }
+    $ownSettingsProfile = new \App\View\ExistingUi\OwnSettingsProfile(null, $lang);
+}
+
+require_once __DIR__ . '/lib/native_own_password_display.php';
+$ownPasswordDisplay = native_own_password_display($conn, $userInfo);
 
 include 'header.php';
 ?>
@@ -193,9 +222,9 @@ include 'header.php';
                             <span class="label-text"><i class="fas fa-adjust mr-2"></i><?= NAV_DARK_MODE ?></span>
                         </label>
                         <select name="theme_mode" id="theme_mode" class="select select-bordered w-full">
-                            <option value="light" <?= $theme_mode == 'light' ? 'selected' : '' ?>>Hell</option>
-                            <option value="dark" <?= $theme_mode == 'dark' ? 'selected' : '' ?>>Dunkel</option>
-                            <option value="system" <?= $theme_mode == 'system' ? 'selected' : '' ?>>System</option>
+                            <option value="light" <?= $theme_mode == 'light' ? 'selected' : '' ?>><?= h(SETTINGS_THEME_LIGHT) ?></option>
+                            <option value="dark" <?= $theme_mode == 'dark' ? 'selected' : '' ?>><?= h(SETTINGS_THEME_DARK) ?></option>
+                            <option value="system" <?= $theme_mode == 'system' ? 'selected' : '' ?>><?= h(SETTINGS_THEME_SYSTEM) ?></option>
                         </select>
                     </div>
                 </div>
@@ -205,11 +234,13 @@ include 'header.php';
                 </div>
             </form>
 
+            <?php require __DIR__ . '/lib/native_own_settings_profile_view.php'; ?>
+
             <div class="divider my-8"><?= h(SETTINGS_OWN_PASSWORD_TITLE) ?></div>
             <?php if ($passwordError !== '') : ?>
                 <div class="alert alert-error mb-4" role="alert"><?= h($passwordError) ?></div>
             <?php endif; ?>
-            <?php if (is_array($userInfo) && native_own_password_available($userInfo)) : ?>
+            <?php if ($ownPasswordDisplay === 'available') : ?>
                 <p class="text-sm opacity-70 mb-4"><?= h(SETTINGS_OWN_PASSWORD_HELP) ?></p>
                 <form method="post" class="space-y-4">
                     <?= csrf_field() ?>
@@ -221,6 +252,8 @@ include 'header.php';
                     </div>
                     <button class="btn btn-primary" type="submit"><?= h(SETTINGS_OWN_PASSWORD_SUBMIT) ?></button>
                 </form>
+            <?php elseif ($ownPasswordDisplay === 'profile_unavailable') : ?>
+                <p class="text-sm opacity-70"><?= h(SETTINGS_OWN_PASSWORD_PROFILE_UNAVAILABLE) ?></p>
             <?php else : ?>
                 <p class="text-sm opacity-70"><?= h(SETTINGS_OWN_PASSWORD_UNAVAILABLE) ?></p>
             <?php endif; ?>
@@ -252,10 +285,10 @@ include 'header.php';
 <?php if ($successMessage && $showSuccessModal) : ?>
     <div id="successModal" class="modal modal-open">
         <div class="modal-box">
-            <h3 class="font-bold text-lg">Erfolg!</h3>
+            <h3 class="font-bold text-lg"><?= h(SETTINGS_SAVE_SUCCESS_TITLE) ?></h3>
             <p class="py-4"><?= h($successMessage) ?></p>
             <div class="modal-action">
-                <button onclick="closeModal()" class="btn btn-primary">Schließen</button>
+                <button onclick="closeModal()" class="btn btn-primary"><?= h(BUTTON_CLOSE) ?></button>
             </div>
         </div>
     </div>

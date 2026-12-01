@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Chrono\ChronoReads;
+use App\Chrono\CorrectionQueueRequestReads;
+use App\Chrono\OwnCorrectionQueueReads;
 use App\Chrono\LocalWebCorrections;
 use App\Chrono\LocalWebCorrectionWithdrawals;
 use Illuminate\Contracts\Config\Repository;
@@ -16,6 +18,7 @@ use Illuminate\Contracts\Auth\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Throwable;
 
 /** Native correction forms only. All commands/permissions/SQL/audit stay in #78. */
@@ -30,9 +33,14 @@ final class LocalWebCorrectionsController extends Controller
         private ?Repository $config = null,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
-        return $this->page($request);
+        $view = $this->page($request);
+        $page = $view->getData()['corrections'];
+        $status = $page->requestLookupInvalid || $page->ownRequestsInvalid ? 400
+            : ($page->requestLookupUnavailable || $page->ownRequestsUnavailable ? 503 : 200);
+
+        return $status === 200 ? $view : response($view, $status);
     }
 
     // Only the POST route calls this method; GET/method override never dispatches a command.
@@ -53,6 +61,7 @@ final class LocalWebCorrectionsController extends Controller
                 }
                 $withdrawal = array_diff_key($request->request->all(), array_flip(['_token', 'csrf_token']));
                 $this->withdrawals->withdraw($withdrawal);
+                $commandCompleted = true;
                 [$status, $requestedPage] = $this->queueFilters($request);
 
                 return new RedirectResponse(CorrectionsPage::queueUrl($status, $requestedPage, $this->queueSelection($request, false, 0)).'&saved=1');
@@ -113,8 +122,35 @@ final class LocalWebCorrectionsController extends Controller
         if ($request->isMethod('POST') && in_array($form['action'] ?? null, ['request', 'request_metadata_v1'], true)) {
             $selection = $invalid ? ['record_id' => 'invalid'] : ($selectedId ? ['record_id' => $selectedId] : []);
         }
+        $lookup = $this->requestLookup($request);
+        $own = $this->ownFilter($request);
+        if ($own['enabled'] || $own['invalid']) {
+            $selection['own_requests'] = $own['invalid'] ? 'invalid' : '1';
+        }
+        if ($lookup['invalid']) {
+            $selection['request_id'] = 'invalid';
+        } elseif ($lookup['id'] !== null) {
+            $selection['request_id'] = $lookup['value'];
+        }
 
         return $selection;
+    }
+
+    private function requestLookup(Request $request): array
+    {
+        require_once dirname(__DIR__, 4).'/lib/correction_queue_filter.php';
+        // Preserve the native raw query contract even under trimming/null middleware.
+        parse_str($request->server('QUERY_STRING', ''), $query);
+
+        return \correction_queue_request_filter($query);
+    }
+
+    private function ownFilter(Request $request): array
+    {
+        require_once dirname(__DIR__, 4).'/lib/correction_queue_filter.php';
+        parse_str($request->server('QUERY_STRING', ''), $query);
+
+        return \correction_queue_own_filter($query);
     }
 
     private function page(Request $request, ?string $error = null, bool $retainRejectedDraft = false): View
@@ -159,13 +195,28 @@ final class LocalWebCorrectionsController extends Controller
         }
         $records = array_map(static fn (array $row): array => [
             'id' => (int) $row['id'], 'start' => $row['startzeit'], 'end' => $row['endzeit'],
+            'pause' => $row['pause'] ?? null, 'location' => $row['standort'] ?? '', 'note' => $row['beschreibung'] ?? '',
         ], $recordOptions);
         [$requestStatus, $requestedPage] = $this->queueFilters($request);
         $preview = $request->isMethod('GET') ? $request->query('balance_preview') : null;
         $previewRequestId = is_string($preview) && preg_match('/\A[1-9][0-9]*\z/D', $preview) === 1
             ? filter_var($preview, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
         $previewRequestId = $previewRequestId === false ? null : $previewRequestId;
-        $queue = $this->reads->correctionsPage($requestStatus, $requestedPage, $previewRequestId);
+        $requestLookup = $this->requestLookup($request);
+        $ownFilter = $this->ownFilter($request);
+        $ownUnavailable = $ownFilter['enabled'] && ! $this->reads instanceof OwnCorrectionQueueReads;
+        $lookupRequested = $requestLookup['invalid'] || $requestLookup['id'] !== null;
+        $lookupUnavailable = $lookupRequested && ! $ownFilter['enabled'] && ! $this->reads instanceof CorrectionQueueRequestReads;
+        $queue = $lookupUnavailable || $ownUnavailable || $ownFilter['invalid']
+            ? ['records' => [], 'counts' => array_fill_keys(array_keys(CorrectionsPage::STATUS_LABELS), 0),
+                'status' => $requestStatus, 'total' => 0, 'page' => 1, 'pages' => 1, 'balancePreview' => []]
+            : ($ownFilter['enabled']
+                ? $this->reads->ownCorrectionRequestsPage($requestStatus, $requestedPage, $previewRequestId,
+                    $requestLookup['invalid'] ? 'invalid' : ($requestLookup['id'] === null ? null : $requestLookup['value']))
+                : ($lookupRequested
+                ? $this->reads->correctionRequestPage($requestStatus, $requestedPage, $previewRequestId,
+                    $requestLookup['invalid'] ? 'invalid' : $requestLookup['value'])
+                : $this->reads->correctionsPage($requestStatus, $requestedPage, $previewRequestId)));
         $requests = array_map(static function (array $row): array {
             $preview = \chrono_correction_preview($row);
             return [
@@ -177,6 +228,7 @@ final class LocalWebCorrectionsController extends Controller
                 'end' => $preview['proposed_usable'] ? \attendance_local((int) $row['proposed_end']) : '',
                 'pause' => $preview['proposed_usable'] ? (int) $row['proposed_pause'] : null, 'reason' => $row['reason'],
                 'review_reason' => $row['review_reason'],
+                'lifecycle' => \chrono_correction_lifecycle($row),
                 // Selected time fields only; no original snapshot is passed to Blade.
                 'preview' => $preview,
                 'metadata_preview' => \correction_metadata_v1_preview($row),
@@ -197,6 +249,21 @@ final class LocalWebCorrectionsController extends Controller
             $reviewDraft = [];
         }
 
+        $withdrawalDraft = $retainRejectedDraft && $request->isMethod('POST')
+            ? CorrectionsPage::rejectedWithdrawalDraft($form) : [];
+        $withdrawable = $this->withdrawalsEnabled() && $this->interactions->corrections
+            && $this->interactions->correctionWithdrawals
+            && array_filter($queue['records'], static fn (array $row): bool =>
+                (int) $row['id'] === ($withdrawalDraft['id'] ?? null)
+                && (int) $row['user_id'] === (int) $actor->getAuthIdentifier()
+                && $row['status'] === 'pending'
+                && array_key_exists('reviewer_id', $row) && $row['reviewer_id'] === null
+                && array_key_exists('reviewed_at', $row) && $row['reviewed_at'] === null
+                && array_key_exists('review_reason', $row) && $row['review_reason'] === null);
+        if (! $withdrawable) {
+            $withdrawalDraft = [];
+        }
+
         return view('chrono.corrections', [
             // Reuse the existing shared chrome contract; no legacy header/bootstrap include.
             'page' => new AttendancePage(
@@ -206,7 +273,9 @@ final class LocalWebCorrectionsController extends Controller
             ),
             'corrections' => new CorrectionsPage(
                 $records, $requests, $selectedRecordId, $error,
-                $error === null && $request->query->has('saved'), $this->interactions->corrections,
+                $error === null && ! $requestLookup['invalid'] && ! $lookupUnavailable
+                    && ! $ownFilter['invalid'] && ! $ownUnavailable
+                    && $request->query->has('saved'), $this->interactions->corrections,
                 selectionInvalid: $selectionInvalid,
                 requestCounts: $queue['counts'], requestStatus: $queue['status'],
                 requestTotal: $queue['total'], requestPage: $queue['page'], requestPages: $queue['pages'],
@@ -222,6 +291,13 @@ final class LocalWebCorrectionsController extends Controller
                     ? \correction_metadata_v1_rejected_draft($form) : [],
                 // Main PR318 admits the same scoped business actions for existing LDAP roles.
                 metadataEnabled: $this->interactions->corrections,
+                withdrawalDraft: $withdrawalDraft,
+                requestLookupValue: $requestLookup['value'],
+                requestLookupInvalid: $requestLookup['invalid'],
+                requestLookupUnavailable: $lookupUnavailable,
+                ownRequestsOnly: $ownFilter['enabled'],
+                ownRequestsInvalid: $ownFilter['invalid'],
+                ownRequestsUnavailable: $ownUnavailable,
             ),
         ]);
     }

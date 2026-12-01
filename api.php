@@ -189,6 +189,7 @@ function getUsers($conn, $user_id) {
         echo json_encode(['success' => true, 'data' => $users], JSON_THROW_ON_ERROR);
     } catch (\Exception $exception) {
         http_response_code(500);
+        if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(500); }
         echo json_encode(['success' => false, 'message' => 'Internal server error']);
     }
 }
@@ -197,6 +198,7 @@ function getUsers($conn, $user_id) {
  * @OA\Get(
  *     path="/api.php/timeentries",
  *     summary="Get filtered time entries for the authenticated user",
+ *     @OA\Parameter(name="entry_kind", in="query", required=false, description="Optional stored classification only: work or absence; no approval/validity promise. Omitted keeps all own rows.", @OA\Schema(type="string", enum={"work", "absence"})),
  *     @OA\Parameter(
  *         name="start_date",
  *         in="query",
@@ -265,6 +267,18 @@ function getTimeEntries($conn, $user_id) {
             $params[':end_date'] = $_GET['end_date'];
         }
 
+        require_once __DIR__.'/lib/api_time_entry_kind.php';
+        try {
+            $entryKind = api_time_entry_kind_query((string) ($_SERVER['QUERY_STRING'] ?? ''));
+        } catch (\InvalidArgumentException $error) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => $error->getMessage()]);
+            return;
+        }
+        if ($entryKind !== null) {
+            $whereConditions[] = api_time_entry_kind_predicate($conn, $entryKind);
+        }
+
         if (isset($_GET['start_date']) || isset($_GET['end_date'])) {
             api_register_booking_day($conn);
         }
@@ -322,10 +336,11 @@ function getTimeEntries($conn, $user_id) {
                 'filtered' => count($entries),
                 'limit' => $pagination['limit'],
                 'offset' => $pagination['offset']
-            ]
+            ] + ($entryKind === null ? [] : ['entry_kind' => $entryKind])
         ], JSON_THROW_ON_ERROR);
     } catch (\Exception $exception) {
         http_response_code(500);
+        if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(500); }
         echo json_encode(['success' => false, 'message' => 'Internal server error']);
     }
 }
@@ -364,7 +379,7 @@ function getCorrectionStatus($conn, $user_id) {
     try {
         $conn->beginTransaction();
         try {
-            $result = api_own_correction_status_snapshot($conn, (int) $user_id, $page['status'], $page['limit'], $page['offset']);
+            $result = api_own_correction_status_snapshot($conn, (int) $user_id, $page['status'], $page['limit'], $page['offset'], $page['request_id'] ?? null, $page['record_id'] ?? null, $page['before'] ?? null);
             $conn->commit();
         } catch (Throwable $error) {
             if ($conn->inTransaction()) { $conn->rollBack(); }
@@ -373,7 +388,62 @@ function getCorrectionStatus($conn, $user_id) {
         echo json_encode($result, JSON_THROW_ON_ERROR);
     } catch (Throwable) {
         http_response_code(503);
+        if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(503); }
         echo json_encode(['success' => false, 'message' => 'Correction status unavailable.']);
+    }
+}
+
+function getWorkModel($conn, $user_id) {
+    header('Cache-Control: no-store');
+    require_once __DIR__.'/lib/api_work_model.php';
+    try {
+        $day = api_work_model_query($_GET);
+    } catch (InvalidArgumentException $error) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => $error->getMessage()]);
+        return;
+    }
+    try {
+        $conn->beginTransaction();
+        try {
+            $result = api_own_work_model_snapshot($conn, (int) $user_id, $day);
+            $conn->commit();
+        } catch (Throwable $error) {
+            if ($conn->inTransaction()) { $conn->rollBack(); }
+            throw $error;
+        }
+        echo json_encode($result, JSON_THROW_ON_ERROR);
+    } catch (Throwable) {
+        http_response_code(503);
+        if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(503); }
+        echo json_encode(['success' => false, 'message' => 'Work model unavailable.']);
+    }
+}
+
+function getWorkModelVersions($conn, $user_id) {
+    header('Cache-Control: no-store');
+    require_once __DIR__.'/lib/api_work_model.php';
+    try {
+        $page = api_work_model_versions_query($_GET);
+    } catch (InvalidArgumentException $error) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => $error->getMessage()]);
+        return;
+    }
+    try {
+        $conn->beginTransaction();
+        try {
+            $result = api_own_work_model_versions_snapshot($conn, (int) $user_id, $page['limit'], $page['offset']);
+            $conn->commit();
+        } catch (Throwable $error) {
+            if ($conn->inTransaction()) { $conn->rollBack(); }
+            throw $error;
+        }
+        echo json_encode($result, JSON_THROW_ON_ERROR);
+    } catch (Throwable) {
+        http_response_code(503);
+        if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(503); }
+        echo json_encode(['success' => false, 'message' => 'Work-model versions unavailable.']);
     }
 }
 
@@ -439,6 +509,14 @@ if ($method === 'POST') {
             $tokenData = validateToken();
             getCorrectionStatus($conn, $tokenData['user_id']);
             break;
+        case $basePath . '/work-models':
+            $tokenData = validateToken();
+            getWorkModelVersions($conn, $tokenData['user_id']);
+            break;
+        case $basePath . '/work-model':
+            $tokenData = validateToken();
+            getWorkModel($conn, $tokenData['user_id']);
+            break;
         case $basePath . '/timeentries':
             $tokenData = validateToken();
             getTimeEntries($conn, $tokenData['user_id']);
@@ -467,6 +545,7 @@ if ($method === 'POST') {
     // No exception text, stack, request payload or secret is sent or newly logged.
     while (ob_get_level() > $chronoApiOutputLevel) { ob_end_clean(); }
     http_response_code(500);
+    if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(500); }
     header('Content-Type: application/json; charset=UTF-8');
     exit('{"success":false,"message":"Internal server error"}');
 }

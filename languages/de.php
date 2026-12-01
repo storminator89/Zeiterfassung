@@ -15,6 +15,9 @@ define('NAV_SECTION_ADMIN', 'Verwaltung');
 define('NAV_SECTION_ACCOUNT', 'Konto & Hilfe');
 define('NAV_MENU_CLOSE', 'Menü schließen');
 define('SETTINGS_TITLE', 'Einstellungen'); 
+define('SETTINGS_THEME_LIGHT', 'Hell');
+define('SETTINGS_THEME_DARK', 'Dunkel');
+define('SETTINGS_THEME_SYSTEM', 'System');
 define('LANGUAGE_SELECTION', 'Sprache auswählen');
 define('IMPORT_DATABASE', 'Datenbank importieren');
 define('DOWNLOAD_DATABASE', 'Datenbank Backup');
@@ -207,7 +210,7 @@ define('BUTTON_GENERATE_TOKEN', 'Token generieren');
 define('BUTTON_API_DOC', 'API-Dokumentation');
 define('MODAL_TITLE_EDIT_USER', 'Benutzer bearbeiten');
 define('FORM_REGULAR_WORKING_HOURS', 'Regelarbeitszeit');
-define('FORM_OVERTIME', '����berstunden');
+define('FORM_OVERTIME', 'Überstunden');
 define('FORM_NEW_PASSWORD', 'Neues Passwort (leer lassen für keine Änderung)');
 define('BUTTON_CANCEL', 'Abbrechen');
 define('SEARCH_USERS', 'Benutzer suchen');
@@ -374,4 +377,35 @@ define('DASHBOARD_CALENDAR_LOADING', 'Kalenderdarstellung wird vorbereitet …')
 define('DASHBOARD_CALENDAR_UNAVAILABLE', 'Kalenderdarstellung derzeit nicht verfügbar. Bitte Seite neu laden oder die eigenen Buchungen öffnen.');
 define('DASHBOARD_CALENDAR_NO_SCRIPT', 'Die Kalenderdarstellung benötigt JavaScript. Die vorhandene Anwesenheitsseite bleibt erreichbar.');
 define('DASHBOARD_CALENDAR_FALLBACK', 'Eigene Buchungen öffnen');
+// Existing own-CSV date range: presentation only; export contract unchanged.
+define('CSV_PERIOD_TITLE', 'Eigener CSV-Export für einen Zeitraum');
+define('CSV_PERIOD_FROM', 'Von (Berliner Starttag)');
+define('CSV_PERIOD_TO', 'Bis einschließlich');
+define('CSV_PERIOD_SUBMIT', 'Zeitraum als CSV');
+define('CSV_PERIOD_NOTE', 'Nur eigene Buchungen nach Berliner Startdatum, unabhängig von Suche oder Listenseite. Nachtschichten bleiben vollständig beim Starttag. Die Qualitätsprüfung umfasst weiterhin Ihren gesamten Bestand; auch Fehler oder ungeklärte Überschneidungen außerhalb des Zeitraums können den Download blockieren. Kein Lohnsoftwareformat.');
+
+define('CSV_EXPORT_NEW_CONTEXT_HINT', 'CSV-Download oder Fehlermeldung öffnen separat; Ihre Auswahl bleibt auf dieser Seite erhalten.');
+
+define('HOLIDAY_INVENTORY_YEARS_TITLE', 'Gespeicherte Jahrgänge finden');
+define('HOLIDAY_INVENTORY_YEARS_NOTE', 'Nur erkannte Jahrespräfixe, höchstens die 20 neuesten. Zeilenzahlen bestätigen weder gültige Termine noch Vollständigkeit, Region oder Herkunft; andere fehlerhafte Jahrespräfixe fehlen hier.');
+define('HOLIDAY_INVENTORY_YEARS_LIMITED', 'Weitere gespeicherte Jahrgänge sind nicht aufgelistet; sie können weiterhin über die Jahreswahl geprüft werden.');
+define('HOLIDAY_INVENTORY_YEARS_EMPTY', 'Keine erkannten Jahrgänge gespeichert. Das bedeutet weder keine Feiertage noch einen fehlerfreien Bestand.');
+define('HOLIDAY_INVENTORY_YEAR_ROWS', '%d · %d gespeicherte Zeilen');
+define('HOLIDAY_INVENTORY_UNASSIGNED_ROWS', '%d gespeicherte Zeilen ohne erkennbare Jahreskennung von 0001 bis 9999 fehlen in der Jahreswahl. Verwaltung muss die Originalwerte prüfen; nichts wurde zugeordnet oder repariert.');
+
+define('CORRECTION_REQUESTED_AT', 'Antrag gestellt (Europe/Berlin)');
+define('CORRECTION_DECIDED_AT', 'Entscheidung gespeichert');
+define('CORRECTION_WITHDRAWN_AT', 'Rücknahme gespeichert');
+define('CORRECTION_TIME_UNAVAILABLE', 'Zeitpunkt nicht auswertbar');
+define('SETTINGS_SAVE_SUCCESS_TITLE', 'Erfolg!');
+define('SETTINGS_SAVE_SUCCESS_MESSAGE', 'Einstellungen erfolgreich aktualisiert!');
+define('LATEST_TIMESTAMP_REVIEW_HINT', 'Altzeit-Prüfhinweis: Mindestens ein gespeicherter Zeitpunkt hat einen vorhandenen Befund zu Format, Gültigkeit oder Berliner Zeitumstellung. Anzeige und Berechnung bleiben unverändert und bestätigen keine eindeutige Altzeit. Bitte Original prüfen.');
+define('SUPERVISOR_PERIOD_NOTE', 'Nur die Detailtabelle wird gefiltert. Kennzahlen, Charts und Teamwochenplan darüber bleiben unverändert.');
+define('SUPERVISOR_PERIOD_INVALID', 'Ungültiger Detailzeitraum. Es werden keine Detailzeilen angezeigt. Gültige Von-/Bis-Daten eingeben oder den Zeitraum abwählen.');
+define('SUPERVISOR_PERIOD_UNAVAILABLE', 'Der Detailzeitraum ist in diesem Profil nicht verbunden. Es werden keine Berichtszeilen angezeigt.');
+define('SUPERVISOR_PERIOD_NOT_APPLIED', 'Die vollständige Quelle hat ungeklärte Datenhinweise. Der Detailzeitraum wird nicht angewendet.');
+define('SUPERVISOR_PERIOD_APPLY', 'Detailzeitraum anwenden');
+define('SUPERVISOR_PERIOD_FROM', 'Starttag von (Berlin)');
+define('SUPERVISOR_PERIOD_TO', 'Starttag bis (Berlin)');
+define('SUPERVISOR_PERIOD_CLEAR', 'Zeitraum entfernen');
 ?>

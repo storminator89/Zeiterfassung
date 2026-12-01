@@ -78,11 +78,11 @@
                 current = [];
                 local.disabled = cancel.checked || fieldset.disabled;
                 occurrence.disabled = local.disabled;
-                if (!local.value) { status.textContent = 'Datum und Uhrzeit wählen.'; return; }
+                if (!local.value) { status.textContent = ''; return; }
                 try { current = choices(local.value); }
                 catch (_) { current = null; }
-                if (current === null) { current = []; status.textContent = 'Datum prüfen oder ISO-Feld direkt nutzen.'; return; }
-                if (!current.length) { status.textContent = 'Diese Uhrzeit gibt es in Berlin nicht. ISO-Feld unverändert.'; return; }
+                if (current === null) { current = []; status.textContent = 'Datum und Uhrzeit prüfen.'; return; }
+                if (!current.length) { status.textContent = 'Diese Uhrzeit gibt es in Berlin nicht. Bitte eine andere Uhrzeit wählen.'; return; }
                 if (current.length > 1) {
                     const placeholder = document.createElement('option');
                     placeholder.value = '';
@@ -97,15 +97,30 @@
                     occurrence.value = '';
                     occurrenceBox.hidden = false;
                     status.textContent = 'Diese Uhrzeit kommt zweimal vor.';
-                } else { status.textContent = 'UTC' + current[0].offset; }
+                } else { status.textContent = ''; }
                 updateButton();
             }
 
-            local.addEventListener('input', refresh);
-            occurrence.addEventListener('change', updateButton);
+            function copyFromLocal() {
+                if (fieldset.disabled || cancel.checked) return;
+                let fresh;
+                try { fresh = choices(local.value); } catch (_) { fresh = null; }
+                const choice = fresh && selected(fresh);
+                // A changed local input must never submit an older hidden value.
+                // Repeated Berlin hours require the explicit occurrence selection.
+                raw.value = choice ? choice.value : '';
+                applying = true;
+                try { raw.dispatchEvent(new Event('input', { bubbles: true })); }
+                finally { applying = false; }
+            }
+            local.addEventListener('input', function () { refresh(); copyFromLocal(); });
+            local.addEventListener('change', function () { refresh(); copyFromLocal(); });
+            occurrence.addEventListener('change', function () { updateButton(); copyFromLocal(); });
+            apply.hidden = true;
             raw.addEventListener('input', function () {
                 if (applying) return;
                 local.value = '';
+                local.dispatchEvent(new Event('chrono-date-sync'));
                 refresh();
             });
             apply.addEventListener('click', function () {
@@ -123,7 +138,26 @@
                 status.textContent = 'Übernommen. ISO-Feld unten prüfen.';
                 raw.focus();
             });
-            groups.push({ local: local, refresh: refresh });
+            function hydrate() {
+                if (!raw.value) return true;
+                const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(Z|[+-]\d{2}:\d{2})$/.exec(raw.value);
+                if (!match) return false;
+                const civil = match[1].length === 16 ? match[1] + ':00' : match[1];
+                const nominal = Date.parse(civil + 'Z');
+                if (!Number.isFinite(nominal) || new Date(nominal).toISOString().slice(0,19) !== civil) return false;
+                const instant = Date.parse(raw.value);
+                if (!Number.isFinite(instant)) return false;
+                // Minute precision in the editor; retain exact stored seconds in
+                // the submitted raw value until the user changes a local input.
+                local.value = wallTime(instant).slice(0,16);
+                refresh();
+                const selectedMinute = Math.floor(instant / 60000) * 60000;
+                const choice = current.find(item => item.instant === selectedMinute);
+                if (!choice) return false;
+                if (current.length > 1) { occurrence.value = choice.value; updateButton(); }
+                return true;
+            }
+            groups.push({ local: local, refresh: refresh, hydrate: hydrate });
             refresh();
         });
         if (groups.length !== 2) return;
@@ -131,10 +165,19 @@
 
     function syncCancel() {
         helper.hidden = cancel.checked || fieldset.disabled;
-        if (cancel.checked) { helper.open = false; groups.forEach(function (group) { group.local.value = ''; }); }
+        if (cancel.checked) {
+            helper.open = false;
+            groups.forEach(function (group) {
+                group.local.value = '';
+                group.local.dispatchEvent(new Event('chrono-date-sync'));
+            });
+        }
         groups.forEach(function (group) { group.refresh(); });
     }
     cancel.addEventListener('change', syncCancel);
     syncCancel();
+    const hydrated = groups.map(group => group.hydrate());
+    const manual = document.getElementById('correction-raw-times');
+    if (manual && hydrated.every(Boolean)) manual.hidden = true;
 }());
 </script>

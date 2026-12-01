@@ -1,0 +1,20 @@
+<?php
+return [
+    'title' => '團隊與工時',
+    'as_of' => '截至',
+    'department' => '部門',
+    'supervisor' => '主管',
+    'unassigned' => '尚未指派。',
+    'unresolved' => '無法解析已儲存的指派，請聯絡管理人員。',
+    'assignment_note' => '核准依目前權限。',
+    'no_model' => '此日期未設定工時模型。',
+    'model_from' => '模型生效日',
+    'weekly_minutes' => '各日應工作時數',
+    'weekly_total' => '每週應工作時數',
+    'weekday' => '星期',
+    'duration' => '時長（HH:MM）',
+    'weekdays' => ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'],
+    'model_note' => '依模型計算，未扣除假日。由管理人員變更。',
+    'models_link' => '查看工時模型',
+    'unavailable' => '目前無法顯示團隊與工時。',
+];

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Chrono\ChronoReads;
 use App\Chrono\LocalWebCarryIn;
+use App\Chrono\OwnSettingsProfileReads;
 use App\Auth\LegacyUser;
 use App\Auth\OwnPasswordChange;
 use App\Auth\LocalSession;
@@ -13,6 +14,7 @@ use App\View\ExistingUi\AttendancePage;
 use App\View\ExistingUi\Copy;
 use App\View\ExistingUi\Interactions;
 use App\View\ExistingUi\SettingsPage;
+use App\View\ExistingUi\OwnSettingsProfile;
 use Illuminate\Contracts\Auth\Factory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -42,6 +44,25 @@ final class LocalWebSettingsController extends Controller
     {
         require_once dirname(__DIR__, 4).'/lib/language.php';
         $form = $request->request->all();
+        if (array_key_exists('session_action', $form)) {
+            try {
+                $this->passwords->revokeWebApiSessions($form, (string) ($request->server('REMOTE_ADDR') ?? 'local'));
+            } catch (AuthenticationException|AuthorizationException|HttpResponseException $error) {
+                throw $error;
+            } catch (InvalidArgumentException $error) {
+                return $this->page($request, $error->getMessage(), status: 400, allowQueryPreference: false);
+            } catch (Throwable) {
+                try { $this->sessions->logout($request); } catch (Throwable) {}
+                return new Response('Abmeldung bisheriger Web/API-Anmeldungen nicht bestätigt. Nicht automatisch wiederholen. Bitte neu anmelden und den Anmeldestand prüfen.', 503,
+                    ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store']);
+            }
+            try { $this->sessions->logout($request); }
+            catch (Throwable) {
+                return new Response('Bisherige Web/API-Anmeldungen widerrufen; aktuelle Abmeldung nicht vollständig bestätigt. Bitte erneut anmelden.', 503,
+                    ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store']);
+            }
+            return (new RedirectResponse('login.php', 303))->header('Cache-Control', 'no-store');
+        }
         if (array_key_exists('password_action', $form)) {
             try {
                 // Strict separate payload; no preference is applied or secret flashed.
@@ -120,6 +141,17 @@ final class LocalWebSettingsController extends Controller
         // Select only own display fields, never pass a complete model to the view.
         $actor = $this->auth->guard('web')->user();
 
+        $profile = null;
+        if ($this->reads instanceof OwnSettingsProfileReads) {
+            try {
+                $profile = new OwnSettingsProfile($this->reads->ownSettingsProfile(), $language);
+            } catch (AuthenticationException|AuthorizationException $error) {
+                throw $error; // Never turn loss of current authority into cached own-profile data.
+            } catch (Throwable) {
+                $profile = new OwnSettingsProfile(null, $language);
+            }
+        }
+
         return response()->view('chrono.settings', [
             'page' => new AttendancePage(
                 new Copy($language), (int) $actor->getAuthIdentifier(), $actor->username,
@@ -130,6 +162,7 @@ final class LocalWebSettingsController extends Controller
                 $theme, $actor->regelarbeitszeit, $actor->role === 'admin'
                     ? ($savedCarryIn ?? \settings_carry_in_display($actor->ueberstunden)) : null,
                 $error, $saved, $this->passwords->available(), $language,
+                profile: $profile,
             ),
         ], $status, ['Cache-Control' => 'no-store']);
     }

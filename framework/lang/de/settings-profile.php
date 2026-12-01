@@ -1,0 +1,20 @@
+<?php
+return [
+    'title' => 'Team und Arbeitszeit',
+    'as_of' => 'Stand am',
+    'department' => 'Abteilung',
+    'supervisor' => 'Vorgesetzte Person',
+    'unassigned' => 'Nicht zugeordnet.',
+    'unresolved' => 'Die gespeicherte Zuordnung ist nicht auflösbar. Bitte die Verwaltung fragen.',
+    'assignment_note' => 'Freigaberechte gelten gemäß aktueller Berechtigung.',
+    'no_model' => 'Für diesen Tag ist kein Modell hinterlegt.',
+    'model_from' => 'Modell gültig ab',
+    'weekly_minutes' => 'Soll je Wochentag',
+    'weekly_total' => 'Wochensoll',
+    'weekday' => 'Wochentag',
+    'duration' => 'Dauer (HH:MM)',
+    'weekdays' => ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+    'model_note' => 'Soll laut Modell vor Feiertagsabzug. Änderungen durch die Verwaltung.',
+    'models_link' => 'Arbeitszeitmodelle ansehen',
+    'unavailable' => 'Team und Arbeitszeit derzeit nicht verfügbar.',
+];

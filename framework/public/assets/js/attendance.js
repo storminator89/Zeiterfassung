@@ -3,6 +3,16 @@
  */
 (() => {
     'use strict';
+    function newEventId() {
+        const source = globalThis.crypto;
+        if (typeof source?.randomUUID === 'function') return source.randomUUID();
+        if (typeof source?.getRandomValues === 'function') {
+            const bytes = new Uint8Array(16);
+            source.getRandomValues(bytes);
+            return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+        }
+        throw new Error('Buchung konnte nicht vorbereitet werden. Bitte die Seite neu laden.');
+    }
     function validStartMetadata(body) {
         const present = Object.hasOwn(body, 'location') || Object.hasOwn(body, 'note');
         if (!present) return true; // Exact legacy pending requests remain valid and unchanged.
@@ -20,6 +30,34 @@
             && data.start_metadata?.note === (body.note ?? ''));
     }
 
+    // Pure display helpers. Exact own session/pause seconds come from one server
+    // snapshot. Browser ticks never become booking inputs or credited balances.
+    function liveSessionSnapshot(timing, state, record, observedMillis) {
+        if (!timing || timing.version !== 1 || !['working', 'paused'].includes(state)
+            || timing.state !== state || typeof record !== 'string' || !/^[1-9][0-9]*$/.test(record)
+            || timing.record_id !== record || !Number.isFinite(observedMillis) || observedMillis < 0
+            || !['as_of_epoch', 'started_at_epoch', 'closed_pause_seconds', 'elapsed_work_seconds'].every(
+                key => Number.isSafeInteger(timing[key]) && timing[key] >= 0)
+            || timing.started_at_epoch > timing.as_of_epoch) return null;
+        const pause = timing.pause_started_at_epoch;
+        if (state === 'paused' ? !Number.isSafeInteger(pause) || pause < timing.started_at_epoch || pause > timing.as_of_epoch
+            : pause !== null) return null;
+        const expected = (pause ?? timing.as_of_epoch) - timing.started_at_epoch - timing.closed_pause_seconds;
+        if (expected < 0 || expected !== timing.elapsed_work_seconds) return null;
+        return {state, record, seconds: timing.elapsed_work_seconds, observedMillis};
+    }
+    function liveSessionSeconds(snapshot, monotonicMillis) {
+        if (!snapshot || !Number.isFinite(monotonicMillis) || monotonicMillis < snapshot.observedMillis
+            || monotonicMillis - snapshot.observedMillis > 90000) return null;
+        const seconds = snapshot.seconds + (snapshot.state === 'working' ? Math.floor((monotonicMillis - snapshot.observedMillis) / 1000) : 0);
+        return Number.isSafeInteger(seconds) && seconds >= 0 ? seconds : null;
+    }
+    function formatLiveSession(seconds) {
+        if (!Number.isSafeInteger(seconds) || seconds < 0) return '—';
+        return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+            .map(value => String(value).padStart(2, '0')).join(':');
+    }
+
     const ready = callback => document.readyState === 'loading'
         ? document.addEventListener('DOMContentLoaded', callback, {once: true}) : callback();
     ready(() => {
@@ -31,7 +69,7 @@
         if (!initial || !token || !Number.isSafeInteger(userId) || userId < 1) return;
         document.documentElement.dataset.attendanceController = 'ready';
 
-        const labels = {absent: 'Nicht angemeldet', working: 'Arbeitszeit läuft', paused: 'Pause läuft'};
+        const labels = {absent: 'Nicht eingestempelt', working: 'Arbeitszeit läuft', paused: 'Pause läuft'};
         const allowed = {absent: ['start'], working: ['pause_start', 'end'], paused: ['pause_end', 'end']};
         const buttonSelector = '[data-attendance-action], #actions [data-action]';
         const pendingKey = 'chrono-attendance-pending';
@@ -42,6 +80,56 @@
             ? document.body.dataset.attendanceRecord : null;
         let busy = false, refreshing = null, revision = 0, pending = null, supportsStartMetadata = false;
         let pendingVerified = true;
+        const liveSession = document.querySelector('[data-live-session]');
+        const liveSessionValue = liveSession?.querySelector('[data-live-session-value]');
+        let sessionClock = null;
+        const todayRoot = document.querySelector('[data-today-progress]');
+        let todayClock = null, todayLoaded = false;
+        const hoursMinutes = seconds => {
+            const minutes = Math.floor(seconds / 60);
+            return String(Math.floor(minutes / 60)).padStart(2,'0') + ':' + String(minutes % 60).padStart(2,'0');
+        };
+        function updateTodayProgress(value, observedMillis) {
+            todayLoaded = true;
+            todayClock = value && value.version === 1 && typeof value.advancing === 'boolean'
+                && ['work_seconds','credit_seconds','target_seconds','as_of_epoch'].every(key => Number.isSafeInteger(value[key]) && value[key] >= 0)
+                && value.target_seconds <= 86400 && Number.isSafeInteger(value.work_seconds + value.credit_seconds)
+                ? {...value, observedMillis} : null;
+        }
+        function renderTodayProgress() {
+            if (!todayRoot) return;
+            const elapsed = todayClock ? performance.now() - todayClock.observedMillis : -1;
+            const valid = todayClock && elapsed >= 0 && elapsed <= 90000 && !busy && !pending && pendingVerified;
+            const meter = todayRoot.querySelector('[data-today-meter]');
+            const credit = todayRoot.querySelector('[data-today-credit]');
+            const output = todayRoot.querySelector('[data-today-value]');
+            if (!valid) {
+                output.textContent = '—'; meter.hidden = true; credit.hidden = true;
+                todayRoot.querySelector('[data-today-remaining]').textContent = todayLoaded && !todayClock && !busy && !pending ? 'Tagesstand nicht verfügbar' : 'Tagesstand wird geprüft'; return;
+            }
+            const total = todayClock.work_seconds + todayClock.credit_seconds + (todayClock.advancing ? Math.floor(elapsed/1000) : 0);
+            output.textContent = hoursMinutes(total) + ' h';
+            todayRoot.querySelector('[data-today-label]').textContent = todayClock.credit_seconds ? 'Heute angerechnet' : 'Heute gearbeitet';
+            credit.hidden = todayClock.credit_seconds === 0;
+            credit.textContent = 'Davon Gutschrift: ' + hoursMinutes(todayClock.credit_seconds) + ' h';
+            meter.hidden = todayClock.target_seconds === 0;
+            meter.max = Math.max(1,todayClock.target_seconds); meter.value = Math.min(total,meter.max);
+            todayRoot.querySelector('[data-today-remaining]').textContent = todayClock.target_seconds === 0 ? 'Heute kein Tagesziel'
+                : total >= todayClock.target_seconds ? 'Tagesziel erreicht' : 'Noch ' + hoursMinutes(Math.ceil((todayClock.target_seconds-total)/60)*60) + ' h zum Tagesziel';
+        }
+
+        function renderLiveSession() {
+            renderTodayProgress();
+            if (!liveSession || !liveSessionValue) return;
+            liveSession.hidden = state === 'absent';
+            const current = !busy && !pending && pendingVerified && sessionClock && sessionClock.record === expectedRecord && sessionClock.state === state;
+            liveSessionValue.textContent = formatLiveSession(current ? liveSessionSeconds(sessionClock, performance.now()) : null);
+        }
+        function updateLiveSession(data, observedMillis) {
+            sessionClock = liveSessionSnapshot(data.live_timing, data.state, data.expected_record, observedMillis);
+            updateTodayProgress(data.today_progress, observedMillis);
+            renderLiveSession();
+        }
         const actionOf = button => button.dataset.attendanceAction || button.dataset.action;
         const buttons = () => [...document.querySelectorAll(buttonSelector)];
 
@@ -111,11 +199,13 @@
             return new Error(requestId === null ? text : `${text} Anfragekennung: ${requestId} (kein Buchungsnachweis).`);
         }
         function message(text) {
-            document.querySelectorAll('#message, #attendance-message').forEach(element => { element.textContent = text; });
+            const inline = document.getElementById('message');
+            const global = document.getElementById('attendance-message');
+            if (inline) inline.textContent = text;
+            if (global) global.textContent = inline ? '' : text;
         }
-        // Presentation only. Never restore remembered amounts after a booking,
-        // failed refresh or manual correction: only a deliberate page navigation
-        // can obtain fresh numeric summaries without discarding unsaved forms.
+        // Presentation only: fresh amounts come from a server snapshot, never from
+        // remembered numbers or browser arithmetic. Forms remain untouched.
         const reportPeriods = ['all', 'week', 'month', 'year'];
         let reportFinality = null;
         let reportRefreshNeeded = false;
@@ -127,10 +217,10 @@
             const unresolved = reportFinality && reportPeriods.some(period => reportFinality[period]);
             const stale = reportRefreshNeeded || reportValues().some(element => element.dataset.reportPresentation === 'refresh-needed');
             if (unresolved) {
-                copy.textContent = 'Klärung offen: Arbeitszeit und ganztägige Abwesenheit überschneiden sich. Betroffene Summen sind bis zur manuellen Vier-Augen-Klärung nicht abschließend. Originalzeiten bleiben unverändert.';
+                copy.textContent = 'Arbeitszeit und Abwesenheit überschneiden sich. Betroffene Summen bitte über einen Korrekturantrag klären.';
                 notice.hidden = false;
             } else if (stale) {
-                copy.textContent = 'Anzeigeaktualisierung nötig: Die markierten Summen sind nicht abschließend. Bitte ungespeicherte Eingaben zuerst sichern und die Seite bewusst neu laden. Eine frühere Buchungswarnung ist keine aktuelle Konfliktprüfung.';
+                copy.textContent = 'Auswertung wird aktualisiert. Falls die Anzeige stehen bleibt, die Seite neu laden.';
                 notice.hidden = false;
             } else if (reportFinality) { notice.hidden = true; }
         }
@@ -160,11 +250,31 @@
             });
             reportNotice();
         }
+        function applyHomeBalance(value) {
+            const element = document.querySelector('[data-home-balance]');
+            if (!element) return;
+            if (!reportFinality || !value || typeof value.label !== 'string'
+                || (reportFinality.all && value.presentation !== 'unresolved')
+                || !['current', 'unresolved', 'incomplete'].includes(value.presentation)
+                || (value.positive !== null && typeof value.positive !== 'boolean')) {
+                invalidateReportValues(); return;
+            }
+            element.textContent = value.label;
+            element.dataset.reportPresentation = value.presentation;
+            element.classList.remove('text-success', 'text-error');
+            if (value.presentation === 'current' && value.label !== '00:00' && value.positive !== null) {
+                if (value.positive) element.classList.add('text-success');
+            }
+            reportRefreshNeeded = false;
+            reportNotice();
+        }
         function render(nextState = state, nextRecord = expectedRecord) {
             if (!pendingVerified) return; // An absence refresh must not unlock attendance.
             if (!Object.hasOwn(allowed, nextState)) throw new Error('Unbekannter Anwesenheitsstatus. Bitte Seite neu laden.');
             state = nextState;
             expectedRecord = state !== 'absent' && recordString(nextRecord) ? nextRecord : null;
+            const illustration = document.querySelector('[data-live-session-image]');
+            if (illustration) illustration.setAttribute('src', 'assets/illustrations/' + ({working: 'focus-work.png', paused: 'calm-break.png', absent: 'day-complete.png'})[state]);
             document.querySelectorAll('[data-attendance-state]').forEach(element => { element.dataset.attendanceState = state; });
             const actions = document.getElementById('actions');
             if (actions) actions.dataset.state = state;
@@ -176,6 +286,7 @@
                     fields.querySelector('#attendance-note').value = pending.note ?? '';
                 }
             });
+            renderLiveSession();
             buttons().forEach(button => {
                 const action = actionOf(button);
                 // An uncertain event must be acknowledged with the same ID,
@@ -234,14 +345,15 @@
             if (!refreshing) {
                 const startedAt = revision;
                 refreshing = (async () => {
-                    const response = await request('attendance.php?format=status', {cache: 'no-store', redirect: 'error'});
+                    const response = await request('attendance.php?format=status' + (document.querySelector('[data-home-balance]') ? '&home_balance=1' : ''), {cache: 'no-store', redirect: 'error'});
+                    const observedMillis = performance.now();
                     if (!response.ok) throw responseError('Anzeige konnte nicht aktualisiert werden. Bitte Seite neu laden.', response);
                     const data = await readJson(response);
                     if (!data.success || !Object.hasOwn(allowed, data.state)
                         || (data.state === 'absent' ? data.expected_record !== null : !recordString(data.expected_record))) {
                         throw new Error('Anwesenheitsstatus und Sitzungsbindung konnten nicht geladen werden. Bitte neu laden.');
                     }
-                    if (startedAt === revision && !busy) { supportsStartMetadata = data.start_metadata_version === 1; render(data.state, data.expected_record); renderRecent(data.records); applyReportFinality(data.report_finality); }
+                    if (startedAt === revision && !busy) { supportsStartMetadata = data.start_metadata_version === 1; render(data.state, data.expected_record); updateLiveSession(data, observedMillis); renderRecent(data.records); applyReportFinality(data.report_finality); applyHomeBalance(data.home_balance); }
                 })().finally(() => { refreshing = null; });
             }
             await refreshing;
@@ -271,15 +383,14 @@
             const endPause = action === 'end' && state === 'paused';
             if (endPause && !pending && !window.confirm('Pause und Arbeitszeit gemeinsam beenden?')) return;
             if (!pending) {
-                if (typeof crypto.randomUUID !== 'function') {
-                    message('Sichere Ereignis-ID nicht verfügbar. Bitte einen aktuellen Browser verwenden.');
-                    return;
-                }
+                let eventId;
+                try { eventId = newEventId(); }
+                catch (error) { message(error.message); return; }
                 const metadata = action === 'start' ? {location: document.getElementById('attendance-location')?.value ?? 'office',
                     note: document.getElementById('attendance-note')?.value ?? ''} : {};
                 if (!validStartMetadata({action, ...metadata})) { message('Arbeitsort oder Notiz ungültig. Maximal 1000 UTF-8-Bytes; keine Steuerzeichen oder reservierten Abwesenheitswerte.'); return; }
                 if (nondefaultStartMetadata(metadata) && !supportsStartMetadata) { message('Dieser Server bestätigt Arbeitsort und Notiz noch nicht. Status aktualisieren; keine Buchung gesendet.'); return; }
-                pending = {event_id: crypto.randomUUID(), action, confirm_end_pause: endPause ? '1' : '0',
+                pending = {event_id: eventId, action, confirm_end_pause: endPause ? '1' : '0',
                     ...(action === 'start' ? nondefaultStartMetadata(metadata) ? metadata : {} : {expected_record: expectedRecord})};
             }
             if (nondefaultStartMetadata(pending) && !supportsStartMetadata) {
@@ -306,12 +417,14 @@
                 }
                 pending = null; rememberPending(); confirmed = true;
                 render(data.state, null); // Cached acknowledgment is not a current session binding.
-                // Any confirmed end changes completed totals; the status read has no replacement numbers.
+                // Any confirmed end changes completed totals; invalidate until a fresh server read.
                 // This may be a historical cached warning. It proves neither a
                 // current conflict nor current numeric totals; the fresh read
                 // below owns current period flags. Invalidate before it can fail.
                 if (action === 'end' || data.overlap_warning) invalidateReportValues();
-                message([data.overlap_warning ? 'Buchungsbestätigung (bei Wiederholung historisch); aktueller Konfliktstand wird getrennt geprüft.' : '', data.message, data.local_time].filter(Boolean).join(' '));
+                const stamp = typeof data.local_time === 'string' ? new Date(data.local_time) : null;
+                const time = stamp && !Number.isNaN(stamp.getTime()) ? stamp.toLocaleTimeString(document.documentElement.lang || 'de', {hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'}) : '';
+                message([data.overlap_warning ? 'Gebucht. Auswertung prüfen.' : data.message, time].filter(Boolean).join(' '));
             } catch (error) {
                 // A lost/malformed end acknowledgement may already be committed.
                 // Keep its exact pending event, but never leave old numbers
@@ -344,6 +457,11 @@
                     // Status/table refreshes do not replace numeric report values.
                     invalidateReportValues();
                     absenceForm.reset();
+                    const vacationCommand = absenceForm.elements.namedItem('vacation_command_id');
+                    if (vacationCommand instanceof HTMLInputElement && /^[a-f0-9]{32}$/.test(data.next_command_id || '')) {
+                        vacationCommand.value = data.next_command_id;
+                        vacationCommand.defaultValue = data.next_command_id;
+                    }
                     try { await refresh(true); }
                     catch (error) { if (status) status.textContent += ` ${error.message}`; }
                 }
@@ -365,6 +483,7 @@
         window.addEventListener('pageshow', refreshQuietly);
         window.addEventListener('focus', refreshQuietly);
         document.addEventListener('visibilitychange', refreshQuietly);
+        if (liveSession) window.setInterval(renderLiveSession, 1000);
         window.setInterval(refreshQuietly, 30000);
         refreshQuietly();
     });

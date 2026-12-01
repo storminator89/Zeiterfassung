@@ -36,6 +36,11 @@ Das ist ausdrücklich ein möglicher Konflikt, kein Nachweis einer tatsächliche
 Gutschrift oder Obergrenzenwert im Bericht. Die bestehende ganztägige Semantik
 einer Abwesenheit bleibt erhalten. Mapping, Reparatur und UI bleiben offen.
 
+**Additive Originalintervall-Schritte:** Format6 ergänzt ausschließlich gespeicherte
+Session-/Pausengrenzen; Format7 ergänzt abgeschlossene positive Originalpausenpaare
+innerhalb derselben Session. Die genauen Grenzen und Nachweise stehen unten.
+Kein vollständiger Event-/Projektionsabgleich, Mapping, Reparatur oder UI-Abschluss.
+
 ## Expliziter Aufruf, keine Dateisuche
 
 Installierte gelockte Frameworkabhängigkeiten und PHP 8.5 vorausgesetzt:
@@ -388,3 +393,269 @@ Zeitzone bleiben erhalten. Keine Rohzeiten, Namen, Notizen oder Kontoidentitäte
 im Bericht. Syntax und vollständige Klasseninverse separat geprüft.
 Das ist kein tatsächlicher Aufruf des Dateiscanners oder seiner Preflight-/
 Datei-/Sidecarzulassung, kein Bestandsscan, Lasttest oder Betriebsattest.
+
+## Additiver Format-7-Schritt: abgeschlossene Originalpausenpaare
+
+Quellbasis: Main `2ea273e6eddd294ff210a25b7bf65d535337aee5`, Baum
+`35f86aaf85c32cc149cae6f2b017ff2ca7aad109`.
+Die noch offene Prüfung überlappender gespeicherter Originalpausen wird eng
+ergänzt: `original_break_overlap` meldet zwei **abgeschlossene positive**
+Intervalle aus `break_intervals` mit derselben gespeicherten `session_id`.
+Beide Starts und Enden müssen SQLite-INTEGER sein. Die halboffene Bedingung
+`StartA < EndeB && StartB < EndeA` verwendet nur Vergleiche, keine potentiell
+überlaufende Subtraktion. Verschachtelte und identische positive Intervalle
+zählen; Randberührung und Null-Dauer nicht. Offene, umgekehrte oder ungültige
+Pausen erhalten kein geschätztes Ende und nehmen an diesen Paaren nicht teil.
+
+Der Vergleich bleibt von den bisherigen Eltern-Grenzbefunden getrennt: Zwei
+prüfbare Pausen können sich auch dann überschneiden, wenn eine Sessiongrenze
+ungültig ist oder die Pausen außerhalb der Session liegen. Deren bisherige
+Befunde bleiben zusätzlich erhalten. Unterschiedliche Sessions werden niemals
+kombiniert, auch nicht bei demselben Konto. Referenzen und Inhaberschaft bleiben
+Aufgabe der unveränderten V2-Vorprüfung. Kein Vergleich mit genehmigten
+Projektionskorrekturen, kein Abzug oder Neuverteilen von Pausenminuten und keine
+Behauptung über eine falsche Vergütung.
+
+Neue Paardetails folgen nach **allen** bisherigen Details, stabil geordnet nach
+kleinerer und dann größerer Pausen-ID. Sie verwenden
+`{entity: break_intervals, entity_id: <exakte Dezimalzeichenfolge>,
+category: original_break_overlap, column: null,
+related_entity_id: <exakte Dezimalzeichenfolge>}`. Die kleinere Quell-ID steht
+in `entity_id`, die größere in `related_entity_id`; keine davon wird als
+Projektions-`record_id` ausgegeben. Es erscheinen keine Session-/Kontoidentitäten,
+Zeitwerte oder Rohzeilen. Alte Kategorien behalten Form und Reihenfolge.
+
+`report_version=7` und `checks.original_break_overlap` benennen diese enge
+Prüfung. `event_session_break_projection_reconciliation` bleibt ausdrücklich
+`not_checked_beyond_original_interval_boundaries_and_completed_break_pairs`.
+Offene Pausenüberschneidungen, vollständiger Event-/Session-/Projektionsabgleich,
+bestätigtes Mapping, Reparatur und UI bleiben offen; `scope_status` und Exitcodes
+ändern sich nicht. Externe Leser müssen die neue Version/Paardetailform beachten.
+
+Die Abfragen streamen pro äußerer Pause nur größere IDs derselben Session.
+Jedes geeignete Paar erscheint einmal; gehalten werden nur zwei Zeilen statt
+einer Kandidaten-/Paarliste. Das Detail-Limit beschränkt weder Zähler noch
+untersuchte Zeilen oder Laufzeit. Wiederholtes Lesen kann quadratisch teuer
+sein; keine Performance-/Großbestandsabnahme oder Index-/Schemaänderung.
+
+**Grober Quellnachweis:** PHP8.5.12 / SQLite3.46.1, tatsächliche Klasse und
+ursprüngliche Quellmigratoren ausschließlich auf anonymem Memory. 22 erfundene
+Pausenzeilen ergeben genau elf erwartete neue Paare, darunter Verschachtelung,
+identische Intervalle, getrennte Session-/Eigentümergrenzen, separat ungültige
+Eltern, signed64-Zeitgrenzen sowie exakte Quell-IDs `9007199254740993` und
+`9223372036854775807`. Offene/ungültige/umgekehrte/Null-Dauer-Pausen und reine
+Randberührung erzeugen keine neuen Paare. Nach Entfernen ausschließlich der
+neuen versionierten Felder/Kategorie ist der bisherige vollständige Bericht
+identisch; Limit2 behält alle Zähler. Wiederholung, query-only-Transaktion,
+Originalzeilen/Schema, SQLite-Änderungszähler, Session und Zeitzone bleiben
+unverändert. Keine Namen, Notizen, Rohzeiten oder Kontoidentitäten im Bericht.
+Notwendige PHP-Syntax und vollständige Quellinverse wurden separat geprüft.
+
+Nur Klasse und diese Dokumentation ändern sich. Kein tatsächlicher Aufruf der
+Dateiscanner-CLI oder erneuter Datei-/Sidecar-/V2-Zulassungsnachweis, echter
+Bestandsscan, Lasttest, neue Testsuite oder manuell gestartete CI. Keine App-/
+Auth-/HTTP-/Browser-/Runtime-/Produktiv-/Migrationsabnahme, Konten, Credentials,
+Schlüssel oder Daten-/Konfigurationsänderung. #55 bleibt teilweise und offen.
+
+## Format8: abgeschlossene positive Originalsessions desselben Kontos
+
+Auf Main `8032f3fc79f390a64d9196a2aaa588d029adc77b`, Baum
+`01894602696fdb3e056c6fdefcdad24837d33120`, fehlte neben den bestehenden
+Projektions-/Pausenprüfungen eine rein tatsächliche Originalpaarprüfung:
+Zwei abgeschlossene positive `work_sessions` desselben Kontos konnten sich
+überschneiden, während ihre gegenwärtigen Projektionen getrennt lagen. Die
+unveränderte bekannte V2-Vorprüfung lässt solche gültig referenzierten Zeilen
+zu, weil sie Beziehungen/Inhaberschaft, nicht diese Zeitüberschneidung prüft.
+
+Format8 ergänzt `original_session_overlap`. Nur zwei gespeicherte ganzzahlige
+Start-/Endepochen mit **positivem abgeschlossenem** Intervall und demselben
+internen `user_id` nehmen teil. Halboffene Grenzen: Randberührung zählt nicht.
+NULL-Ende, Null-Dauer, umgekehrte oder nichtganzzahlige Werte werden nicht als
+Paar verwendet. Keine Subtraktion, kein Jetzt-Ende, kein Zeitparser oder neue
+Zeitkonversion; Vergleich bleibt auch an signed64-Grenzen ganzzahlig.
+
+Jedes Paar erscheint einmal, geordnet nach kleinerer/größerer Original-ID:
+`entity=work_sessions`, `entity_id` und `related_entity_id` als exakte dezimale
+Strings, `column=null`. Kein `record_id`, der eine effektive Buchung vortäuschen
+würde; kein Konto, Originalzeitwert, Benutzername, Notiz, Eventinhalt oder Pfad
+wird zusätzlich ausgegeben. Die bisherigen Befunde bleiben exakt davor stehen.
+Ein Paar zählt einen Befund, nicht eine einmalig betroffene Session.
+
+Das sind **Originalintervallfakten**, keine Behauptung falscher heutiger Summen,
+Doppelvergütung oder ungültiger inzwischen freigegebener Korrekturen. Projektionen
+können sich nach einer Korrektur bewusst von Originalen unterscheiden. Es gibt
+keinen neuen Original-/Projektionsabgleich, keine automatische Auswahl,
+Rekonstruktion, Reparatur, Migration oder zusätzliche Sperre von Runtimeberichten.
+Kein Session-/Buchungswriter oder aktueller Stempelstatus wird geändert.
+
+`checks.original_session_overlap` benennt den neuen engen Prüfumfang;
+`event_session_break_projection_reconciliation` bleibt ausdrücklich unvollständig
+und verweist nun auf abgeschlossene Originalpaare, nicht auf einen verbundenen
+Event-/Session-/Pausen-/Projektionsablauf. Alle bisherigen Checks/Kategorien
+bleiben erhalten. Die unveränderte `needs_review`-Ableitung berücksichtigt den
+neuen Zähler; eine zuvor in diesem begrenzten Bericht unauffällige Quelle kann
+somit ausdrücklich zur Prüfung stehen. Exitcodes und CLI-/Datei-/Snapshot-/
+V2-Zulassung bleiben unverändert; kein Format8-Ergebnis ist eine Gesamtfreigabe.
+
+Für jede geeignete Session werden höher-IDige Sessions desselben Kontos gestreamt.
+Es entsteht keine Paarliste im Speicher. `--limit` begrenzt weiterhin nur die
+Detailausgabe auf1–1000; Zähler laufen vollständig weiter. Es gibt kein neues
+Laufzeit-/Datenmengenlimit und keinen Leistungsnachweis für große Bestände.
+Keine Index-/Schema-/Dependency-/Test-/CI-Änderung. Fremde externe Leser müssen
+wie bisher die Berichtsversionsnummer beachten; kein Repositoryleser konsumiert
+dieses neue Paarformat als Buchungs- oder Freigabeautorität.
+
+### Grober Format8-Quellnachweis
+
+PHP8.5.12 / SQLite3.46.1 / Laravel13.38.0: tatsächliche alte/neue Klasse und echte
+Sourcefixture/Migratoren auf anonymem query-only Memory; tatsächliche unveränderte
+V2Preflight-Komponente besteht auf beiden synthetischen Snapshots.24 erfundene
+Sessions,4 Pausen,29 Projektionen:12 neue Originalsessionpaare;13 alte Befunde
+bleiben exakt samt Reihenfolge, Kategorien und Zählern erhalten. Verschachtelte,
+verkettete und identische Intervalle, Randberührung/Null/offen/umgekehrt/REAL/TEXT,
+getrennte Konten, signed64-Extrema, IDs über 2^53 sowie PHP_INT_MAX und unabhängig
+geänderte/ungültige Projektionen geprüft. Limit2 behält volle Zähler; Wiederholung,
+Datensparsamkeit, Schema/Zeilen/Änderungszähler, query-only/Transaktion und native
+Session/Zeitzone unverändert. Ein eigener vorher befund- und offsetfrei sauberer
+synthetischer Bericht ohne Originalpaarcheck wird ausschließlich durch ein
+bekanntes Originalpaar zu `needs_review=true` — kein vollständiges Sauberkeitsattest.
+
+Die erste Vorprüfungs-Harnessfassung nutzte generisches `new PDO`; sie musste
+für die bestehende Sourcefixture ausschließlich auf Laravels unveränderten
+SQLiteConnector und dessen konkreten PDO-SQLite-Typ umgestellt werden. Kein
+Produktcode/Zulassungsgate wurde hierfür abgeschwächt. Keine neue Testsuite oder
+manuelle CI; Syntax, vollständige Patch-/Baumerhaltung, inverse/replay, Kaltbundle
+und unabhängiger Quellreview separat. Keine echte Datei-/CLI-/OfflineFiles-/
+Sidecar-/Betriebs-/V5-/App-/Auth-/HTTP-/Browser-/Konkurrenz-/Last-/Produktivabnahme,
+Bestandsprüfung, vollständiger Eventabgleich, Mapping oder Reparatur. Keine realen
+Konten, Credentials/Keys, Datei-DB, Konfiguration, Hosts oder Deployment. #55
+bleibt ausdrücklich teilweise/offen; gehaltene/abgelehnte Pakete bleiben unberührt.
+
+## Format9: mögliche Überschneidung offener Originalsessions
+
+Quellbasis: veröffentlichter Main `22827470`, vollständiger Baum
+`8027e610aba2d5087e253a28267feaabfdc13917` nach #371. Der lokale Basiscommit ist
+nur ein vollständiger Inhalts-Snapshot, keine Behauptung entfernter Git-Abstammung.
+Format8 betrachtet abgeschlossene Originalpaare; ein gespeichertes offenes
+Original kann neben einem späteren abgeschlossenen Original desselben Kontos
+stehen, auch wenn ihre aktuellen Projektionen getrennt sind. Die bekannte
+V2-Beziehungsprüfung verbietet diesen Zustand nicht automatisch.
+
+Format9 ergänzt ausschließlich `possible_original_open_session_overlap`.
+Mindestens eine der beiden Originalsessions muss `ended_at=NULL` haben.
+Ein Start muss ein gespeicherter Integer sein; ein vorhandenes Ende ebenfalls
+Integer und strikt größer als der Start. Umgekehrte, leere oder nichtganzzahlige
+Intervalle nehmen nicht teil. Die unveränderte Originalschema-Regel erlaubt
+höchstens eine offene Session pro Konto; diese wird nicht abgeschwächt.
+
+Ein Paar ist nur **möglicherweise** überlappend, wenn kein bekanntes Ende seine
+Überschneidung ausschließt. Bekannte halboffene Grenzen werden strikt verglichen:
+endet die geschlossene Session genau am Start der offenen, gibt es kein Paar.
+Das unbekannte Ende wird weder durch Jetzt noch durch einen späteren Start,
+Projektionswert oder sonstige Zeit ersetzt. Keine Subtraktion oder neue
+Zeitkonversion, auch nicht an signed64-Grenzen. Diese Diagnose beweist weder
+eine tatsächliche Doppelbuchung noch eine falsche heutige Summe.
+
+Die feste Paarabfrage beschränkt auf dasselbe interne Konto und höhere Quell-ID;
+jeder Kandidat wird gestreamt, jedes Paar einmal ausgegeben. Exakte dezimale
+`entity_id`/`related_entity_id`, `entity=work_sessions` und `column=null` folgen
+dem vorhandenen Format8-Vertrag. Keine Benutzer-ID/-namen, Originalzeitwerte,
+Notizen, Ereignisinhalte, Credentials oder Pfade kommen hinzu. Alle bisherigen
+Befunde stehen unverändert vor den neuen; Detailgrenze und vollständige Zähler
+bleiben erhalten. Kein neues Laufzeitlimit oder Großbestands-Leistungsnachweis.
+
+`checks.original_open_session_overlap` benennt ausdrücklich den möglichen,
+begrenzten Umfang. Der bisherige Event-/Session-/Pausen-/Projektionscheck bleibt
+unvollständig. `needs_review` berücksichtigt wie bisher alle Befundzähler;
+ein zuvor hier unauffälliger Bericht kann nun zur Prüfung stehen. Kein
+Rekonstruktions-, Reparatur-, Mapping-, Schreib-, Migrations- oder Freigabepfad.
+CLI/Datei-/Sidecar-/V2-/Runtimezulassung, Datenmodell, Exitcodes, Konten und UI
+bleiben unverändert. Gehaltene/abgelehnte Pakete einschließlich #57 bleiben aus.
+
+### Grober Format9-Komponentenbeleg
+
+PHP8.5.12 / SQLite3.46.1 / Laravel13.38.0: ein zusammenhängender tatsächlicher
+Alt-/Neu-Klassenvergleich mit unveränderten Quellmigratoren und V2Preflight,
+ausschließlich anonymem query-only Memory. 28 erfundene Sessions und 2 Pausen
+ergeben 6 neue mögliche Paare; 7 alte Befunde bleiben samt Reihenfolge/Zählern
+und allen übrigen Berichtsfeldern exakt gleich. Beide ID-Reihenfolgen,
+Kontentrennung, Randberührung, Null-Dauer/umgekehrte/REAL-/TEXTwerte,
+signed64-Extrema und exakte IDs über 2^53 bis PHP_INT_MAX, getrennte aktuelle
+Projektionen, vollständige Zähler bei Limit 2 und Wiederholung sind geprüft.
+Ein zweiter zuvor befundfreier synthetischer Snapshot zeigt ausschließlich
+wegen eines möglichen Originalpaares jetzt `needs_review=true`. Tatsächliche
+V2-Komponentenvorprüfung besteht auf beiden Snapshots; Schema, Zeilen,
+Änderungszähler, query-only-/Transaktionszustand, Session und Zeitzone bleiben
+erhalten. Notwendige PHP-Syntax und Diff-/Quellerhaltung separat geprüft.
+
+Keine tatsächliche Dateiscanner-/CLI-/OfflineFiles-/Sidecar-/Bestands-/V5-/
+Runtime-/App-/Auth-/HTTP-/Browser-/Betriebs-/Konkurrenz-/Last-/Produktiv- oder
+Migrationsabnahme. Keine echten Daten, Konten, Zugangsdaten, Schlüssel, Datei-DB,
+Konfiguration, Host-/Sicherheitsänderung, Aktivierung oder Deployment. Keine neue
+Testsuite oder manuell ausgelöste CI. #55 bleibt ausdrücklich teilweise/offen.
+
+
+## Format 10: mögliche Überschneidung offener Originalpausen
+
+Quellbasis Main `4d24eeefe12463865b923fc60411e5d9484a2232`, vollständiger Baum
+`0c0ebcea76f6d6e8e41d26994093b2374524fd2b` nach #374. Weiterer rein lesender
+Teilumfang #55: Format 9 betrachtet mögliche offene Originalsessions und
+abgeschlossene Originalpausenpaare, lässt aber Pausenpaare mit einem unbekannten
+Ende aus. Ein offenes Original kann neben einem späteren abgeschlossenen
+Pausenoriginal derselben Session stehen; getrennte heutige Projektionen klären
+diese Originalbeziehung nicht. Ein solcher V2-Bestand kann bisher ohne Befund
+in diesem Teilbericht bleiben.
+
+Format 10 hängt `possible_original_open_break_overlap` nach allen bisherigen
+Befunden an. Beide Pausen müssen zur selben Originalsession gehören;
+mindestens ein Ende ist NULL. Starts sind gespeicherte Integer; vorhandene
+Enden ebenfalls Integer und strikt größer als der Start. Leere, umgekehrte,
+REAL-/TEXT-Spannen nehmen nicht teil. Bekannte halboffene Grenzen schließen
+Paare bei Randberührung aus. NULL bleibt unbekannt: kein Jetzt, keine gewählte
+Endzeit, Elternsessiongrenze, Dauer, Rundung oder Zeitkonversion wird eingesetzt.
+Auch innerhalb einer bereits geschlossenen Session bleibt die bisherige
+Diagnose der offenen Pause erhalten; ein mögliches Paar ist kein Beweis einer
+tatsächlichen Überschneidung oder einer falschen aktuellen Summe.
+
+Die feste Abfrage streamt höher-IDige Pausen derselben Session, jedes Paar
+einmal. `entity=break_intervals`, exakte dezimale `entity_id`/`related_entity_id`
+und `column=null` folgen dem bestehenden Originalpaarformat. Keine Session-/
+Benutzer-ID, Namen, Zeitwerte, Inhalte oder Credentials in der Ausgabe. Die
+Originalschema-Regel höchstens einer offenen Pause je Session bleibt erhalten.
+Keine Reparatur, Projektion-/Ledgerberechnung, Schema-/Writer-/Runtime-/Auth-/
+Routen-/Konfigurationsänderung oder neue Zulassung. Der Event-/Session-/Pausen-/
+Projektionsabgleich bleibt ausdrücklich unvollständig.
+
+Alle früheren Berichtsfelder, Befunde, Reihenfolgen und Zähler bleiben außer
+der ausdrücklichen Versions-/Checks-Erweiterung unverändert. Vollständige Zähler
+laufen trotz Detailgrenze weiter; `needs_review` berücksichtigt auch den neuen
+Befund. Die Grenze 1–1000 beschränkt nur die Ausgabe, nicht die Paararbeit;
+kein neuer Ausführungsgrößen- oder Leistungsnachweis für große Bestände.
+
+### Grober Format-10-Komponentenbeleg
+
+PHP 8.5.12 / SQLite 3.46.1 / Laravel 13.38.0: tatsächliche alte/neue Klasse mit
+unveränderten Quellmigratoren und V2Preflight auf zwei erfundenen query-only
+Memory-Snapshots. 12 Sessions und 32 Pausen ergeben 7 neue mögliche Paare;
+9 bisherige Befunde bleiben samt Reihenfolge/Zählern und sonstigen Feldern exakt.
+Beide ID-Reihenfolgen, gleiche Session versus getrennte Sessions desselben
+Kontos, bekannte Randberührung, Null-Dauer/umgekehrt/REAL/TEXT/leeres Ende,
+signed64-Extrema und exakte IDs über 2^53 bis PHP_INT_MAX sind geprüft. Eine
+offene Pause in geschlossener Elternsession behält ihren bisherigen Befund.
+Die bestehende Ein-offene-Pause-Regel weist einen zweiten offenen Insert ab;
+kein Index wurde zur Fixturevorbereitung entfernt oder abgeschwächt.
+
+Ein zweiter vorher befundfreier Snapshot erhält ausschließlich wegen eines
+möglichen Originalpaars `needs_review=true`. Tatsächliche V2-Komponentenvorprüfung
+besteht auf beiden Snapshots; wiederholte Ausgabe, vollständige Zähler bei
+Limit 2, Datensparsamkeit sowie Schema/Zeilen/Änderungszähler, query-only-/
+Transaktionszustand und Session/Zeitzone bleiben erhalten. Notwendige Syntax,
+Baum-/Patch-/Inverseerhaltung und unabhängiger Quellreview separat.
+
+Kein tatsächlicher Dateiscanner-/CLI-/OfflineFiles-/Sidecar-/Bestands-/V5-/
+Runtime-/App-/Auth-/HTTP-/Browser-/Konkurrenz-/Last-/Produktivnachweis, keine
+vollständige Reconciliation, Mapping-, Reparatur- oder Migrationsabnahme.
+Keine realen Daten, Konten, Zugangsdaten, Schlüssel, Datei-DB, Server, Hosts,
+Sicherheits-/Betriebskonfiguration, Aktivierung oder Deployment. Keine neue
+Repositorytestsuite oder manuelle CI. #55 bleibt ausdrücklich teilweise/offen;
+gehaltene/abgelehnte Pakete werden nicht transportiert.

@@ -15,6 +15,9 @@ define('NAV_SECTION_ADMIN', '管理');
 define('NAV_SECTION_ACCOUNT', '帳戶與說明');
 define('NAV_MENU_CLOSE', '關閉選單');
 define('SETTINGS_TITLE', '設定');
+define('SETTINGS_THEME_LIGHT', '淺色');
+define('SETTINGS_THEME_DARK', '深色');
+define('SETTINGS_THEME_SYSTEM', '跟隨系統');
 define('LANGUAGE_SELECTION', '選擇語言');
 define('IMPORT_DATABASE', '匯入資料庫');
 define('DOWNLOAD_DATABASE', '資料庫備份');
@@ -359,4 +362,39 @@ define('DASHBOARD_CALENDAR_LOADING', '正在準備日曆顯示…');
 define('DASHBOARD_CALENDAR_UNAVAILABLE', '目前無法顯示日曆。請重新載入頁面或開啟本人的打卡紀錄。');
 define('DASHBOARD_CALENDAR_NO_SCRIPT', '日曆顯示需要 JavaScript；原有的出勤頁面仍可開啟。');
 define('DASHBOARD_CALENDAR_FALLBACK', '開啟本人的打卡紀錄');
+// Existing own-CSV date range: presentation only; export contract unchanged.
+define('CSV_PERIOD_TITLE', '按日期范围导出自己的 CSV');
+define('CSV_PERIOD_FROM', '开始日期（柏林开始日）');
+define('CSV_PERIOD_TO', '结束日期（含当日）');
+define('CSV_PERIOD_SUBMIT', '将此范围导出为 CSV');
+define('CSV_PERIOD_NOTE', '仅按柏林开始日期选择您自己的记录，不受搜索条件或列表页码影响。跨夜班次完整归于开始日。质量检查仍覆盖您的全部记录；范围外的错误或尚未解决的重叠也可能阻止下载。此文件不是工资软件格式。');
+
+// Existing own-record list labels, matching the existing Laravel Chinese UI.
+define('TABLE_HEADER_TIME_RECORDS', '工時紀錄');
+define('BUTTON_EXPORT_CSV', '匯出 CSV');
+
+define('CSV_EXPORT_NEW_CONTEXT_HINT', 'CSV 下载或错误信息将在单独的页面打开；您选择的日期会保留在本页。');
+
+define('HOLIDAY_INVENTORY_YEARS_TITLE', '查找已存储的年份');
+define('HOLIDAY_INVENTORY_YEARS_NOTE', '仅列出可识别的年份前缀，最多显示最新的20年。行数不能证明日期有效、数据完整、地区或来源正确；其他错误的年份前缀不会列出。');
+define('HOLIDAY_INVENTORY_YEARS_LIMITED', '还有其他已存储年份未列出；仍可通过年份输入框查看。');
+define('HOLIDAY_INVENTORY_YEARS_EMPTY', '没有可识别的已存储年份。这不代表没有公共假日，也不代表数据没有错误。');
+define('HOLIDAY_INVENTORY_YEAR_ROWS', '%d年 · %d行已存储数据');
+define('HOLIDAY_INVENTORY_UNASSIGNED_ROWS', '有 %d 行已存储数据没有可识别的 0001 至 9999 年份前缀，无法通过年份选择查看。请管理员核对原始值；未进行年份分配或修复。');
+
+define('CORRECTION_REQUESTED_AT', '申請提交時間（Europe/Berlin）');
+define('CORRECTION_DECIDED_AT', '已保存決定時間');
+define('CORRECTION_WITHDRAWN_AT', '已保存撤回時間');
+define('CORRECTION_TIME_UNAVAILABLE', '時間無法讀取');
+define('SETTINGS_SAVE_SUCCESS_TITLE', '成功！');
+define('SETTINGS_SAVE_SUCCESS_MESSAGE', '設定已成功更新！');
+define('LATEST_TIMESTAMP_REVIEW_HINT', '舊時間檢查提示：至少一個已保存的時間點已有格式、有效性或柏林夏令時間檢查結果。顯示與計算保持不變，並不表示舊時間可明確判定。請檢查原始紀錄。');
+define('SUPERVISOR_PERIOD_NOTE', '仅筛选明细表；上方的指标、图表和团队周计划保持不变。');
+define('SUPERVISOR_PERIOD_INVALID', '明细时间范围无效。不显示明细行。请输入有效的起止日期，或取消时间范围筛选。');
+define('SUPERVISOR_PERIOD_UNAVAILABLE', '此配置未连接明细时间范围筛选。不显示报告行。');
+define('SUPERVISOR_PERIOD_NOT_APPLIED', '完整数据源存在尚未解决的数据质量提示，因此不应用明细时间范围筛选。');
+define('SUPERVISOR_PERIOD_APPLY', '应用明细时间范围');
+define('SUPERVISOR_PERIOD_FROM', '开始日期自（柏林）');
+define('SUPERVISOR_PERIOD_TO', '开始日期至（柏林）');
+define('SUPERVISOR_PERIOD_CLEAR', '取消时间范围');
 ?>

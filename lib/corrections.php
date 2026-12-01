@@ -19,7 +19,7 @@ function correction_time(string $text): int {
  * The native fallback leaves audit_reason set exactly as before. This function
  * does not grant permission or activate a writer.
  */
-function correction_apply_locked(PDO $db, int $user, string $role, array $command, ?Closure $auditRunner=null): void {
+function correction_apply_locked(PDO $db, int $user, string $role, array $command, ?Closure $auditRunner=null, ?Closure $vacationGuard=null): void {
     if (!$db->inTransaction()) { throw new LogicException('Correction caller must own an active IMMEDIATE transaction on this PDO.'); }
     $auditRunner ??= static function (string $reason, Closure $operation): void {
         $GLOBALS['audit_reason']=$reason;
@@ -42,6 +42,7 @@ function correction_apply_locked(PDO $db, int $user, string $role, array $comman
             if ($pause>floor(($end-$start)/60)) { throw new AttendanceError('Die tatsächliche Pause überschreitet die Dauer in ganzen Minuten zwischen Beginn und Ende. Bitte Zeitangaben und Pause prüfen.',400); }
         }
         if (strlen($reason)<5||strlen($reason)>1000) { throw new AttendanceError('Zeitraum, Pausen und Begründung prüfen.',400); }
+        if ($r && $vacationGuard) { $vacationGuard($r,$cancel,$cancel?null:$start); }
         if (!$cancel) { booking_validate_correction($r,$start,$end,$pause,time()); }
         $auditRunner('Korrekturantrag: '.$reason, static function () use ($db,$user,$record,$start,$end,$pause,$reason,$r,$cancel): void {
             att_exec($db,'INSERT INTO time_adjustments(user_id,record_id,proposed_start,proposed_end,proposed_pause,reason,original_json,created_at,cancel) VALUES(?,?,?,?,?,?,?,?,?)',[$user,$record?:null,$start,$end,$pause,$reason,$r?json_encode($r):null,time(),(int)$cancel]);
@@ -52,7 +53,7 @@ function correction_apply_locked(PDO $db, int $user, string $role, array $comman
         if (!att_one($db,'SELECT id FROM users WHERE id=?',[$a['user_id']])) { throw new AttendanceError('Konto existiert nicht mehr.'); }
         $decision=$command['decision']??'';$reason=trim((string)($command['review_reason']??''));
         if (!in_array($decision,['approved','rejected'],true)||strlen($reason)<3||strlen($reason)>1000) { throw new AttendanceError('Entscheidung und Begründung erforderlich.',400); }
-        $auditRunner('Korrektur #'.$a['id'].': '.$reason, static function () use ($db,$user,$a,$decision,$reason): void {
+        $auditRunner('Korrektur #'.$a['id'].': '.$reason, static function () use ($db,$user,$a,$decision,$reason,$vacationGuard): void {
             if ($decision==='approved') {
                 $metadata=correction_metadata_v1_parse($a['original_json']??null);
                 // Valid legacy new-entry requests have no original at all. A lost
@@ -61,6 +62,7 @@ function correction_apply_locked(PDO $db, int $user, string $role, array $comman
                 $old=$a['record_id']?att_one($db,'SELECT * FROM zeiterfassung WHERE id=? AND user_id=?',[$a['record_id'],$a['user_id']]):null;
                 if ($a['record_id'] && (!$old || json_encode($old)!==($metadata['original_json']??$a['original_json']))) { throw new AttendanceError('Datensatz wurde inzwischen geändert. Neuen Antrag stellen.'); }
                 if ($old && att_one($db,'SELECT id FROM work_sessions WHERE record_id=? AND ended_at IS NULL',[$a['record_id']])) { throw new AttendanceError('Laufende Arbeitszeit zuerst ausstempeln.'); }
+                if ($old && $vacationGuard) { $vacationGuard($old,(bool)$a['cancel'],$metadata!==null||$a['cancel']?null:(int)$a['proposed_start']); }
                 if ($metadata!==null) {
                     if (!$old) { throw new AttendanceError('Metadaten erfordern eine bestehende Buchung.',409); }
                     correction_metadata_v1_apply_locked($db,$a,$old,$metadata['metadata']);

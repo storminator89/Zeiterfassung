@@ -1,0 +1,20 @@
+<?php
+return [
+    'title' => 'Team and work schedule',
+    'as_of' => 'As of',
+    'department' => 'Department',
+    'supervisor' => 'Supervisor',
+    'unassigned' => 'Not assigned.',
+    'unresolved' => 'The stored assignment cannot be resolved. Please contact administration.',
+    'assignment_note' => 'Approval follows current permissions.',
+    'no_model' => 'No work model is recorded for this day.',
+    'model_from' => 'Model starts',
+    'weekly_minutes' => 'Scheduled per weekday',
+    'weekly_total' => 'Weekly target',
+    'weekday' => 'Weekday',
+    'duration' => 'Duration (HH:MM)',
+    'weekdays' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    'model_note' => 'Targets before holidays. Administration manages changes.',
+    'models_link' => 'View work models',
+    'unavailable' => 'Team and schedule unavailable.',
+];

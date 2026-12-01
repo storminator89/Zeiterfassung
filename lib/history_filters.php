@@ -1,7 +1,7 @@
 <?php
 /** Read-only audit filtering; no connection, session or live-record lookup. */
 function chrono_history_entities(): array {
-    return ['zeiterfassung'=>'Buchung','work_models'=>'Arbeitszeitmodell','time_adjustments'=>'Korrekturantrag','users'=>'Kontostammdaten','Feiertage'=>'Feiertagskalender','work_sessions'=>'Arbeitsintervall','break_intervals'=>'Pausenintervall','pause_settings'=>'Pausenregel','terminal_sites'=>'Terminal-Standort','terminal_settings'=>'Terminal-Modul'];
+    return ['zeiterfassung'=>'Buchung','work_models'=>'Arbeitszeitmodell','time_adjustments'=>'Korrekturantrag','users'=>'Kontostammdaten','Feiertage'=>'Feiertagskalender','work_sessions'=>'Arbeitsintervall','break_intervals'=>'Pausenintervall','pause_settings'=>'Pausenregel','terminal_sites'=>'Terminal-Standort','terminal_settings'=>'Terminal-Modul','ldap_settings'=>'LDAP-Konfiguration (redigiert)','user_intake_policy'=>'Aufnahmewege','api_service_policy'=>'API-Betriebsfreigabe'];
 }
 
 function chrono_history_operations(): array {
@@ -28,7 +28,7 @@ function chrono_history_filters(array $query): array {
         if ($values[$key]==='') { continue; }
         $date=preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/',$values[$key])&&substr($values[$key],0,4)!=='0000'
             ?DateTimeImmutable::createFromFormat('!Y-m-d',$values[$key],new DateTimeZone('Europe/Berlin')):false;
-        if (!$date||$date->format('Y-m-d')!==$values[$key]) { $errors[]="$label muss ein gültiges Datum (JJJJ-MM-TT) sein."; }
+        if (!$date||$date->format('Y-m-d')!==$values[$key]) { $errors[]="$label muss ein gültiges Datum sein."; }
         else { $dates[$key]=$date; }
     }
     if ($dates['from']&&$dates['to']&&$dates['from']>$dates['to']) { $errors[]='Das Von-Datum darf nicht nach dem Bis-Datum liegen.'; }
@@ -38,8 +38,13 @@ function chrono_history_filters(array $query): array {
 /** Optional filters only narrow the original native history scope and cursor. */
 function chrono_history_query(array $filters,int $user,string $role): array {
     if ($filters['errors']) { throw new InvalidArgumentException('Ungültige Historienfilter.'); }
-    $where=['a.id<?',"(a.user_id=? OR ?='admin' OR (?='supervisor' AND u.supervisor_id=?))"];
-    $params=[$filters['ids']['before']??PHP_INT_MAX,$user,$role,$role,$user];
+    $where=["(a.user_id=? OR ?='admin' OR (?='supervisor' AND u.supervisor_id=?))"];
+    $params=[$user,$role,$role,$user];
+    // A missing cursor means newest matches, not "below the largest valid ID".
+    // Preserve the strict bound only for an explicitly selected older page.
+    if ($filters['ids']['before']!==null) {
+        array_unshift($where,'a.id<?');array_unshift($params,$filters['ids']['before']);
+    }
     foreach (['user_id','record_id'] as $key) {
         if ($filters['ids'][$key]!==null) { $where[]="a.$key=?";$params[]=$filters['ids'][$key]; }
     }
