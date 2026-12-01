@@ -18,7 +18,7 @@ use LogicException;
 use PDO;
 
 /** Thin projection adapter: no legacy bootstrap, HTTP, session globals or writes. */
-final class LegacyChronoReads implements ChronoReads, OwnApiTimeEntryKindReads, WorkModelCreditPreviewReads, OwnOpenReviewReads, OwnCorrectionDecisionsReads, HolidayInventoryReads, HolidayRefillPreviewReads, OwnStoredValuesExportReads, DepartmentIntegrityReads, AdminRuntimeObservationReads, OwnApiCorrectionStatusReads, OwnApiCorrectionRequestStatusReads, OwnApiCorrectionRecordStatusReads, OwnApiCorrectionCursorStatusReads, OwnApiWorkModelReads, OwnApiWorkModelVersionsReads, OwnSettingsProfileReads, OwnMonthReviewReads, OwnMonthReviewFindingReads, CorrectionQueueRequestReads, OwnCorrectionQueueReads, TeamReportPeriodReads, TeamTimeRecordReviewReads, OwnPeriodComparisonReads, WorkModelCreditPreviewPageReads, OwnAbsenceYearReads
+final class LegacyChronoReads implements ChronoReads, OwnApiTimeEntryKindReads, WorkModelCreditPreviewReads, OwnOpenReviewReads, OwnCorrectionDecisionsReads, HolidayInventoryReads, HolidayRefillPreviewReads, OwnStoredValuesExportReads, DepartmentIntegrityReads, AdminRuntimeObservationReads, OwnApiCorrectionStatusReads, OwnApiCorrectionRequestStatusReads, OwnApiCorrectionRecordStatusReads, OwnApiCorrectionCursorStatusReads, OwnApiWorkModelReads, OwnApiWorkModelVersionsReads, OwnSettingsProfileReads, OwnMonthReviewReads, OwnMonthReviewFindingReads, CorrectionQueueRequestReads, OwnCorrectionQueueReads, TeamReportPeriodReads, TeamTimeRecordReviewReads, OwnPeriodComparisonReads, WorkModelCreditPreviewPageReads, OwnAbsenceYearReads, OwnContractTimePreviewReads
 {
     public function __construct(
         private readonly DatabaseManager $database,
@@ -1072,6 +1072,22 @@ final class LegacyChronoReads implements ChronoReads, OwnApiTimeEntryKindReads, 
             'month' => report_conflicts_in_period($conflicts, $today->format('Y-m-01'), $today->format('Y-m-t')),
             'year' => report_conflicts_in_period($conflicts, $today->format('Y-01-01'), $today->format('Y-12-31')),
         ];
+    }
+
+    public function ownContractTimePreview(?ContractPreviewInput $input): array
+    {
+        return $this->snapshot(static function (PDO $pdo, LegacyUser $actor) use ($input): array {
+            $id = (int) $actor->getKey();
+            $status = attendance_status($pdo, $id);
+            return [
+                'id' => $id, 'username' => $actor->username, 'role' => $actor->role,
+                'status' => [
+                    'success' => true,
+                    'expected_record' => $status['record_id'] === null ? null : (string) $status['record_id'],
+                ] + $status,
+                'preview' => $input === null ? null : ContractTimePreview::fromSnapshot($pdo, $id, $input, new \DateTimeImmutable('now')),
+            ];
+        });
     }
 
     private function snapshot(Closure $read, bool $requireKnownRole = true): array

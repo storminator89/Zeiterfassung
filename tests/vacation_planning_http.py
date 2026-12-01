@@ -127,6 +127,7 @@ def seed():
 
 def verify():
     admin, alice, bob, carol, outsider = [Browser().login(name) for name in NAMES]
+    verify_contract_preview(alice, bob)
     year = str(VACATION_DATE.year)
     page = admin.get('/leave_account.php?year='+year)
     alice_id, bob_id, outside_id = [option(page, name) for name in [NAMES[1], NAMES[2], NAMES[4]]]
@@ -227,6 +228,30 @@ def verify():
     print('PASS two independent approval requests produce one credit and one charged day')
 
 
+def verify_contract_preview(alice, bob):
+    path = '/contract_time_preview.php'
+    assert Browser().send(path)[2].endswith('/login.php')
+    dashboard = alice.get('/dashboard.php')
+    assert 'Saldo aus Buchungen' in dashboard and 'href="contract_time_preview.php"' in dashboard
+    with alice.opener.open(BASE + path, timeout=30) as response:
+        assert 'no-store' in response.headers['Cache-Control']
+        assert 'Vertragszeitkonto als Vorschau' in response.read().decode()
+    form = {'month': '2026-01', 'employed_from': '2026-01-19', 'employed_through': '2026-01-19',
+            'opening': '-02:15'}
+    alice.post(path, {**form, '_token': 'invalid'}, status=403)
+    alice.post(path, {**form, 'user_id': '2'}, status=400)
+    alice.post(path, {**form, 'employed_through': '2026-01-18'}, status=400)
+    alice_page, alice_url = alice.post(path, form)
+    bob_page, _ = bob.post(path, form, csrf_path=path)
+    assert alice_url == BASE + path and 'Solltag ohne Buchung' in alice_page
+    assert '−08:15' in alice_page and '−10:15' in bob_page
+    assert 'value="-02:15"' not in alice.get(path)
+    print('PASS signed-in own preview with separate work models, invalid-input and CSRF rejection, no-store and no persisted inputs')
+
+
 if __name__ == '__main__':
-    assert sys.argv[1:] in [['seed'], ['verify']]
-    (seed if sys.argv[1] == 'seed' else verify)()
+    assert sys.argv[1:] in [['seed'], ['verify'], ['preview']]
+    if sys.argv[1] == 'preview':
+        verify_contract_preview(Browser().login(NAMES[1]), Browser().login(NAMES[2]))
+    else:
+        (seed if sys.argv[1] == 'seed' else verify)()

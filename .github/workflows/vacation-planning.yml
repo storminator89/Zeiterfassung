@@ -19,8 +19,9 @@ jobs:
       - name: Install locked Laravel dependencies
         working-directory: framework
         run: composer install --no-dev --no-interaction --prefer-dist --no-progress --no-plugins
-      - name: Check planning and exact profile compatibility
+      - name: Check planning, time account preview and exact profile compatibility
         run: |
+          php tests/contract_time_preview.php
           php tests/vacation_account.php
           php tests/team_coverage.php
           php tests/vacation_review_delegation.php

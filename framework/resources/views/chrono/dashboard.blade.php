@@ -2,6 +2,7 @@
 
 @section('content')
 @php
+    $contractPreviewCopy = app('router')->has('chrono.contract-preview') ? require lang_path($page->copy->language.'/contract-time-preview.php') : null;
     $dashboardRequestedTab = request()->query('view');
     $dashboardDefaultTab = request()->has('absence_year') || request()->has('holiday_year') || request()->query('holiday_inventory') === '1' ? 'absences' : 'calendar';
     $dashboardTab = in_array($dashboardRequestedTab, ['calendar', 'analysis', 'absences'], true) ? $dashboardRequestedTab : $dashboardDefaultTab;
@@ -35,7 +36,7 @@
                 <div data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}" class="h1 mb-0">{{ $dashboard->value('month_hours', 'month') }}</div>
             </div></section></div>
             <div class="col-sm-4"><section class="card"><div class="card-body">
-                <div class="d-flex align-items-center gap-2 text-secondary mb-2"><x-chrono-icon name="clock" size="20" /> Saldo <x-chrono-help label="Berechnung des Saldos"><p>{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p>
+                <div class="d-flex align-items-center gap-2 text-secondary mb-2"><x-chrono-icon name="clock" size="20" /> {{ $contractPreviewCopy['booked_balance'] ?? 'Saldo' }} <x-chrono-help label="Berechnung des Saldos"><p>{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p>
                     @if (isset($dashboard->statistics['recorded_as_of_day']) && array_key_exists('recorded_as_of_overtime', $dashboard->statistics))
                     <p data-report-period="all" data-report-presentation="{{ $dashboard->presentation('all') }}">{{ sprintf($page->copy->text('DASHBOARD_RECORDED_AS_OF'), $dashboard->statistics['recorded_as_of_day'], $dashboard->value('recorded_as_of_overtime', 'all')) }}</p>
                     @endif
@@ -46,6 +47,9 @@
             </div></section></div>
         </div>
 
+        @if ($contractPreviewCopy !== null)
+            <p class="mb-3"><a class="btn btn-outline-primary" href="contract_time_preview.php">{{ $contractPreviewCopy['title'] }}</a></p>
+        @endif
         <nav class="nav nav-tabs chrono-dashboard-tabs mb-4" aria-label="Ansicht der Übersicht">
             <a class="nav-link {{ $dashboardTab === 'calendar' ? 'active' : '' }}" href="{{ 'dashboard.php?'.http_build_query(['view'=>'calendar', ...$dashboardTabQuery]) }}" @if ($dashboardTab === 'calendar') aria-current="page" @endif><x-chrono-icon name="calendar" size="20" /> Kalender</a>
             <a class="nav-link {{ $dashboardTab === 'analysis' ? 'active' : '' }}" href="{{ 'dashboard.php?'.http_build_query(['view'=>'analysis', ...$dashboardTabQuery]) }}" @if ($dashboardTab === 'analysis') aria-current="page" @endif><x-chrono-icon name="chart-bar" size="20" /> Auswertung</a>
