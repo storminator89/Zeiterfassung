@@ -6,9 +6,10 @@ try {
 $d=$argv[1] ?? '';
 if (posix_geteuid() === 0) throw new RuntimeException('Non-root operator required');
 if (($argv[2]??'')!=='--offline'||!preg_match('~^/var/lib/chrono-laravel/chrono-fresh-[a-f0-9]{24}$~D',$d))throw new RuntimeException('Offline instance required');
-if (file_exists($d.'/device-rebind.pending')) throw new RuntimeException('Pending recovery; retain backup and remain stopped');
 if (realpath($d) !== $d || (lstat($d)['mode'] & 0777) !== 0700 || lstat($d)['uid'] !== posix_geteuid()) throw new RuntimeException('Private instance mismatch');
 $lock=fopen($d.'/setup-operator.lock','r+');if(!$lock||!flock($lock,LOCK_EX|LOCK_NB))throw new RuntimeException('Busy');
+if (file_exists($d.'/device-rebind.pending')) throw new RuntimeException('Pending recovery; retain backup and remain stopped');
+App\LegacyDatabase\AccountLifecycleRuntimeCohort::requireNoVacationUpgrade($d);
 if(!is_file($d.'/setup-closed'))throw new RuntimeException('Closed setup required');
 foreach(['-wal','-shm','-journal']as$s)if(file_exists($d.'/application.sqlite'.$s))throw new RuntimeException('Database sidecar');
 $raw=file_get_contents($d.'/runtime-admission.json');$m=json_decode($raw,true,512,JSON_THROW_ON_ERROR);$old=App\LegacyDatabase\RuntimeAdmission::fromConfiguration($m);if ($old->path !== $d.'/application.sqlite') throw new RuntimeException('Unexpected database path');$st=lstat($d.'/application.sqlite');
@@ -34,7 +35,7 @@ $f=dirname($d).'/terminal.env';$b=file_get_contents($f);if(!preg_match('/^FRAMEW
 $r=json_decode(base64_decode($x[1],true),true,32,JSON_THROW_ON_ERROR);foreach(['device','card']as$purpose)$r[$purpose]=rebound($r[$purpose],$old,$new,$oldHash,$newHash,$d);
 $updates[$f]=str_replace($x[1],base64_encode(json_encode($r,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)),$b);
 // Unsupported LDAP admissions must not be partly rebound.
-foreach(['ldap-settings-root-admission.json','vacation-v7-upgrade.json']as$n)if(file_exists($d.'/'.$n))throw new RuntimeException('Separate recovery required');
+if(file_exists($d.'/ldap-settings-root-admission.json'))throw new RuntimeException('Separate recovery required');
 // All expected metadata has been validated before backup or replacement.
 $backup=dirname($d).'/device-rebind-backup-'.gmdate('YmdHis').'-'.bin2hex(random_bytes(4));
 if(!mkdir($backup,0700)) throw new RuntimeException('Backup failed');

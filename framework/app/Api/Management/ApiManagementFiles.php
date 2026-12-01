@@ -30,8 +30,7 @@ final class ApiManagementFiles
     public function __serialize(): array { throw new RuntimeException('Private API management cannot be serialized.'); }
     private function context(): array
     {
-        clearstatcache(true,$this->instance.'/vacation-v7-upgrade.json');
-        if (@lstat($this->instance.'/vacation-v7-upgrade.json') !== false) { throw new RuntimeException; }
+        \App\LegacyDatabase\AccountLifecycleRuntimeCohort::requireNoVacationUpgrade($this->instance);
         $state = self::instance($this->instance);
         $ancestors = [];
         $path = $this->instance;
@@ -107,8 +106,8 @@ final class ApiManagementFiles
         if (!$this->locked || !$db->inTransaction()) { throw new RuntimeException('Operator then writer lock required.'); }
         $rows = $db->query('PRAGMA database_list')->fetchAll(PDO::FETCH_ASSOC);
         $main = array_values(array_filter($rows,fn($r) => $r['name'] === 'main'));
-        if ($this->database->schemaProfile==='vacation-requests-v7') {
-            \App\LegacyDatabase\VacationWorkflowV7References::requireAdmitted($db,$this->database);
+        if ($this->database->isVacationWorkflowProfile()) {
+            \App\LegacyDatabase\VacationWorkflowV7References::requireWorkflowAdmission($db,$this->database);
         } elseif (count($rows) !== 1 || count($main) !== 1 || $main[0]['file'] !== $this->database->path || $db->query('PRAGMA schema_version')->fetchColumn() !== $this->database->schemaVersion) { throw new RuntimeException('Admitted writer required.'); }
         $this->unchanged();
     }
@@ -116,7 +115,7 @@ final class ApiManagementFiles
     {
         if (!$change->enabled) { throw new RuntimeException('Disable must not inspect or prepare signing keys.'); }
         $this->requireLockedWriter($db);
-        $state = (new ApiPolicyJournal($this->database->schemaProfile==='vacation-requests-v7'?$this->database:null))->requireChangeLocked($db,$actor,$change,$legacyDefaultEnabled);
+        $state = (new ApiPolicyJournal($this->database->isVacationWorkflowProfile()?$this->database:null))->requireChangeLocked($db,$actor,$change,$legacyDefaultEnabled);
         $this->unchanged(); $metadata = $this->metadata();
         if ($metadata !== null) { $secret = (new ExistingApiFileSigningKey($metadata))->secret(); unset($secret); $this->unchanged(); return ['status'=>'prepared','key_confirmed'=>true]; }
         if ($state->keyPrepared || !$change->allowNewKey || !$change->enabled) { throw new RuntimeException('Explicit new-key authorization required.'); }

@@ -22,6 +22,7 @@ use App\Http\Controllers\LocalWebSupervisorController;
 use App\Http\Controllers\LocalWebTerminalDevicesController;
 use App\Http\Controllers\LocalWebWorkModelsController;
 use App\Http\Controllers\LocalWebVacationController;
+use App\Http\Controllers\LocalWebReviewDelegationController;
 use App\Vacation\VacationWeb;
 use App\Http\Middleware\LegacyFormCsrf;
 use App\Http\Middleware\LdapSyncThrottle;
@@ -56,6 +57,7 @@ final class LocalWebRoutes
     public static function register(Application $app, bool $includeHistory = false, bool $includeSupervisor = false, bool $includeDashboard = false, bool $includeCsv = false, bool $includeSettings = false, bool $includeAdminPauseSettings = false, bool $includeTerminalDevices = false, bool $includeDatabaseSnapshot = false, bool $includeRegistration = false, bool $includeSetup = false, bool $includeLdapSync = false, bool $useSharedLoginBudget = false, bool $includeTerminalSites = false, bool $includeTerminalCredentialRevocations = false, bool $includeCorrectionWithdrawals = false, bool $includeTerminalDeviceRevocations = false, bool $includeLdapSessionRevocations = false, bool $includeTerminalModuleSettings = false, bool $includeTerminalDevicePairings = false, bool $includeTerminalCredentialCreation = false): void
     {
         $vacationEnabled=$app->bound(RuntimeDatabase::class) && $app->make(RuntimeDatabase::class)->isVacationWorkflowV7();
+        $planningEnabled = $vacationEnabled && $app->make(RuntimeDatabase::class)->isVacationPlanningV8();
         if ($vacationEnabled) {
             if (!$app->bound(AttendanceWriter::class)) { throw new LogicException('Vacation routes require their admitted writer.'); }
             $app->scoped(VacationWeb::class,fn($app)=>new VacationWeb($app->make('auth'),$app->make('db'),
@@ -170,6 +172,7 @@ final class LocalWebRoutes
         // Native attendance/correction/model fields were never globally trimmed/coerced.
         // " 1 " must not become either a confirmation or a cancellation flag.
         $nativeFormPath = fn (Request $request): bool => in_array($request->path(), ['/', 'index.php', 'attendance.php', 'adjustments.php', 'get_time_records.php', 'save.php', 'vacation.php', 'work_models.php', 'get_latest_record.php', 'delete.php', 'import.php'], true)
+            || ($planningEnabled && in_array($request->path(), ['vacation_delegations.php', 'coverage.php'], true))
             || ($includeSettings && $request->path() === 'settings.php')
             || ($includeAdminPauseSettings && $request->path() === 'admin.php')
             || ($includeRegistration && $request->path() === 'register.php')
@@ -178,7 +181,7 @@ final class LocalWebRoutes
         TrimStrings::skipWhen($nativeFormPath);
         ConvertEmptyStringsToNull::skipWhen($nativeFormPath);
 
-        $app->make(ExceptionHandler::class)->renderable(function (AuthenticationException $error, Request $request) use ($includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings) {
+        $app->make(ExceptionHandler::class)->renderable(function (AuthenticationException $error, Request $request) use ($planningEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings) {
             if ($request->path() === 'get_latest_record.php') {
                 // Explicit unauthorized transport, not the native accidental200.
                 return new Response('Nicht angemeldet.', 401,
@@ -203,6 +206,7 @@ final class LocalWebRoutes
                     ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store']);
             }
             if (($includeSettings && $request->path() === 'settings.php')
+                || ($planningEnabled && in_array($request->path(), ['vacation_delegations.php', 'coverage.php'], true))
                 || ($includeAdminPauseSettings && $request->path() === 'admin.php')) {
                 return $request->isMethod('POST')
                     ? new Response('Please sign in again.', 401, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store'])
@@ -237,7 +241,7 @@ final class LocalWebRoutes
         $router->group(['middleware' => [
             EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class,
             ShareErrorsFromSession::class, LegacyFormCsrf::class, SubstituteBindings::class,
-        ]], function () use ($router, $vacationEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeRegistration, $includeSetup, $includeLdapSync, $useSharedLoginBudget, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
+        ]], function () use ($router, $vacationEnabled, $planningEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeRegistration, $includeSetup, $includeLdapSync, $useSharedLoginBudget, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
             $router->get('login.php', [LocalWebSessionController::class, 'create'])->name('login');
             $login = $router->post('login.php', [LocalWebSessionController::class, 'store']);
             if (! $useSharedLoginBudget) {
@@ -251,7 +255,7 @@ final class LocalWebRoutes
                 $router->get('register.php', [LocalWebRegistrationController::class, 'create']);
                 $router->post('register.php', [LocalWebRegistrationController::class, 'store'])->middleware('throttle:chrono-web-register');
             }
-            $router->group(['middleware' => [RefreshLocalAccount::class, 'auth:web', 'auth.session']], function () use ($router, $vacationEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeLdapSync, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
+            $router->group(['middleware' => [RefreshLocalAccount::class, 'auth:web', 'auth.session']], function () use ($router, $vacationEnabled, $planningEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeLdapSync, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
                 foreach (['/', 'index.php', 'attendance.php'] as $path) {
                     $router->get($path, [LocalWebAttendanceController::class, 'page']);
                     $router->post($path, [LocalWebAttendanceController::class, 'transition']);
@@ -266,6 +270,14 @@ final class LocalWebRoutes
                 if ($vacationEnabled) {
                     $router->get('vacation.php',[LocalWebVacationController::class,'index'])->name('chrono.vacation');
                     $router->post('vacation.php',[LocalWebVacationController::class,'store']);
+                }
+                if ($planningEnabled) {
+                    $router->get('vacation_delegations.php', [LocalWebReviewDelegationController::class, 'index'])->name('chrono.vacation-delegations');
+                    $router->post('vacation_delegations.php', [LocalWebReviewDelegationController::class, 'store']);
+                    $router->get('coverage.php',[\App\Http\Controllers\LocalWebTeamCoverageController::class,'index'])->name('chrono.coverage');
+                    $router->post('coverage.php',[\App\Http\Controllers\LocalWebTeamCoverageController::class,'update']);
+                    $router->get('leave_account.php',[\App\Http\Controllers\LocalWebLeaveAccountController::class,'index'])->name('chrono.leave-account');
+                    $router->post('leave_account.php',[\App\Http\Controllers\LocalWebLeaveAccountController::class,'store']);
                 }
                 // Native stubs have no method guard. Include standard TRACE/CONNECT
                 // as well as router verbs; unsafe methods still require CSRF.

@@ -49,6 +49,10 @@ final class LocalWebVacationController extends Controller
             [$scope,$state,$page,$preview]=$this->selection($request);
             $snapshot=$this->vacation->page($scope,$state,$page,$preview);
         } catch (AuthenticationException|AuthorizationException $failure) { throw $failure; }
+        catch (\AttendanceError $failure) {
+            if ($failure->status===401) { throw new AuthenticationException; }
+            $error=$failure->getMessage();$status=$failure->status;$snapshot=null;
+        }
         catch (InvalidArgumentException $failure) {$error=$failure->getMessage();$status=400;$snapshot=null;}
         catch (Throwable) {$error='Urlaubsanträge konnten nicht geladen werden. Kein leerer oder bestätigter Stand.';$status=503;$snapshot=null;}
         $actor=$this->auth->guard('web')->user();

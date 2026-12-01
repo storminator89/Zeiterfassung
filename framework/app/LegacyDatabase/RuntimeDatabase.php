@@ -55,7 +55,12 @@ final class RuntimeDatabase
 
     public function isVacationWorkflowV7(): bool
     {
-        return $this->admission->schemaProfile === 'vacation-requests-v7';
+        return $this->admission->isVacationWorkflowProfile();
+    }
+
+    public function isVacationPlanningV8(): bool
+    {
+        return $this->admission->isVacationPlanningV8();
     }
 
     /** Pure validated-manifest capability; the physical source is independently admitted on every open. */
@@ -269,21 +274,17 @@ final class RuntimeDatabase
         }
     }
 
-    private function vacationReferences(): VacationWorkflowV7References
+    private function vacationReferences(): VacationWorkflowV7References|VacationPlanningV8References
     {
         $mapping = json_decode(file_get_contents(dirname(__DIR__, 3).'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
-        return VacationWorkflowV7References::build($mapping);
+        return VacationWorkflowV7References::forAdmission($mapping, $this->admission);
     }
 
     private function requireVacationProfile(PDO $pdo): void
     {
         $references = $this->vacationReferences();
         $expected = $references->signatures();
-        if ($expected !== ['base_schema_signature' => $this->admission->baseSchemaSignature,
-            'user_audit_schema_signature' => $this->admission->userAuditSchemaSignature,
-            'intake_policy_schema_signature' => $this->admission->intakePolicySchemaSignature,
-            'account_lifecycle_schema_signature' => $this->admission->accountLifecycleSchemaSignature(),
-            'schema_signature' => $this->admission->schemaSignature] || $pdo->inTransaction()) {
+        if ($expected !== $this->admission->vacationSchemaSignatures() || $pdo->inTransaction()) {
             throw new RuntimeException('Canonical vacation admission lineage required.');
         }
         $pdo->beginTransaction();

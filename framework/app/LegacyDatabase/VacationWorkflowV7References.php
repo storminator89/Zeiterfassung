@@ -23,7 +23,7 @@ final class VacationWorkflowV7References
 
     public static function requireSourceConnection(PDO $pdo, RuntimeAdmission $admission): void
     {
-        if ($admission->schemaProfile !== 'vacation-requests-v7') { throw new RuntimeException('Separate vacation source required.'); }
+        if (!$admission->isVacationWorkflowProfile()) { throw new RuntimeException('Separate vacation source required.'); }
         $databases = $pdo->query('PRAGMA database_list')->fetchAll(PDO::FETCH_ASSOC);
         $main = array_values(array_filter($databases,static fn(array $row):bool=>$row['name']==='main'));
         if (count($main)!==1 || $main[0]['file']!==$admission->path) { throw new RuntimeException('Vacation main identity differs.'); }
@@ -34,6 +34,22 @@ final class VacationWorkflowV7References
         // Preflight consults sqlite_temp_schema and initializes its empty handle.
         if ($pdo->query('SELECT COUNT(*) FROM sqlite_temp_schema')->fetchColumn()!==0) {
             throw new RuntimeException('Temporary schema objects are not admitted.');
+        }
+    }
+
+    /** Resolve canonical schema data for the exact manifest profile. */
+    public static function forAdmission(array $mapping, RuntimeAdmission $admission): self|VacationPlanningV8References
+    {
+        if (!$admission->isVacationWorkflowProfile()) { throw new RuntimeException('Explicit vacation schema profile required.'); }
+        return $admission->isVacationPlanningV8() ? VacationPlanningV8References::build($mapping) : self::build($mapping);
+    }
+
+    public static function requireWorkflowAdmission(PDO $pdo, RuntimeAdmission $admission): void
+    {
+        if ($admission->isVacationPlanningV8()) {
+            VacationPlanningV8References::requireAdmitted($pdo, $admission);
+        } else {
+            self::requireAdmitted($pdo, $admission);
         }
     }
 
@@ -48,11 +64,7 @@ final class VacationWorkflowV7References
         self::requireSourceConnection($pdo,$admission);
         $mapping = json_decode(file_get_contents(dirname(__DIR__, 3).'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
         $references = self::build($mapping);
-        if ($references->signatures() !== ['base_schema_signature'=>$admission->baseSchemaSignature,
-            'user_audit_schema_signature'=>$admission->userAuditSchemaSignature,
-            'intake_policy_schema_signature'=>$admission->intakePolicySchemaSignature,
-            'account_lifecycle_schema_signature'=>$admission->accountLifecycleSchemaSignature(),
-            'schema_signature'=>$admission->schemaSignature]) {
+        if ($references->signatures() !== $admission->vacationSchemaSignatures()) {
             throw new RuntimeException('Canonical vacation lineage required.');
         }
         $references->inspect($pdo);

@@ -53,7 +53,10 @@ trait AccountLifecycleWriterOperations
         $this->executeLocked(function () use ($actor, $command): void {
             $this->assertLifecycleWebPrincipalLocked($actor);
             correction_apply_locked($this->pdo, $actor->id, $actor->role, $command,
-                fn (string $reason, Closure $operation): mixed => $this->context->run('web:'.$actor->id, $reason, $operation));
+                fn (string $reason, Closure $operation): mixed => $this->context->run('web:'.$actor->id, $reason, $operation),
+                $this->vacationAdmission?->isVacationPlanningV8()
+                    ? fn (array $row,bool $cancel,?int $start) => \App\Vacation\LeaveAccount::guardCorrection($this->pdo,$row,$cancel,$start)
+                    : null);
         }, lifecycleReady: true);
     }
 

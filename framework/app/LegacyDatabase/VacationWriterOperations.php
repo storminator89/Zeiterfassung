@@ -19,7 +19,8 @@ trait VacationWriterOperations
             $this->requireVacationWriterProfile();
             $this->assertLifecycleWebPrincipalLocked($actor);
             $result=VacationWorkflow::applyLocked($this->pdo,$actor,$command,
-                fn(string $reason,Closure $operation):mixed=>$this->context->run('web:'.$actor->id,$reason,$operation));
+                fn(string $reason,Closure $operation):mixed=>$this->context->run('web:'.$actor->id,$reason,$operation),
+                $this->vacationAdmission->isVacationPlanningV8());
             // Final consistency is checked in the same transaction, never after a partial domain commit.
             $this->requireVacationWriterProfile();
             return $result;

@@ -24,6 +24,9 @@ final class AttendanceWriter
     use ApiManagementWriterOperations;
     use HolidayRefillWriterOperations;
     use VacationWriterOperations;
+    use LeaveAccountWriterOperations;
+    use TeamCoverageWriterOperations;
+    use ReviewDelegationWriterOperations;
 
     private readonly SQLiteConnection $connection;
     private bool $unusable = false;
@@ -76,27 +79,16 @@ final class AttendanceWriter
         return $this->accountLifecycleV5 || $this->vacationAdmission !== null;
     }
 
-    /** Exact V7 source context, not an optional-column or marker-five shortcut. */
+    /** Exact admitted vacation profile and lineage. */
     private function requireVacationWriterProfile(): void
     {
         $admission = $this->vacationAdmission;
-        if ($admission === null || $admission->schemaProfile !== 'vacation-requests-v7'
+        if ($admission === null || !$admission->isVacationWorkflowProfile()
             || $this->accountLifecycleV5 || !$this->intakePolicyV4
-            || $admission->schemaVersion !== $this->loginBudgetSchemaVersion
-            || $this->pdo->query('PRAGMA schema_version')->fetchColumn() !== $admission->schemaVersion
-            || $this->pdo->query('SELECT id,migration,batch FROM framework_migrations ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) !== $admission->expectedLedgerRows()) {
+            || $admission->schemaVersion !== $this->loginBudgetSchemaVersion) {
             throw new LogicException('Exact vacation writer admission required.');
         }
-        $mapping = json_decode(file_get_contents(dirname(__DIR__, 3).'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
-        $references = VacationWorkflowV7References::build($mapping);
-        if ($references->signatures() !== ['base_schema_signature'=>$admission->baseSchemaSignature,
-            'user_audit_schema_signature'=>$admission->userAuditSchemaSignature,
-            'intake_policy_schema_signature'=>$admission->intakePolicySchemaSignature,
-            'account_lifecycle_schema_signature'=>$admission->accountLifecycleSchemaSignature(),
-            'schema_signature'=>$admission->schemaSignature]) {
-            throw new LogicException('Canonical vacation writer lineage required.');
-        }
-        $references->inspect($this->pdo);
+        VacationWorkflowV7References::requireWorkflowAdmission($this->pdo, $admission);
     }
 
     /** Anonymous fixed quota operation; returns limited only AFTER confirmed COMMIT. */
@@ -640,7 +632,8 @@ final class AttendanceWriter
 
             return \chrono_ldap_import_locked($this->pdo, $stage->entries, $stage->host, $stage->port,
                 $stage->bindUser, $stage->ciphertext, $stage->baseDn, $this->hasGenerationBoundAccountAuthority(),
-                $this->vacationAdmission !== null);
+                $this->vacationAdmission !== null && !$this->vacationAdmission->isVacationPlanningV8(),
+                $this->vacationAdmission?->isVacationPlanningV8() ?? false);
         }, fn (Closure $transaction): mixed => $this->context->run('web:'.$user, 'LDAP synchronization', $transaction),
             lifecycleReady: $this->hasGenerationBoundAccountAuthority() && $lifecycleAuthority !== null);
     }

@@ -3,6 +3,8 @@
 namespace App\LegacyDatabase;
 
 use App\Accounts\IntakePolicy;
+use App\Vacation\PlanningSchema;
+use App\Vacation\VacationSchema;
 use PDO;
 use RuntimeException;
 
@@ -81,18 +83,29 @@ final class V2Preflight
     /** Independent additive vacation profile; older profile entry points remain exact. */
     public function inspectVacationWorkflowV7(PDO $target, PDO $reference): array
     {
+        return $this->inspectVacationProfile($target, $reference, VacationSchema::VERSIONS, []);
+    }
+
+    /** Separate canonical V8 scope with exact predecessor structure. */
+    public function inspectVacationPlanningV8(PDO $target, PDO $reference): array
+    {
+        return $this->inspectVacationProfile($target, $reference, PlanningSchema::VERSIONS, PlanningSchema::tables());
+    }
+
+    private function inspectVacationProfile(PDO $target, PDO $reference, array $versions, array $planningTables): array
+    {
         MemoryOnly::connection($reference);
-        if ($reference->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) !== [1, 2, 3, 4, 5, 7]) {
-            throw new RuntimeException('Explicit vacation-requests-v7 reference required.');
+        if ($reference->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) !== $versions) {
+            throw new RuntimeException('Explicit matching vacation profile reference required.');
         }
         $mapping = $this->mapping;
         $additions = [['name' => 'user_intake_policy', 'presence' => 'required', 'primary_key' => ['id']],
-            ...\App\Vacation\VacationSchema::tables()];
+            ...VacationSchema::tables(), ...$planningTables];
         if (array_intersect(array_column($mapping['tables'], 'name'), array_column($additions, 'name')) !== []) {
             throw new RuntimeException('Unchanged base inventory required.');
         }
         $mapping['tables'] = [...$mapping['tables'], ...$additions];
-        $checked = (new self($mapping))->inspectProfile($target, $reference, [1, 2, 3, 4, 5, 7]);
+        $checked = (new self($mapping))->inspectProfile($target, $reference, $versions);
         $rows = $target->query(RuntimeAdmission::INTAKE_POLICY_SQL)->fetchAll(PDO::FETCH_ASSOC);
         if (count($rows) !== 1) { throw new RuntimeException('Persisted vacation profile intake policy required.'); }
         IntakePolicy::fromRow($rows[0]);
@@ -201,8 +214,14 @@ final class V2Preflight
         }
 
         if ($target->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) !== $versions) {
-            throw new RuntimeException($versions === [1, 2] ? 'Only a complete source v2 database is supported.'
-                : ($versions === [1, 2, 3] ? 'Only a complete user-audit-v3 database is supported.' : ($versions === [1, 2, 3, 4] ? 'Only a complete intake-policy-v4 database is supported.' : 'Only a complete account-lifecycle-v5 database is supported.')));
+            throw new RuntimeException(match ($versions) {
+                [1, 2] => 'Only a complete source v2 database is supported.',
+                [1, 2, 3] => 'Only a complete user-audit-v3 database is supported.',
+                [1, 2, 3, 4] => 'Only a complete intake-policy-v4 database is supported.',
+                VacationSchema::VERSIONS => 'Only a complete vacation-requests-v7 database is supported.',
+                PlanningSchema::VERSIONS => 'Only a complete vacation-planning-v8 database is supported.',
+                default => 'Only a complete account-lifecycle-v5 database is supported.',
+            });
         }
         if ($target->query('PRAGMA foreign_key_check')->fetch() !== false) {
             throw new RuntimeException('Declared relationship preflight failed; no automatic repairs.');
@@ -214,7 +233,7 @@ final class V2Preflight
             $to = $relationship['to_table'];
             $key = $relationship['to_column'];
             if ($column === 'record_id' && in_array($table, ['work_sessions', 'time_adjustments'], true)) {
-                if ($versions === [1, 2, 3, 4, 5, 7]) {
+                if ($versions === VacationSchema::VERSIONS || $versions === PlanningSchema::VERSIONS) {
                     $this->vacationProjectionReferences($target, $table);
                 } else {
                     $this->projectionReferences($target, $table);

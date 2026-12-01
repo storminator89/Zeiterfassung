@@ -12,19 +12,28 @@ final class VacationWorkflowUpgradeFiles
     public const STATE = 'vacation-v7-upgrade.json';
     public const RECEIPT = 'vacation-v7-upgrade-complete.json';
     private array $directoryIdentity;
+    private ?array $parentIdentity = null;
     private mixed $operator = null;
     private ?array $operatorIdentity = null;
 
-    public function __construct(public readonly string $directory, private readonly OfflineFiles $files)
+    public function __construct(public readonly string $directory, private readonly OfflineFiles $files, private readonly bool $planning = false)
     {
         if (PHP_SAPI !== 'cli' || !function_exists('posix_geteuid') || !function_exists('fsync')
             || preg_match('/\Achrono-fresh-[a-f0-9]{24}\z/',basename($directory))!==1) {
             throw new RuntimeException('A stopped canonical private cohort is required.');
         }
-        $this->directoryIdentity=$this->requireDirectory();
+        $this->directoryIdentity=$this->requireDirectory($directory);
+        if ($planning) { $this->parentIdentity = $this->requireDirectory(dirname($directory)); }
         // Existing file admission also enforces both application-webroot boundaries.
         $this->files->validate($directory.'/application.sqlite');
     }
+
+    public function stateName(): string { return $this->planning ? 'vacation-v8-upgrade.json' : self::STATE; }
+    public function receiptName(): string { return $this->planning ? 'vacation-v8-upgrade-complete.json' : self::RECEIPT; }
+    public function channelsName(): string { return $this->prefix().'channel-admissions.json'; }
+    public function stageName(string $name): string { return $this->prefix().'new-'.$name; }
+
+    private function prefix(): string { return $this->planning ? 'vacation-v8-' : 'vacation-v7-'; }
 
     /** One existing fixed operator lock, never a new/guessed lock path. */
     public function locked(Closure $operation): mixed
@@ -88,9 +97,8 @@ final class VacationWorkflowUpgradeFiles
     /** Exclusively new regular file. Retain any uncertain output for explicit later inspection. */
     public function reserve(string $name,string $bytes): void
     {
-        if (!in_array($name,[self::STATE,self::RECEIPT,'vacation-v7-channel-admissions.json',
-            'vacation-v7-new-runtime-admission.json','vacation-v7-new-framework-api-key.env',
-            'vacation-v7-new-api-management-key.claim','vacation-v7-new-ldap-settings-root-admission.json'],true)) {
+        if (!in_array($name,[$this->stateName(),$this->receiptName(),$this->channelsName(),
+            ...array_map($this->stageName(...),$this->metadataNames())],true)) {
             throw new RuntimeException('Only fixed new upgrade metadata may be reserved.');
         }
         $this->requireLocked();$path=$this->path($name);$mask=umask(0077);$handle=null;
@@ -105,8 +113,7 @@ final class VacationWorkflowUpgradeFiles
     /** Only a plan-recorded old value or already-complete new value is accepted. */
     public function replaceKnown(string $name,string $old,string $new,string $staging): void
     {
-        if (!in_array($name,['runtime-admission.json','framework-api-key.env','api-management-key.claim',
-            'ldap-settings-root-admission.json'],true) || $staging!=='vacation-v7-new-'.$name) {
+        if (!in_array($name,$this->metadataNames(),true) || $staging!==$this->stageName($name)) {
             throw new RuntimeException('Only exact planned admission metadata may be replaced.');
         }
         $this->requireLocked();$current=$this->read($name);
@@ -135,11 +142,11 @@ final class VacationWorkflowUpgradeFiles
     public function finish(string $expectedPending,string $expectedReceipt): void
     {
         $this->requireLocked();
-        if (!$this->exists(self::RECEIPT) || !hash_equals($this->read(self::RECEIPT),$expectedReceipt)
-            || !hash_equals($this->read(self::STATE),$expectedPending)) {
+        if (!$this->exists($this->receiptName()) || !hash_equals($this->read($this->receiptName()),$expectedReceipt)
+            || !hash_equals($this->read($this->stateName()),$expectedPending)) {
             throw new RuntimeException('A confirmed complete upgrade receipt is required.');
         }
-        $path=$this->path(self::STATE);$identity=$this->identity($path);
+        $path=$this->path($this->stateName());$identity=$this->identity($path);
         if ($this->identity($path)!==$identity || !@unlink($path)) { throw new RuntimeException('Upgrade fence removal not confirmed.'); }
         $this->unchanged();
     }
@@ -149,7 +156,7 @@ final class VacationWorkflowUpgradeFiles
     /** Existence/identity only; key bytes never enter this metadata handoff. */
     public function keyExists(string $name): bool
     {
-        if (!in_array($name,['jwt.key','encryption.key','framework-app-key.env'],true)) {
+        if (!in_array($name,['jwt.key','encryption.key','framework-app-key.env',...($this->planning ? ['terminal-devices.key','terminal-cards.key'] : [])],true)) {
             throw new RuntimeException('Only fixed existing key identities are supported.');
         }
         $this->unchanged();$path=$this->directory.'/'.$name;clearstatcache(true,$path);
@@ -165,23 +172,31 @@ final class VacationWorkflowUpgradeFiles
 
     private function unchanged(): void
     {
-        if ($this->requireDirectory()!==$this->directoryIdentity
+        if ($this->requireDirectory($this->directory)!==$this->directoryIdentity
+            || ($this->planning && $this->requireDirectory(dirname($this->directory))!==$this->parentIdentity)
             || ($this->operator!==null && $this->identity($this->path('setup-operator.lock'),$this->operator)!==$this->operatorIdentity)) {
             throw new RuntimeException('The stopped upgrade cohort changed.');
         }
     }
 
+    private function metadataNames(): array
+    {
+        $names = ['runtime-admission.json','framework-api-key.env','api-management-key.claim','ldap-settings-root-admission.json'];
+        if ($this->planning) { $names[] = 'terminal.env'; }
+        return $names;
+    }
+
     private function path(string $name): string
     {
-        // Closed metadata inventory: never permit a key file (including APP_KEY)
-        // or arbitrary environment file to be read, archived or overwritten.
-        $fixed=['setup-operator.lock','setup-closed','runtime-admission.json',
-            'framework-api-key.env','api-management-key.claim','ldap-settings-root-admission.json',
-            self::STATE,self::RECEIPT,'vacation-v7-channel-admissions.json'];
-        $metadata=['runtime-admission.json','framework-api-key.env','api-management-key.claim',
-            'ldap-settings-root-admission.json'];
-        $stages=array_map(static fn(string $file):string=>'vacation-v7-new-'.$file,$metadata);
-        if (!in_array($name,[...$fixed,...$stages],true)) {
+        // Closed metadata inventory. No credential file is read by this class.
+        if ($this->planning && in_array($name, ['terminal.env', $this->stageName('terminal.env')], true)) {
+            $filename = $name === 'terminal.env' ? $name : $this->prefix().'new-'.basename($this->directory).'-terminal.env';
+            return dirname($this->directory).'/'.$filename;
+        }
+        $fixed = ['setup-operator.lock','setup-closed', $this->stateName(), $this->receiptName(), $this->channelsName(),
+            ...$this->metadataNames(), ...array_map($this->stageName(...),$this->metadataNames())];
+        if ($this->planning) { $fixed = [...$fixed, self::STATE, 'device-rebind.pending']; }
+        if (!in_array($name,$fixed,true)) {
             throw new RuntimeException('Only a fixed cohort filename is supported.');
         }
         return $this->directory.'/'.$name;
@@ -198,9 +213,8 @@ final class VacationWorkflowUpgradeFiles
         return array_intersect_key($state,$keys);
     }
 
-    private function requireDirectory(): array
+    private function requireDirectory(string $path): array
     {
-        $path=$this->directory;
         if ($path==='' || $path[0]!=='/' || str_contains($path,"\0") || array_intersect(explode('/',substr($path,1)),['','.','..'])!==[]) {
             throw new RuntimeException('A canonical cohort directory is required.');
         }

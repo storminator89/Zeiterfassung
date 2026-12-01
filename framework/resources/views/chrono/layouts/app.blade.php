@@ -39,6 +39,9 @@
                     @if (app('router')->has('chrono.vacation'))
                     <a href="vacation.php" class="sidebar-link {{ $navPage === 'vacation.php' ? 'active' : '' }}" @if ($navPage === 'vacation.php') aria-current="page" @endif><x-chrono-icon name="calendar-check" size="20" /><span>Urlaub</span></a>
                     @endif
+                    @if (app('router')->has('chrono.coverage'))
+                    <a href="coverage.php" class="sidebar-link {{ $navPage === 'coverage.php' ? 'active' : '' }}" @if ($navPage === 'coverage.php') aria-current="page" @endif><x-chrono-icon name="users" size="20" /><span>{{ (require lang_path($page->copy->language.'/team-coverage.php'))['title'] }}</span></a>
+                    @endif
                 </div>
                 <details class="chrono-nav-more">
                     <summary>Mehr</summary>
@@ -59,6 +62,9 @@
                             <span>Verwaltung</span>
                         </a>
 <a href="terminals.php" class="sidebar-link {{ $navPage === 'terminals.php' ? 'active' : '' }}" @if ($navPage === 'terminals.php') aria-current="page" @endif><x-chrono-icon name="device-desktop" size="20" /><span>Terminals</span></a>
+                    @if (app('router')->has('chrono.vacation-delegations'))
+                        <a href="vacation_delegations.php" class="sidebar-link {{ $navPage === 'vacation_delegations.php' ? 'active' : '' }}" @if ($navPage === 'vacation_delegations.php') aria-current="page" @endif><x-chrono-icon name="users" size="20" /><span>Urlaubsvertretungen</span></a>
+                    @endif
 
 </div></details>@endif
             </nav>

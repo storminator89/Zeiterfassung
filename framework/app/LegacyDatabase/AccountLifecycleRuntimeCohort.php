@@ -69,13 +69,15 @@ final class AccountLifecycleRuntimeCohort
         }
     }
 
-    /** Both V5 and V7 stop while an explicit offline cohort upgrade is fenced. */
-    private static function requireNoVacationUpgrade(string $directory): void
+    /** A cohort is unavailable while an explicit offline vacation upgrade is fenced. */
+    public static function requireNoVacationUpgrade(string $directory): void
     {
-        $fence = $directory.'/vacation-v7-upgrade.json';
-        clearstatcache(true, $fence);
-        if (@lstat($fence) !== false || is_link($fence)) {
-            throw new RuntimeException('Offline vacation upgrade is not complete.');
+        foreach (['vacation-v7-upgrade.json', 'vacation-v8-upgrade.json'] as $name) {
+            $fence = $directory.'/'.$name;
+            clearstatcache(true, $fence);
+            if (@lstat($fence) !== false || is_link($fence)) {
+                throw new RuntimeException('Offline vacation upgrade is not complete.');
+            }
         }
     }
 

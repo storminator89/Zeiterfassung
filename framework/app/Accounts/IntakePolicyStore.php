@@ -21,7 +21,7 @@ final class IntakePolicyStore
 
     public function isVacationWorkflowV7(): bool
     {
-        return $this->vacationAdmission?->schemaProfile === 'vacation-requests-v7';
+        return $this->vacationAdmission?->isVacationWorkflowProfile() ?? false;
     }
 
     public function readForAccountAuthority(PDO $pdo, bool $requiresGeneration): IntakePolicy
@@ -34,7 +34,7 @@ final class IntakePolicyStore
 
     private function hasGenerationAuthority(bool $accountLifecycleV5): bool
     {
-        if ($this->vacationAdmission !== null && ($accountLifecycleV5 || $this->vacationAdmission->schemaProfile !== 'vacation-requests-v7')) {
+        if ($this->vacationAdmission !== null && ($accountLifecycleV5 || !$this->vacationAdmission->isVacationWorkflowProfile())) {
             throw new LogicException('Separate explicit vacation policy context required.');
         }
         return $accountLifecycleV5 || $this->vacationAdmission !== null;
@@ -46,9 +46,9 @@ final class IntakePolicyStore
         // Trusted operation composition only, never infer V5 from optional columns.
         $this->hasGenerationAuthority($accountLifecycleV5);
         if ($this->vacationAdmission !== null) {
-            \App\LegacyDatabase\VacationWorkflowV7References::requireAdmitted($pdo, $this->vacationAdmission);
+            \App\LegacyDatabase\VacationWorkflowV7References::requireWorkflowAdmission($pdo, $this->vacationAdmission);
         }
-        $versions = $this->vacationAdmission !== null ? [1, 2, 3, 4, 5, 7] : ($accountLifecycleV5 ? [1, 2, 3, 4, 5] : [1, 2, 3, 4]);
+        $versions = $this->vacationAdmission?->vacationApplicationVersions() ?? ($accountLifecycleV5 ? [1, 2, 3, 4, 5] : [1, 2, 3, 4]);
         if ($pdo->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) !== $versions) {
             throw new UnexpectedValueException('The explicit intake policy profile is required.');
         }

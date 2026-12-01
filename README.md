@@ -20,7 +20,7 @@ Selbst gehostete Zeiterfassung für Beschäftigte, Führungskräfte und Verwaltu
 - **Schnittstellen:** separat freizuschaltende JWT-REST-API und mitgelieferte [Edge-](time-tracker-extension_edge/) und [Firefox-Erweiterung](firefox_add_on/). Browserinstallation und Integrationsabnahme sind separat erforderlich; siehe [Clientvertrag](docs/extension-contract.md).
 - **Getrennte Terminal-Integration:** Geräteprotokoll und lokaler Python-Kiosk in [terminal-agent/](terminal-agent/); im Standardprofil nicht aktiviert, seine Geräteseite ist dort nicht eingebunden. Native Einrichtung und reale NFC-Hardware benötigen gesonderte Freigabe/Prüfung; [Betriebsanleitung](docs/TERMINAL.md).
 
-**Grenzen:** keine Offline-Buchungen, automatische Geolocation-Buchung, Urlaubsanspruchsverwaltung oder Lohnabrechnung. Feiertage sind für den eigenen Standort zu prüfen. Die native Kompatibilitäts-Kontenverwaltung bietet noch keine zentrale Sperre sämtlicher Zugangsarten; [Zugriffsgrenzen](docs/native-admin-account-access-limits.md). Das Journal ist gegen Änderungen durch die Anwendung geschützt, nicht extern gegen Betreiberzugriff versiegelt.
+**Grenzen:** keine Offline-Buchungen, automatische Geolocation-Buchung oder Lohnabrechnung. Das Urlaubskonto steht im gesonderten V8-Profil zur Verfügung. Feiertage sind für den eigenen Standort zu prüfen. Die native Kompatibilitäts-Kontenverwaltung bietet noch keine zentrale Sperre sämtlicher Zugangsarten; [Zugriffsgrenzen](docs/native-admin-account-access-limits.md). Das Journal ist gegen Änderungen durch die Anwendung geschützt, nicht extern gegen Betreiberzugriff versiegelt.
 
 ## Installation
 
@@ -62,6 +62,12 @@ docker build -f deploy/native/Dockerfile -t chrono-native .
 ```
 
 Die bisherige private Ablage/Konfiguration unverändert weiterverwenden, bis eine gesondert geprüfte Migration vorliegt; niemals beide Anwendungen auf dieselbe DB richten. Der native Erstsetup-Tokenpfad bleibt unverändert. [Native Sicherheit, Betrieb und Upgrade](SECURITY.md#native-compatibility-operation) · [PHP-Betrieb und Rollback](docs/PHP85.md).
+
+### Urlaubskonto und gehostete Betriebe
+
+Laravel-Instanzen mit dem Profil `vacation-planning-v8` können Urlaubsbestände, die voraussichtliche Besetzung und befristete Freigabevertretungen in der vorhandenen Oberfläche verwalten. Die bestehende Freigabe prüft die Besetzung und schreibt Urlaubstage und Sollzeit getrennt gut. [Einrichtung und Fachregeln](docs/framework/vacation-planning.md) · [V7→V8-Upgrade](docs/framework/vacation-planning-upgrade.md)
+
+Für mehrere unabhängige Betriebe unterstützt das Operator-Werkzeug getrennte HTTPS-Instanzen aus einem gemeinsamen Release, mit eigenen Datenbanken, Schlüsseln und Sicherungen. [Gehosteter Betrieb](docs/framework/hosted-businesses.md)
 
 ## REST-API
 
