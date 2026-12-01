@@ -1,0 +1,24 @@
+{
+  "release": "<full source commit SHA>",
+  "image": "chrono-laravel:release-example",
+  "image_id": "sha256:<full docker image ID>",
+  "backup_max_age_hours": 24,
+  "companies": {
+    "praxis-nord": {
+      "origin": "https://nord.zeiterfassung.example",
+      "port": 8444,
+      "private_parent": "/srv/chrono/praxis-nord",
+      "backup_directory": "/srv/chrono-backups/praxis-nord",
+      "tls_certificate": "/srv/chrono-tls/nord/fullchain.pem",
+      "tls_key": "/srv/chrono-tls/nord/key.pem"
+    },
+    "praxis-sued": {
+      "origin": "https://sued.zeiterfassung.example",
+      "port": 8445,
+      "private_parent": "/srv/chrono/praxis-sued",
+      "backup_directory": "/srv/chrono-backups/praxis-sued",
+      "tls_certificate": "/srv/chrono-tls/sued/fullchain.pem",
+      "tls_key": "/srv/chrono-tls/sued/key.pem"
+    }
+  }
+}

@@ -8,6 +8,13 @@
     <header class="chrono-vacation-heading"><h1>{{ $vacationCopy->text('title') }}</h1><img src="assets/illustrations/calendar-plan.png" alt="" width="104" height="88"></header>
     @if ($vacationError)<div class="alert alert-danger my-4" role="alert">{{ $vacationError }}</div>@endif
     @if ($vacation !== null)
+    @if ($vacation['planning_enabled'] ?? false)
+    @php($leaveCopy = require lang_path($page->copy->language.'/leave-account.php'))
+    <nav class="mb-3 d-flex gap-2" aria-label="{{ $vacationCopy->text('title') }}">
+        <a class="btn btn-outline-secondary" href="leave_account.php">{{ $leaveCopy['title'] }}</a>
+        <a class="btn btn-outline-secondary" href="coverage.php">{{ $leaveCopy['coverage'] }}</a>
+    </nav>
+    @endif
     @if ($vacation['scope']==='own')
     <section id="vacation-create" class="chrono-vacation-compose" aria-labelledby="vacation-create-title">
         <header><h2 id="vacation-create-title"><x-chrono-icon name="plane" size="20" /> {{ $vacationCopy->text('new') }}</h2><x-chrono-help label="Urlaubsantrag"><p>{{ $vacationCopy->text('intro') }}</p><p>{{ $vacationCopy->text('reason_privacy') }}</p></x-chrono-help></header>
@@ -64,7 +71,20 @@
                     <header><h3>{{ $vacationCopy->text('preview') }}</h3><x-chrono-help><p>{{ $vacationCopy->text('preview_note') }}</p></x-chrono-help></header>
                     <dl><div><dt>{{ $vacationCopy->text('credit_days') }}</dt><dd>{{ $vacation['approval']['credit_days'] }}</dd></div><div><dt>{{ $vacationCopy->text('credit_hours') }}</dt><dd>{{ sprintf('%02d:%02d',intdiv($vacation['approval']['total_minutes'],60),$vacation['approval']['total_minutes']%60) }} h</dd></div></dl>
                     <details class="chrono-vacation-credit-details"><summary>{{ $vacationCopy->text('preview_days') }}</summary><div class="table-responsive"><table class="table table-vcenter"><thead><tr><th>{{ $vacationCopy->text('date') }}</th><th class="text-end">{{ $vacationCopy->text('credit_hours') }}</th></tr></thead><tbody>@foreach ($vacation['approval']['days'] as $day)<tr><td>{{ (new \DateTimeImmutable($day['day']))->format('d.m.Y') }}</td><td class="text-end">{{ sprintf('%02d:%02d',intdiv($day['minutes'],60),$day['minutes']%60) }} h</td></tr>@endforeach</tbody></table></div></details>
-                    @if ($vacation['approval']['approvable'])@php($actions=['approve','reject'])@else<p class="text-warning" role="status">{{ $vacationCopy->text('no_credit') }}</p>@endif
+                    @if (!empty($vacation['approval']['coverage']['days']))
+                    @php($coverageCopy = require lang_path($page->copy->language.'/team-coverage.php'))
+                    @php($coverage = $vacation['approval']['coverage'])
+                    @if ($coverage['warning'])<p class="alert alert-warning" role="status">{{ $coverageCopy['below_after'] }}</p>@endif
+                    @if ($coverage['incomplete'])<p class="alert alert-warning" role="status">{{ $coverageCopy['incomplete'] }}</p>@endif
+                    <details class="chrono-vacation-credit-details" @if ($coverage['warning']) open @endif>
+                        <summary>{{ $coverageCopy['title'] }} · {{ $coverage['team'] }}</summary>
+                        <div class="table-responsive"><table class="table table-vcenter">
+                            <thead><tr>@foreach (['date','remaining','after','minimum'] as $key)<th scope="col">{{ $coverageCopy[$key] }}</th>@endforeach</tr></thead>
+                            <tbody>@foreach ($coverage['days'] as $day)<tr><td>{{ $day['date'] }}</td><td>{{ $day['remaining'] ?? '–' }}</td><td>{{ $day['remaining_after'] ?? '–' }}</td><td>{{ $day['minimum'] ?? '–' }}</td></tr>@endforeach</tbody>
+                        </table></div>
+                    </details>
+                    @endif
+                    @if ($vacation['approval']['approvable'])@php($actions=['approve','reject'])@else<p class="text-warning" role="status">{{ $vacation['approval']['credit_days']>0 ? $vacation['approval']['warning'] : $vacationCopy->text('no_credit') }}</p>@endif
                 </section>
                 @endif
             @endif

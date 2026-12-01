@@ -113,7 +113,7 @@ final readonly class FreshWebConfiguration
             }
             [$manifest, $manifestHash, $manifestState] = self::json($directory.'/runtime-admission.json');
             $admission = RuntimeAdmission::fromConfiguration($manifest);
-            if (! in_array($admission->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5', 'vacation-requests-v7'], true)
+            if (! in_array($admission->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5', 'vacation-requests-v7', 'vacation-planning-v8'], true)
                 || $admission->path !== $directory.'/application.sqlite') {
                 throw new RuntimeException;
             }
@@ -182,10 +182,7 @@ final readonly class FreshWebConfiguration
     private static function requireNoUpgradeFence(string $directory): void
     {
         if (@lstat($directory.'/device-rebind.pending') !== false) { throw new LogicException('Device recovery is incomplete; keep consumers stopped.'); }
-        clearstatcache(true,$directory.'/vacation-v7-upgrade.json');
-        if (@lstat($directory.'/vacation-v7-upgrade.json') !== false) {
-            throw new LogicException('The stopped vacation upgrade must complete before web admission.');
-        }
+        \App\LegacyDatabase\AccountLifecycleRuntimeCohort::requireNoVacationUpgrade($directory);
     }
 
     /** Set before cache/limiter/session/view resolution; never resets an existing service. */

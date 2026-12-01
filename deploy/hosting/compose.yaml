@@ -1,0 +1,7 @@
+# Overlay for the repository's compose.https.yaml. Builds use a separate release job.
+services:
+  web:
+    build: !reset null
+    restart: unless-stopped
+    environment:
+      FRAMEWORK_FRESH_SETUP_ENABLED: 'false'

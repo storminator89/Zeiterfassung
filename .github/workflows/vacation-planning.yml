@@ -1,0 +1,29 @@
+name: Vacation planning
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  planning:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pdo_sqlite, sqlite3, xml
+          tools: composer:2.10.3
+          coverage: none
+      - name: Install locked Laravel dependencies
+        working-directory: framework
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress --no-plugins
+      - name: Check planning and exact profile compatibility
+        run: |
+          php tests/vacation_account.php
+          php tests/team_coverage.php
+          php tests/vacation_review_delegation.php
+          php tests/vacation_planning_upgrade.php
+          php framework/tools/rehearse-vacation-planning-admission.php --disposable-new
+          python3 tests/hosting_inventory.py

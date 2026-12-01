@@ -90,7 +90,7 @@ final class ApiPolicyJournal
     {
         if ($this->vacationAdmission !== null) {
             if (!$db->inTransaction()) { throw new LogicException('Caller-owned vacation policy transaction required.'); }
-            \App\LegacyDatabase\VacationWorkflowV7References::requireAdmitted($db, $this->vacationAdmission);
+            \App\LegacyDatabase\VacationWorkflowV7References::requireWorkflowAdmission($db, $this->vacationAdmission);
             return;
         }
         if (! $db->inTransaction() || $db->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) !== [1,2,3,4,5]) {

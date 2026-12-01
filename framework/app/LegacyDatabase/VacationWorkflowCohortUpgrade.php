@@ -6,6 +6,7 @@ use App\Api\ExistingApiKeyAdmission;
 use App\FreshWeb\FreshWebLdapSyncProfile;
 use App\Ldap\LdapSyncFileSources;
 use App\Terminal\ExistingTerminalRootAdmission;
+use App\Vacation\PlanningSchema;
 use App\Vacation\VacationSchema;
 use Illuminate\Database\Connectors\SQLiteConnector;
 use Illuminate\Database\SQLiteConnection;
@@ -17,7 +18,7 @@ use Throwable;
 final class VacationWorkflowCohortUpgrade
 {
     public function __construct(private readonly OfflineFiles $files,private readonly array $mapping,
-        private readonly array $forbiddenRoots) {}
+        private readonly array $forbiddenRoots,private readonly bool $planning = false) {}
 
     /**
      * Explicitly stopped/drained caller only. Resume is an operator action, not an automatic retry.
@@ -28,45 +29,48 @@ final class VacationWorkflowCohortUpgrade
         #[\SensitiveParameter] array $channels=['api'=>null,'terminal'=>null,'ldap_sync'=>null]): array
     {
         if (!$stopped) { throw new RuntimeException('Stop and drain every cohort consumer before this explicit offline operation.'); }
-        $cohort=new VacationWorkflowUpgradeFiles($directory,$this->files);
+        $cohort=new VacationWorkflowUpgradeFiles($directory,$this->files,$this->planning);
         return $cohort->locked(function () use($cohort,$directory,$backup,$resume,$channels):array {
-            $upgrade=new VacationWorkflowV7Upgrade($this->mapping);
-            if ($cohort->exists(VacationWorkflowUpgradeFiles::RECEIPT) && !$cohort->exists(VacationWorkflowUpgradeFiles::STATE)) {
-                $receipt=$cohort->json(VacationWorkflowUpgradeFiles::RECEIPT);
+            if ($this->planning && ($cohort->exists(VacationWorkflowUpgradeFiles::STATE) || $cohort->exists('device-rebind.pending'))) {
+                throw new RuntimeException('A prior vacation or device recovery is still pending.');
+            }
+            $upgrade=$this->upgrade();
+            if ($cohort->exists($cohort->receiptName()) && !$cohort->exists($cohort->stateName())) {
+                $receipt=$cohort->json($cohort->receiptName());
                 if (array_keys($receipt)!==['version','plan','completed_profile'] || $receipt['version']!==1
-                    || $receipt['completed_profile']!=='vacation-requests-v7' || !is_array($receipt['plan'])) {
+                    || $receipt['completed_profile']!==$this->newProfile() || !is_array($receipt['plan'])) {
                     throw new RuntimeException('Unknown completion record requires private inspection.');
                 }
                 $plan=$this->validatePlan($receipt['plan'],$directory,$backup,$channels);
                 $this->confirmCompleted($cohort,$upgrade,$plan);
                 return $this->result(false);
             }
-            if ($cohort->exists(VacationWorkflowUpgradeFiles::STATE)) {
+            if ($cohort->exists($cohort->stateName())) {
                 if (!$resume) { throw new RuntimeException('A pending upgrade requires explicit offline --resume after inspection.'); }
-                $plan=$this->validatePlan($cohort->json(VacationWorkflowUpgradeFiles::STATE),$directory,$backup,$channels);
+                $plan=$this->validatePlan($cohort->json($cohort->stateName()),$directory,$backup,$channels);
             } else {
-                if ($resume || $cohort->exists(VacationWorkflowUpgradeFiles::RECEIPT)
-                    || $cohort->exists('vacation-v7-channel-admissions.json')) {
+                if ($resume || $cohort->exists($cohort->receiptName())
+                    || $cohort->exists($cohort->channelsName())) {
                     throw new RuntimeException('Only a new upgrade or its exact pending forward resume is supported.');
                 }
                 $plan=$this->prepare($cohort,$upgrade,$directory,$backup,$channels);
                 // Fence is first. A crash or unknown outcome retains it and blocks new Runtime opens.
-                $cohort->reserve(VacationWorkflowUpgradeFiles::STATE,VacationWorkflowUpgradeFiles::encode($plan));
+                $cohort->reserve($cohort->stateName(),VacationWorkflowUpgradeFiles::encode($plan));
             }
             $pending=VacationWorkflowUpgradeFiles::encode($plan);
             $this->requireBackup($plan);
             $this->requireMetadataValues($cohort,$plan);
             $snapshot=$this->files->snapshot($plan['old_manifest']['path']);
             $configuration=$this->files->readWriteConfiguration($plan['old_manifest']['path'],$snapshot);
-            $configuration['name']='chrono_offline_vacation_v7';
+            $configuration['name']=($this->planning ? 'chrono_offline_vacation_v8' : 'chrono_offline_vacation_v7');
             $pdo=$connection=null;
             try {
                 $pdo=(new SQLiteConnector)->connect($configuration);
                 $connection=new SQLiteConnection($pdo,$plan['old_manifest']['path'],'',$configuration);
                 $checked=$upgrade->inspect($pdo);
-                $this->requireConnectionSettings($pdo,$checked['profile']==='account-lifecycle-v5'?$plan['old_manifest']:$plan['new_manifest'],true);
+                $this->requireConnectionSettings($pdo,$checked['profile']===$this->oldProfile()?$plan['old_manifest']:$plan['new_manifest'],true);
                 if ($upgrade->preservedSource($pdo)!==$plan['preserved_source']) { throw new RuntimeException; }
-                if ($checked['profile']==='account-lifecycle-v5' && $snapshot!==$plan['backup_evidence']['target']) {
+                if ($checked['profile']===$this->oldProfile() && $snapshot!==$plan['backup_evidence']['target']) {
                     throw new RuntimeException('The original stopped source changed before schema commit.');
                 }
                 $guard=function (PDO $opened) use($cohort,$plan,$pending):void {
@@ -79,9 +83,9 @@ final class VacationWorkflowCohortUpgrade
                             || ($database['name']==='temp' && $database['file']!=='')) { throw new RuntimeException; }
                     }
                     if ($opened->query('SELECT COUNT(*) FROM sqlite_temp_schema')->fetchColumn()!==0) { throw new RuntimeException; }
-                    $this->requireConnectionSettings($opened,$opened->query('SELECT MAX(version) FROM app_migrations')->fetchColumn()===7
+                    $this->requireConnectionSettings($opened,$opened->query('SELECT MAX(version) FROM app_migrations')->fetchColumn()===($this->planning ? 8 : 7)
                         ?$plan['new_manifest']:$plan['old_manifest'],true);
-                    if (!hash_equals($cohort->read(VacationWorkflowUpgradeFiles::STATE),$pending)) { throw new RuntimeException; }
+                    if (!hash_equals($cohort->read($cohort->stateName()),$pending)) { throw new RuntimeException; }
                     $this->requireMetadataValues($cohort,$plan);
                 };
                 $post=$upgrade->applyConnection($connection,$guard);
@@ -89,7 +93,7 @@ final class VacationWorkflowCohortUpgrade
                 if ($actual!==$plan['new_manifest'] || $upgrade->preservedSource($pdo)!==$plan['preserved_source']) {
                     throw new RuntimeException;
                 }
-                foreach (VacationSchema::tables() as $table) {
+                foreach ($this->newTables() as $table) {
                     if ($pdo->query('SELECT COUNT(*) FROM "'.$table['name'].'"')->fetchColumn()!==0) { throw new RuntimeException; }
                 }
                 $connection->disconnect();$connection=$pdo=null;
@@ -102,32 +106,32 @@ final class VacationWorkflowCohortUpgrade
             $this->files->snapshot($plan['old_manifest']['path']); // Cold again; do not hash under a live PDO lock.
             // Known metadata only, secret/root/App-key identities and bytes are never replaced.
             foreach ($plan['metadata'] as $name=>$values) {
-                $cohort->replaceKnown($name,$values['old'],$values['new'],'vacation-v7-new-'.$name);
+                $cohort->replaceKnown($name,$values['old'],$values['new'],$cohort->stageName($name));
             }
             $output=VacationWorkflowUpgradeFiles::encode($plan['channel_output']);
-            if ($cohort->exists('vacation-v7-channel-admissions.json')) {
-                if (!hash_equals($cohort->read('vacation-v7-channel-admissions.json'),$output)) { throw new RuntimeException; }
-            } else { $cohort->reserve('vacation-v7-channel-admissions.json',$output); }
+            if ($cohort->exists($cohort->channelsName())) {
+                if (!hash_equals($cohort->read($cohort->channelsName()),$output)) { throw new RuntimeException; }
+            } else { $cohort->reserve($cohort->channelsName(),$output); }
             // Manifest LAST; the still-present fence prevents admission until the receipt is complete.
             $cohort->replaceKnown('runtime-admission.json',VacationWorkflowUpgradeFiles::encode($plan['old_manifest']),
-                VacationWorkflowUpgradeFiles::encode($plan['new_manifest']),'vacation-v7-new-runtime-admission.json');
-            $receipt=VacationWorkflowUpgradeFiles::encode(['version'=>1,'plan'=>$plan,'completed_profile'=>'vacation-requests-v7']);
+                VacationWorkflowUpgradeFiles::encode($plan['new_manifest']),$cohort->stageName('runtime-admission.json'));
+            $receipt=VacationWorkflowUpgradeFiles::encode(['version'=>1,'plan'=>$plan,'completed_profile'=>$this->newProfile()]);
             $this->confirmCompleted($cohort,$upgrade,$plan);
-            if ($cohort->exists(VacationWorkflowUpgradeFiles::RECEIPT)) {
-                if (!hash_equals($cohort->read(VacationWorkflowUpgradeFiles::RECEIPT),$receipt)) { throw new RuntimeException; }
-            } else { $cohort->reserve(VacationWorkflowUpgradeFiles::RECEIPT,$receipt); }
+            if ($cohort->exists($cohort->receiptName())) {
+                if (!hash_equals($cohort->read($cohort->receiptName()),$receipt)) { throw new RuntimeException; }
+            } else { $cohort->reserve($cohort->receiptName(),$receipt); }
             $cohort->finish($pending,$receipt);
             return $this->result(true);
         });
     }
 
-    private function prepare(VacationWorkflowUpgradeFiles $cohort,VacationWorkflowV7Upgrade $upgrade,
+    private function prepare(VacationWorkflowUpgradeFiles $cohort,VacationWorkflowV7Upgrade|VacationPlanningV8Upgrade $upgrade,
         string $directory,string $backup,array $channels):array
     {
         $old=$cohort->json('runtime-admission.json');$admission=RuntimeAdmission::fromConfiguration($old);
-        if ($admission->schemaProfile!=='account-lifecycle-v5' || $admission->path!==$directory.'/application.sqlite'
+        if ($admission->schemaProfile!==$this->oldProfile() || $admission->path!==$directory.'/application.sqlite'
             || $cohort->read('setup-closed')!=="closed\n" || !$cohort->keyExists('framework-app-key.env')) {
-            throw new RuntimeException('A closed, existing canonical V5 cohort is required; finish first-user setup first.');
+            throw new RuntimeException('A closed cohort with the supported predecessor profile is required; finish first-user setup first.');
         }
         AccountLifecycleRuntimeCohort::requireCurrent($admission,$this->files);
         $backupEvidence=$this->files->verifyBackup($admission->path,$backup);
@@ -136,10 +140,10 @@ final class VacationWorkflowCohortUpgrade
         try {
             $this->requireConnectionSettings($pdo,$old,false);
             $checked=$upgrade->inspect($pdo);
-            if ($checked['profile']!=='account-lifecycle-v5' || $checked['schema_version']!==$admission->schemaVersion) { throw new RuntimeException; }
+            if ($checked['profile']!==$this->oldProfile() || $checked['schema_version']!==$admission->schemaVersion) { throw new RuntimeException; }
             $source=$upgrade->preservedSource($pdo);
             // Every fixed additive statement is CREATE, each advances SQLite's schema cookie once.
-            $future=['profile'=>'vacation-requests-v7','schema_version'=>$admission->schemaVersion+count(VacationSchema::createStatements())];
+            $future=['profile'=>$this->newProfile(),'schema_version'=>$admission->schemaVersion+$this->statementCount()];
             $new=$upgrade->manifest($admission,$future);
         } finally { $pdo=null; }
         if ($this->files->verifyBackup($admission->path,$backup)!==$backupEvidence) { throw new RuntimeException; }
@@ -157,11 +161,11 @@ final class VacationWorkflowCohortUpgrade
             || !is_array($plan['old_manifest']) || !is_array($plan['new_manifest']) || !is_array($plan['metadata'])
             || !is_array($plan['preserved_source']) || !is_array($plan['backup_evidence'])) { throw new RuntimeException('The exact private pending upgrade plan is required.'); }
         $old=RuntimeAdmission::fromConfiguration($plan['old_manifest']);$new=RuntimeAdmission::fromConfiguration($plan['new_manifest']);
-        $expected=(new VacationWorkflowV7Upgrade($this->mapping))->manifest($old,[
-            'profile'=>'vacation-requests-v7','schema_version'=>$old->schemaVersion+count(VacationSchema::createStatements())]);
+        $expected=$this->upgrade()->manifest($old,[
+            'profile'=>$this->newProfile(),'schema_version'=>$old->schemaVersion+$this->statementCount()]);
         if ($old->path!==$directory.'/application.sqlite' || $expected!==$plan['new_manifest']
             || $plan['channel_output']!==$this->channelOutput($channels,$old,$new)
-            || array_diff(array_keys($plan['metadata']),['framework-api-key.env','api-management-key.claim','ldap-settings-root-admission.json'])!==[]) {
+            || array_diff(array_keys($plan['metadata']),$this->optionalMetadata())!==[]) {
             throw new RuntimeException('The pending upgrade lineage or channel metadata changed.');
         }
         // Recompute all recorded metadata transformations; never accept a plan-selected arbitrary overwrite.
@@ -184,11 +188,33 @@ final class VacationWorkflowCohortUpgrade
             $bytes=$cohort->read('api-management-key.claim');
             $metadata['api-management-key.claim']=['old'=>$bytes,'new'=>$this->rebind('api-management-key.claim',$bytes,$old,$new)];
         }
+        if ($this->planning) {
+            $hasDevice = $cohort->keyExists('terminal-devices.key');
+            $hasCard = $cohort->keyExists('terminal-cards.key');
+            if ($hasDevice !== $hasCard) { throw new RuntimeException('Partial terminal key configuration.'); }
+            if ($cohort->exists('terminal.env')) {
+                if (!$hasDevice) { throw new RuntimeException('Terminal metadata must reference this cohort.'); }
+                $bytes = $cohort->read('terminal.env');
+                $metadata['terminal.env'] = ['old' => $bytes, 'new' => $this->rebind('terminal.env',$bytes,$old,$new)];
+            }
+        }
         return $metadata;
     }
 
     private function rebind(string $name,string $bytes,RuntimeAdmission $old,RuntimeAdmission $new):string
     {
+        if ($name==='terminal.env') {
+            $pattern = '/\A(FRAMEWORK_CHRONO_TERMINAL_HTTP_ENABLED=(?:true|false)\nFRAMEWORK_EXISTING_TERMINAL_KEYS_ENABLED=(?:true|false)\nFRAMEWORK_EXISTING_TERMINAL_KEY_ADMISSIONS=)([A-Za-z0-9+\/=]+)\n\z/D';
+            if (preg_match($pattern,$bytes,$match)!==1) { throw new RuntimeException('Unknown terminal environment metadata.'); }
+            $json=base64_decode($match[2],true);
+            $row=is_string($json)?json_decode($json,true,32,JSON_THROW_ON_ERROR):null;
+            if (!is_array($row) || base64_encode($json)!==$match[2]
+                || $json!==json_encode($row,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)) {
+                throw new RuntimeException('The canonical terminal metadata is required.');
+            }
+            $rebound=$this->rebindTerminal($row,$old,$new,true);
+            return $match[1].base64_encode(json_encode($rebound,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR))."\n";
+        }
         if ($name==='api-management-key.claim') {
             if ($bytes!=='api-management-v1:'.ExistingApiKeyAdmission::databaseProfileDigest($old)."\n") { throw new RuntimeException; }
             return 'api-management-v1:'.ExistingApiKeyAdmission::databaseProfileDigest($new)."\n";
@@ -226,12 +252,7 @@ final class VacationWorkflowCohortUpgrade
             ExistingApiKeyAdmission::fromConfiguration($row,$new);$output['api']=$row;
         }
         if ($channels['terminal']!==null) {
-            if (!is_array($channels['terminal']) || array_keys($channels['terminal'])!==['device','card']) { throw new RuntimeException; }
-            foreach (['device','card'] as $purpose) {
-                $row=$channels['terminal'][$purpose];ExistingTerminalRootAdmission::fromConfiguration($row,$old,$purpose);
-                $row['database_profile_sha256']=ExistingApiKeyAdmission::databaseProfileDigest($new);
-                ExistingTerminalRootAdmission::fromConfiguration($row,$new,$purpose);$output['terminal'][$purpose]=$row;
-            }
+            $output['terminal']=$this->rebindTerminal($channels['terminal'],$old,$new,false);
         }
         if ($channels['ldap_sync']!==null) {
             FreshWebLdapSyncProfile::fromConfiguration($channels['ldap_sync'],$old,$this->forbiddenRoots);
@@ -243,6 +264,52 @@ final class VacationWorkflowCohortUpgrade
         return $output;
     }
 
+    private function rebindTerminal(mixed $metadata,RuntimeAdmission $old,RuntimeAdmission $new,bool $local): array
+    {
+        if (!is_array($metadata) || array_keys($metadata)!==['device','card']) { throw new RuntimeException('Explicit terminal key metadata is required.'); }
+        foreach (['device'=>'terminal-devices.key','card'=>'terminal-cards.key'] as $purpose=>$basename) {
+            $row=$metadata[$purpose];
+            $admission=ExistingTerminalRootAdmission::fromConfiguration($row,$old,$purpose);
+            if ($local) {
+                $directory=dirname($old->path);
+                if ($admission->path!==$directory.'/'.$basename) {
+                    throw new RuntimeException('Terminal metadata must reference this cohort.');
+                }
+                $this->files->validate($admission->path);
+                clearstatcache(true,$admission->path);
+                clearstatcache(true,$directory);
+                $key=@lstat($admission->path);
+                $parent=@lstat($directory);
+                if ($key===false || $parent===false || ($key['mode']&07777)!==$admission->mode
+                    || $key['dev']!==$admission->device || $key['ino']!==$admission->inode
+                    || $key['uid']!==$admission->owner || $admission->owner!==posix_geteuid()
+                    || $parent['dev']!==$admission->parentDevice || $parent['ino']!==$admission->parentInode) {
+                    throw new RuntimeException('The local terminal metadata no longer identifies its original roots.');
+                }
+            }
+            $row['database_profile_sha256']=ExistingApiKeyAdmission::databaseProfileDigest($new);
+            ExistingTerminalRootAdmission::fromConfiguration($row,$new,$purpose);
+            $metadata[$purpose]=$row;
+        }
+        return $metadata;
+    }
+
+    private function upgrade(): VacationWorkflowV7Upgrade|VacationPlanningV8Upgrade
+    {
+        return $this->planning ? new VacationPlanningV8Upgrade($this->mapping) : new VacationWorkflowV7Upgrade($this->mapping);
+    }
+
+    private function oldProfile(): string { return $this->planning ? VacationSchema::PROFILE : 'account-lifecycle-v5'; }
+    private function newProfile(): string { return $this->planning ? PlanningSchema::PROFILE : VacationSchema::PROFILE; }
+    private function newTables(): array { return $this->planning ? PlanningSchema::tables() : VacationSchema::tables(); }
+    private function statementCount(): int { return count($this->planning ? PlanningSchema::createStatements() : VacationSchema::createStatements()); }
+    private function optionalMetadata(): array
+    {
+        $files=['framework-api-key.env','api-management-key.claim','ldap-settings-root-admission.json'];
+        if ($this->planning) { $files[]='terminal.env'; }
+        return $files;
+    }
+
     private function requireMetadataValues(VacationWorkflowUpgradeFiles $cohort,array $plan):void
     {
         if ($cohort->read('setup-closed')!=="closed\n") { throw new RuntimeException; }
@@ -252,7 +319,7 @@ final class VacationWorkflowCohortUpgrade
             if (!in_array($cohort->read($name),[$values['old'],$values['new']],true)) { throw new RuntimeException; }
         }
         // No new optional metadata may appear halfway through an explicitly stopped upgrade.
-        foreach (['framework-api-key.env','api-management-key.claim','ldap-settings-root-admission.json'] as $name) {
+        foreach ($this->optionalMetadata() as $name) {
             if ($cohort->exists($name)!==array_key_exists($name,$plan['metadata'])) { throw new RuntimeException; }
         }
     }
@@ -266,11 +333,11 @@ final class VacationWorkflowCohortUpgrade
         if ($target['dev']!==$plan['old_manifest']['device'] || $target['ino']!==$plan['old_manifest']['inode']) { throw new RuntimeException; }
     }
 
-    private function confirmCompleted(VacationWorkflowUpgradeFiles $cohort,VacationWorkflowV7Upgrade $upgrade,array $plan):void
+    private function confirmCompleted(VacationWorkflowUpgradeFiles $cohort,VacationWorkflowV7Upgrade|VacationPlanningV8Upgrade $upgrade,array $plan):void
     {
         if ($cohort->read('runtime-admission.json')!==VacationWorkflowUpgradeFiles::encode($plan['new_manifest'])) { throw new RuntimeException; }
         foreach ($plan['metadata'] as $name=>$values) { if ($cohort->read($name)!==$values['new']) { throw new RuntimeException; } }
-        if ($cohort->read('vacation-v7-channel-admissions.json')!==VacationWorkflowUpgradeFiles::encode($plan['channel_output'])) { throw new RuntimeException; }
+        if ($cohort->read($cohort->channelsName())!==VacationWorkflowUpgradeFiles::encode($plan['channel_output'])) { throw new RuntimeException; }
         $pdo=$this->files->openReadOnly($plan['old_manifest']['path']);
         try {
             $this->requireConnectionSettings($pdo,$plan['new_manifest'],false);
@@ -283,7 +350,7 @@ final class VacationWorkflowCohortUpgrade
 
     private function result(bool $changed):array
     {
-        return ['upgraded'=>true,'changed'=>$changed,'schema_profile'=>'vacation-requests-v7',
+        return ['upgraded'=>true,'changed'=>$changed,'schema_profile'=>$this->newProfile(),
             'existing_rows_preserved'=>true,'keys_rotated'=>false,'server_started'=>false,
             'next_step'=>'Keep workers stopped. Reload the existing runtime manifest and the private rebound channel metadata before the ordinary configured restart.'];
     }

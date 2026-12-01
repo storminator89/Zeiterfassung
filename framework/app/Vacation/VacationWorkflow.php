@@ -28,27 +28,27 @@ final class VacationWorkflow
     ];
 
     /** Same planning code as approval, inside an already admitted read snapshot. Never writes. */
-    public static function approvalPreviewLocked(PDO $db, AccountLifecycleAuthority $actor, int $requestId): array
+    public static function approvalPreviewLocked(PDO $db, AccountLifecycleAuthority $actor, int $requestId, bool $planning = false): array
     {
-        self::ready($db);
+        self::ready($db, $planning);
         self::currentActor($db, $actor);
         $request = self::request($db, $requestId);
-        self::authorize($db, $actor, 'approve', $request);
+        self::authorize($db, $actor, 'approve', $request, $planning);
         if ($request['state'] !== 'pending') { throw new AttendanceError('Antrag ist nicht mehr offen.', 409); }
-        return self::plan($db, $request);
+        return self::plan($db, $request, $planning);
     }
 
     /** @param Closure(string, Closure): mixed $auditRunner Trusted writer context; never request data. */
     public static function applyLocked(PDO $db, AccountLifecycleAuthority $actor, VacationCommand $command,
-        Closure $auditRunner): array
+        Closure $auditRunner, bool $planning = false): array
     {
-        self::ready($db);
+        self::ready($db, $planning);
         self::currentActor($db, $actor); // Current source/role/generation/password/status BEFORE replay.
         $previous = \att_one($db, 'SELECT * FROM vacation_transitions WHERE actor_id=? AND command_id=?', [$actor->id, $command->commandId]);
         $request = $command->action === 'request'
             ? ($previous === null ? null : self::request($db, (int)$previous['request_id']))
             : self::request($db, $command->requestId);
-        self::authorize($db, $actor, $command->action, $request);
+        self::authorize($db, $actor, $command->action, $request, $planning);
         $payloadHash = $command->payloadHash();
         if ($previous !== null) {
             if (!hash_equals($previous['payload_sha256'], $payloadHash)
@@ -70,9 +70,18 @@ final class VacationWorkflow
         // Compute and validate all reachable business inputs before the first mutation.
         $plan = null;
         $originals = [];
+        $reservation = [];
+        $effective = $planning ? LeaveAccount::effectiveDate($db) : null;
+        if ($command->action === 'request' && $effective !== null && $command->endDate >= $effective) {
+            $reservation = LeaveAccount::workDays($db, $actor->id, $command->startDate, $command->endDate, $effective);
+            if ($reservation === [] && $command->startDate >= $effective) {
+                throw new AttendanceError('Der Antrag enthält keine Urlaubstage nach dem Arbeitszeitmodell.', 409);
+            }
+            LeaveAccount::validateDays($db, $actor->id, $reservation);
+        }
         if ($command->action === 'approve') {
-            $plan = self::plan($db, $request);
-            if (!$plan['approvable']) { throw new AttendanceError('Keine Gutschrifttage nach aktuellem Modell. Antrag und Vorschau prüfen.', 409); }
+            $plan = self::plan($db, $request, $planning);
+            if (!$plan['approvable']) { throw new AttendanceError($plan['warning'] ?? 'Antrag und Vorschau prüfen.', 409); }
             if (!hash_equals($plan['plan_hash'], $command->planHash)) {
                 throw new AttendanceError('Gutschriftvorschau wurde inzwischen geändert. Neu laden und bewusst erneut prüfen.', 409);
             }
@@ -81,7 +90,7 @@ final class VacationWorkflow
         }
         $reason = 'Urlaubsantrag '.$command->action.' / '.$command->commandId;
         return $auditRunner($reason, static function () use ($db, $actor, $command, $request, $payloadHash,
-            $now, $plan, $originals, $auditRunner, $reason): array {
+            $now, $plan, $originals, $reservation, $effective, $auditRunner, $reason): array {
             self::assertAuditContext($db, $actor, $reason);
             $credits = [];
             $deleted = [];
@@ -89,6 +98,7 @@ final class VacationWorkflow
                 \att_exec($db, 'INSERT INTO vacation_requests(user_id,start_date,end_date,state,revision,created_at,updated_at) VALUES(?,?,?,\'pending\',1,?,?)',
                     [$actor->id, $command->startDate, $command->endDate, $now, $now]);
                 $id = VacationCommand::positiveInteger($db->lastInsertId());
+                LeaveAccount::saveDays($db, $actor->id, $id, 'reservation', $reservation);
                 $revision = 1;
                 $from = null;
                 $to = 'pending';
@@ -98,6 +108,9 @@ final class VacationWorkflow
                 [$from, $to] = self::EDGES[$command->action];
                 if ($command->action === 'approve') {
                     $credits = self::createCredits($db, $request, $plan, $auditRunner, $reason);
+                    if ($effective !== null) {
+                        LeaveAccount::saveDays($db, $request['user_id'], $id, 'approval', self::chargeDates($plan, $effective));
+                    }
                 } elseif ($command->action === 'approve_cancel') {
                     foreach ($originals as $row) {
                         // Exact mapped IDs only. No range DELETE and no inferred replacement row.
@@ -133,14 +146,14 @@ final class VacationWorkflow
         });
     }
 
-    private static function ready(PDO $db): void
+    private static function ready(PDO $db, bool $planning): void
     {
         require_once dirname(__DIR__, 3).'/lib/attendance.php';
         require_once dirname(__DIR__, 3).'/lib/practice.php';
         if ($db->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'sqlite'
             || $db->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION || !$db->inTransaction()
-            || $db->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) !== VacationSchema::VERSIONS) {
-            throw new LogicException('An admitted V7 caller-owned vacation transaction is required.');
+            || $db->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) !== ($planning ? PlanningSchema::VERSIONS : VacationSchema::VERSIONS)) {
+            throw new LogicException('An admitted caller-owned vacation transaction is required.');
         }
     }
 
@@ -157,7 +170,7 @@ final class VacationWorkflow
         return $row;
     }
 
-    private static function authorize(PDO $db, AccountLifecycleAuthority $actor, string $action, ?array $request): void
+    private static function authorize(PDO $db, AccountLifecycleAuthority $actor, string $action, ?array $request, bool $planning): void
     {
         if ($request === null) {
             if ($action === 'request') { return; }
@@ -168,13 +181,14 @@ final class VacationWorkflow
         if (in_array($action, self::OWN_ACTIONS, true)) {
             if ($owner['id'] === $actor->id) { return; }
         } elseif ($owner['id'] !== $actor->id && ($actor->role === 'admin'
-            || ($actor->role === 'supervisor' && $owner['supervisor_id'] === $actor->id))) {
+            || ($actor->role === 'supervisor' && ($owner['supervisor_id'] === $actor->id
+                || ($planning && ReviewDelegation::canReviewLocked($db, $actor->id, $owner['id'])))))) {
             return;
         }
         throw new AttendanceError('Keine Berechtigung für diesen Urlaubsantrag.', 403);
     }
 
-    private static function plan(PDO $db, array $request): array
+    private static function plan(PDO $db, array $request, bool $planning): array
     {
         [$a, $b] = VacationCommand::range($request['start_date'], $request['end_date']);
         $days = [];
@@ -197,7 +211,24 @@ final class VacationWorkflow
             'start_date' => $request['start_date'], 'end_date' => $request['end_date'],
             'days' => $days, 'credit_days' => $count, 'total_minutes' => $total,
             'approvable' => $count > 0, 'warning' => $count === 0 ? 'Keine Gutschrifttage nach aktuellem Modell.' : null];
+        if ($planning) {
+            $effective = LeaveAccount::effectiveDate($db);
+            if ($effective !== null) {
+                try {
+                    LeaveAccount::validateDays($db, $request['user_id'], self::chargeDates($plan, $effective), $request['id']);
+                } catch (AttendanceError $error) {
+                    $plan['approvable'] = false;
+                    $plan['warning'] = $error->getMessage();
+                }
+            }
+            $plan['coverage'] = TeamCoverage::approvalPreviewLocked($db, $request, $plan);
+        }
         return $plan + ['plan_hash' => hash('sha256', json_encode($plan, JSON_THROW_ON_ERROR))];
+    }
+
+    private static function chargeDates(array $plan, string $effective): array
+    {
+        return array_column(array_filter($plan['days'], static fn (array $day): bool => $day['minutes'] > 0 && $day['day'] >= $effective), 'day');
     }
 
     private static function createCredits(PDO $db, array $request, array $plan, Closure $auditRunner, string $reason): array
