@@ -2,6 +2,7 @@
 require_once __DIR__.'/config.php'; require_admin();
 require_once __DIR__.'/lib/terminal.php'; require_once __DIR__.'/lib/app_ui.php';
 require_once __DIR__.'/lib/terminal_status.php';
+require_once __DIR__.'/lib/terminal_configuration.php';
 $error='';
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     try {
@@ -12,10 +13,10 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             if ($enabled && getenv('APP_TERMINAL_ENABLED')!=='1') { throw new AttendanceError('Zuerst APP_TERMINAL_ENABLED=1 auf dem Server setzen.'); }
             if (!$enabled && att_one($conn,'SELECT id FROM work_sessions WHERE ended_at IS NULL LIMIT 1')) { throw new AttendanceError('Zuerst offene Arbeitszeiten beenden.'); }
             if ($enabled && !attendance_enabled($conn) && att_one($conn,'SELECT id FROM zeiterfassung WHERE endzeit IS NULL LIMIT 1')) { throw new AttendanceError('Zuerst vorhandene offene Arbeitszeiten im bisherigen System beenden.'); }
-            att_exec($conn,'UPDATE terminal_settings SET enabled=? WHERE id=1',[$enabled]);
+            terminal_save_module_settings_locked($conn,(bool)$enabled);
         } elseif ($action==='site') {
             $name=trim((string)($_POST['name']??'')); if ($name===''||strlen($name)>100) { throw new AttendanceError('Standortnamen prüfen.',400); }
-            att_exec($conn,'INSERT INTO terminal_sites(name) VALUES(?)',[$name]);
+            terminal_create_site_locked($conn,$name);
         } elseif ($action==='device') {
             attendance_require_enabled($conn);
             $name=trim((string)($_POST['name']??'')); $site=(int)($_POST['site_id']??0);
@@ -45,7 +46,7 @@ chrono_page('Praxis-Terminals');
 ?>
 <p class="opacity-70">Geräte koppeln, persönliche Zugänge verwalten und tatsächliche Pausen erfassen.</p>
 <?php if ($error): ?><div class="alert alert-error mb-6" role="alert"><?= h($error) ?></div><?php endif; ?>
-<?php if (isset($_GET['saved'])): ?><div class="alert alert-success mb-6">Änderung gespeichert.</div><?php endif; ?>
+<?php if ($error==='' && isset($_GET['saved'])): ?><div class="alert alert-success mb-6">Änderung gespeichert.</div><?php endif; ?>
 <?php if ($pair): ?><div class="alert alert-success mb-6"><strong>Gerät <?= h($pair['id']) ?> koppeln · zehn Minuten gültig</strong><p>Den folgenden Einmalcode am Gerätedienst eingeben. Er wird nur jetzt angezeigt.</p><code><?= h($pair['code']) ?></code></div><?php endif; ?>
 <div class="card bg-base-100 shadow-xl p-6 mb-6"><h2 class="text-xl font-semibold mb-4">Optionaler Terminal-Betrieb</h2><p>Bei Aktivierung verwenden Web und Terminal dieselben Buchungen. Pausen werden tatsächlich erfasst; es erfolgt kein automatischer Mindestpausenabzug. Nachträgliche Änderungen laufen über Korrekturanträge.</p><p>Serverfreigabe: <strong><?= getenv('APP_TERMINAL_ENABLED')==='1'?'vorhanden':'aus – APP_TERMINAL_ENABLED=1 erforderlich' ?></strong></p><form method="post"><?= csrf_field() ?><input class="input input-bordered w-full" type="hidden" name="action" value="toggle"><label class="block text-sm font-semibold mt-4 mb-2"><input class="checkbox checkbox-primary" type="checkbox" name="enabled" <?= attendance_enabled($conn)?'checked':'' ?>> Modul aktivieren</label><button class="btn btn-primary">Speichern</button></form></div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-6"><section class="card bg-base-100 shadow-xl p-6 mb-6"><h2 class="text-xl font-semibold mb-4">Neues Gerät</h2><form method="post"><?= csrf_field() ?><input class="input input-bordered w-full" type="hidden" name="action" value="device"><label class="block text-sm font-semibold mt-4 mb-2" for="device-name">Gerätename</label><input class="input input-bordered w-full" id="device-name" name="name" maxlength="100" placeholder="Personaleingang" required><label class="block text-sm font-semibold mt-4 mb-2" for="device-site">Standort</label><select class="select select-bordered w-full" id="device-site" name="site_id"><?php foreach($sites as $site): ?><option value="<?= h($site['id']) ?>"><?= h($site['name']) ?></option><?php endforeach; ?></select><div class="flex flex-wrap gap-3 mt-5"><button class="btn btn-primary">Einmalcode erzeugen</button></div></form><p class="opacity-70">Kopplung im lokalen Gerätedienst, niemals durch Hinterlegen eines Admin-Passworts am Terminal.</p></section>

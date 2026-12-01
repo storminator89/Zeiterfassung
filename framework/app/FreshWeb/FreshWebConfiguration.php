@@ -74,6 +74,12 @@ final readonly class FreshWebConfiguration
         $setup = $config->get('chrono_fresh_web.setup_enabled', false);
         if (! is_bool($setup)) { throw new LogicException('Fresh setup requires a separate boolean opt-in.'); }
         $terminal = $config->get('chrono_terminal');
+        // Device ingress becomes available only after the first administrator has closed setup.
+        $setupDirectory=$config->get('chrono_fresh_web.instance_directory');
+        if (is_string($setupDirectory) && !is_file($setupDirectory.'/setup-closed') && is_array($terminal)) {
+            $terminal=['http_enabled'=>false,'existing_keys_enabled'=>false,'existing_key_admissions'=>null];
+            $config->set('chrono_terminal', $terminal);
+        }
         if (! is_array($terminal) || ! is_bool($terminal['http_enabled'] ?? null)
             || ($terminal['http_enabled'] && ($setup || ($terminal['existing_keys_enabled'] ?? null) !== true))) {
             throw new LogicException('Fresh terminal HTTP requires separate existing roots and closed setup mode.');
@@ -94,6 +100,7 @@ final readonly class FreshWebConfiguration
             if (! is_string($directory) || preg_match('/^chrono-fresh-[a-f0-9]{24}$/D', basename($directory)) !== 1) {
                 throw new RuntimeException;
             }
+            self::requireNoUpgradeFence($directory);
             $directories = [$directory => self::directory($directory)];
             foreach ([$app->basePath(), dirname($app->basePath()), $app->publicPath()] as $forbidden) {
                 $forbidden = realpath($forbidden);
@@ -106,11 +113,11 @@ final readonly class FreshWebConfiguration
             }
             [$manifest, $manifestHash, $manifestState] = self::json($directory.'/runtime-admission.json');
             $admission = RuntimeAdmission::fromConfiguration($manifest);
-            if (! in_array($admission->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5'], true)
+            if (! in_array($admission->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5', 'vacation-requests-v7', 'vacation-planning-v8', 'contract-account-v9', 'contract-balance-v10'], true)
                 || $admission->path !== $directory.'/application.sqlite') {
                 throw new RuntimeException;
             }
-            $v5 = $admission->schemaProfile === 'account-lifecycle-v5';
+            $v5 = $admission->isGenerationBoundAccountProfile();
             if (($v5 && $lock !== 0) || (! $v5 && $lock === 0)) { throw new RuntimeException; }
             if ($v5) {
                 // V5 stays a distinct generation-aware runtime. API retains its
@@ -147,7 +154,7 @@ final readonly class FreshWebConfiguration
                 'chrono_terminal' => $terminal,
                 'chrono_ldap_sync.fresh' => $sync?->configuration() ?? ['enabled' => false],
                 'session.driver' => 'file', 'session.files' => $directory.'/sessions',
-                'session.cookie' => $namespace, 'session.secure' => true, 'session.http_only' => true,
+                'session.cookie' => $namespace, 'session.secure' => str_starts_with($origin, 'https://'), 'session.http_only' => true,
                 'session.same_site' => 'lax', 'session.domain' => null, 'session.path' => '/',
                 'session.partitioned' => false, 'session.encrypt' => true, 'session.serialization' => 'json',
                 'session.block' => true, 'session.block_store' => 'file',
@@ -159,7 +166,7 @@ final readonly class FreshWebConfiguration
                 // A route/display capability only: current DB policy and locked writer stay authoritative.
                 'chrono_registration.enabled' => true,
             ];
-            if ($admission->schemaProfile === 'account-lifecycle-v5') {
+            if ($admission->isGenerationBoundAccountProfile()) {
                 // These selected capabilities are rechecked with all other overrides.
                 $overrides += ['chrono_api.enabled' => $apiEnabled, 'chrono_login_budget.enabled' => true];
             }
@@ -170,6 +177,12 @@ final readonly class FreshWebConfiguration
         } catch (Throwable) {
             throw new LogicException('The private fresh web instance is not admitted.');
         }
+    }
+
+    private static function requireNoUpgradeFence(string $directory): void
+    {
+        if (@lstat($directory.'/device-rebind.pending') !== false) { throw new LogicException('Device recovery is incomplete; keep consumers stopped.'); }
+        \App\LegacyDatabase\AccountLifecycleRuntimeCohort::requireNoVacationUpgrade($directory);
     }
 
     /** Set before cache/limiter/session/view resolution; never resets an existing service. */
@@ -183,6 +196,7 @@ final readonly class FreshWebConfiguration
     /** Metadata only; no DB contents/hash/PDO and no receipt/raw-token read. */
     public function assertCurrent(Repository $config, bool $checkConfiguration = true): void
     {
+        self::requireNoUpgradeFence($this->directory);
         // These initial prerequisites are not configuration overrides. Recheck
         // them before private metadata and before cookie/session middleware too.
         if ($config->get('app.env') !== 'production' || $config->get('app.debug') !== false
@@ -325,23 +339,26 @@ final readonly class FreshWebConfiguration
 
     private static function origin(mixed $url): string
     {
-        if (! is_string($url)) { throw new LogicException('A trusted canonical HTTPS root origin is required.'); }
+        if (! is_string($url)) { throw new LogicException('A canonical HTTPS or private-network HTTP root origin is required.'); }
         try { $parts = @parse_url($url); } catch (Throwable) { $parts = false; }
-        if (! is_array($parts) || ($parts['scheme'] ?? null) !== 'https'
+        if (! is_array($parts) || ! in_array($parts['scheme'] ?? null, ['http','https'], true)
             || isset($parts['user']) || isset($parts['pass'])
             || isset($parts['query']) || isset($parts['fragment']) || ! in_array($parts['path'] ?? '', ['', '/'], true)
             || ! is_string($parts['host'] ?? null) || $parts['host'] !== strtolower($parts['host'])
             || preg_match('/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/D', $parts['host']) !== 1
             || str_contains($parts['host'], '..')) {
-            throw new LogicException('A trusted canonical HTTPS root origin is required.');
+            throw new LogicException('A canonical HTTPS or private-network HTTP root origin is required.');
         }
         foreach (explode('.', $parts['host']) as $label) {
             if (preg_match('/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/D', $label) !== 1) {
-                throw new LogicException('A trusted canonical HTTPS root origin is required.');
+                throw new LogicException('A canonical HTTPS or private-network HTTP root origin is required.');
             }
         }
-        $origin = 'https://'.$parts['host'].(isset($parts['port']) && $parts['port'] !== 443 ? ':'.$parts['port'] : '');
-        if (! in_array($url, [$origin, $origin.'/'], true)) { throw new LogicException('A trusted canonical HTTPS root origin is required.'); }
+        $scheme=$parts['scheme'];
+        if ($scheme === 'http' && !LocalNetworkOrigin::allowsHttp($parts['host'])) { throw new LogicException('HTTP requires a local-network origin.'); }
+        $defaultPort=$scheme === 'https' ? 443 : 80;
+        $origin = $scheme.'://'.$parts['host'].(isset($parts['port']) && $parts['port'] !== $defaultPort ? ':'.$parts['port'] : '');
+        if (! in_array($url, [$origin, $origin.'/'], true)) { throw new LogicException('A canonical HTTPS or private-network HTTP root origin is required.'); }
         return $origin;
     }
 
@@ -423,12 +440,49 @@ final readonly class FreshWebConfiguration
     private static function assets(string $public): void
     {
         foreach ([
-            'assets/kolibri_icon.png' => 'b450f436baec5dbde264c4fe21d9001c0b466ff44ae1311f5919315bd32430e4',
+            'assets/brand/app-icon-512.png' => 'c860fb7440e3aa1cc127dc7e7232cd410756c8b33823e8b52f08d903f0f89427',
+            'assets/brand/app-icon-192.png' => '173a9b1c0636d7b7aa283c3977d41d5d8875fbca89c0c8ea6b0809f1ed57591e',
+            'assets/brand/apple-touch-icon.png' => 'e4432a4ee447042bdcee9bc42d6b07383ca4415d598577aa9d955a02c406103c',
+            'assets/brand/favicon-32.png' => '542bc3d1e4154505a6546060028323d71af6e7a2354f6117ae87a0fc912dd3cd',
+            'assets/brand/favicon-16.png' => '1d5b0a1451ba667844ad1f1600e252ac4cbd15413c4124bbf880a53148d573aa',
+            'favicon.ico' => 'abd9b750aadd72ccddde4604798bf2901b2fd3d0d42eed97da50dfa2d1020e4c',
+            'site.webmanifest' => '7b597400d2cd9faec67c5a462c3119ef566bc0edc0d281151c3289477593f68f',
+            'assets/kolibri_icon.png' => '173a9b1c0636d7b7aa283c3977d41d5d8875fbca89c0c8ea6b0809f1ed57591e',
             'assets/css/main.css' => 'd293dcf9d31e0adfc0c6cda1c2f03f4c57afe325c79e223794460dc9f94c4e6f',
-            'assets/css/app_ui.css' => '4f8bf76f83a5c5d3ea3807818a792aa2b4c12ec83aaf46a33342d1aadf4adc1e',
-            'assets/js/main.js' => 'a9ccf2539d158cd6548bfd6deda6e561bdd4025b8d8d32443da385d3d6b655d9',
-            'assets/js/attendance.js' => '45e7216884458380ebd0944c7a3fe1a5eae6a840b71bf80310b924126def48a2',
-            'assets/js/chrono-local-web.js' => '9940b5723b21a2fa21f39db9471523ff5818bc6946a480607c2e5cac20516b3b',
+            'assets/css/tokens.css' => 'd4a0b55858679a731daec994141a8c11b5567ec6266432b04c653d5a71c631b2',
+            'assets/css/base.css' => 'b1af34b2cddc43ec320d7c664c2e94a529057cbab0654e09d8784ccaf4ba3b5d',
+            'assets/vendor/tabler/1.7.1/tabler.min.css' => 'dcf84d7b4319c29ab33450bfe2a7bbf607458d994ef71023f7509e912cafdbd5',
+            'assets/vendor/tabler-icons/3.50.0/icons.svg' => '201655260188504fa0160c0f0ae2f49a199cc71c51364bccaf984460015f1f65',
+            'assets/illustrations/calendar-plan.png' => '6bf044fd0d3ce2fa6c4f85fb4b851cfb64e7df251f8e0b3f22682b2e68b03734',
+            'assets/illustrations/system-access.png' => '5bdfc67370aa4fb5f1b589d70092c90afcc2411971ad475febc806b757aef9ff',
+            'assets/illustrations/focus-work.png' => '39e221e534fe0e33c3d8cd004b8ef9a7d9b2417a88d68bee8de1ec8da59f39bd',
+            'assets/illustrations/calm-break.png' => '55ec1d2b0307cf7a2587c1e162e37b1f3c0ab66bbf50e5e4087263a2198af0cc',
+            'assets/illustrations/day-complete.png' => '0e821f4737369e065888be366afe078ae1497d758770a466d05768a9deee78a9',
+            'assets/illustrations/time-ledger.png' => '823f82d2b2c4640c3f3627c758ba834378712ce3990a65577d085df8c3162fab',
+            'assets/illustrations/ui-leave.webp' => '281963cd4b694240a0c70ac3b5f017d10fa97d92554ca3a741f8c3233be784bd',
+            'assets/illustrations/ui-review.webp' => 'f0f49cd33be5db10a1c742ebc7dbd3ed84ea7c7e74b55aa697a4f49353775f4e',
+            'assets/illustrations/ui-settings.webp' => '01e9317341accf29f1952ae42b3db8514cde0664f510f2c931341f7cc86704e2',
+            'assets/illustrations/ui-team.webp' => '2c53afac8694abc1498b86c03151dedda604ff8815ae2d7773e67e4a7bbaccda',
+            'assets/illustrations/ui-terminal.webp' => '99a060638a58cd75970cdd3c6b7d1ee57e437b2e4bedc749c244e896817320a8',
+            'assets/illustrations/ui-time.webp' => 'cb620763d7cd71544530ac2a77bb6ebbac617ffcb06e17a24016fe9097a3aa44',
+            'assets/illustrations/ui-booking-edit.webp' => '07990296326df05639bc84bba1f8031beefbca9e9e5b00203802bc65484ef479',
+            'assets/illustrations/ui-history-empty.webp' => 'd6682787c9da6f84a01dfe461c1e9b5380333fcd7aa4a457f329e9b3fa288e34',
+            'assets/illustrations/ui-leave-request.webp' => 'd30a3c084c87dbd89a7fc35b47d6e0cd9eef18406211d240fd96304693d0e560',
+            'assets/illustrations/ui-requests-empty.webp' => 'd1dea24bcdbcc5314ab8a9256d09a2be906c16e2d1222431fc22776edfdc4995',
+            'assets/illustrations/scene-clock.webp' => '4062dfcada732e055a82979862195fd3c9b2d9d3ceb6f5ea979d49f064c62a1f',
+            'assets/illustrations/scene-contactless.webp' => '12f982a5b7cb51e22fbeaf7b6dbd511ab6e0ef8e1a4311ea5da0e599c1a621bc',
+            'assets/illustrations/scene-planning.webp' => '83673780b481145026dac92c0575e9364243861c104828b8ee4526343cbaa2d1',
+            'assets/illustrations/scene-sign-in.webp' => 'da53c617fe28a96f6a8605230da6e8f029b75e7e27c2b962fd242c54b1a1376f',
+            'assets/css/terminal_ui.css' => 'e39c5831d2def1150020189d78d335ebc4173cd075f6c65c944e09d5c91bdeb2',
+            'assets/css/vacation_ui.css' => '08e14a53e42c3759ed04ac64c91de1a6c540cdd53ada1b9081102ac5d2875b5b',
+            'assets/css/supervisor_ui.css' => '2aa7dee7471b3aae875ab241b9d7f31e3099c12f1bb88486c862e694a2111e2a',
+            'assets/css/app_ui.css' => '60ff75846ddb99444589bb14a775cad1a14f565e77b65eb324e915d9490224c4',
+            'assets/css/chrono-date-fields.css' => 'bfc0803f107613d360fb9f3427f6ec95b786acc586a41715b60ade644c236820',
+            'assets/js/chrono-date-fields.js' => 'ef208ae9aa66bfd9004e47bd7455b117ab8d3d9d4d7600562feb949480f44eb7',
+            'assets/js/main.js' => '10dd311e47d6de4895d5f2c74eaedf8236f00c858d5cd91f8fa8628b480c267f',
+            'assets/js/chrono-navigation.js' => '35fa1df3ba7afb273528a09b77ad94966af4e6e008084e7f68639e18073827a3',
+            'assets/js/attendance.js' => '3510f614dd8fa18697d51089b68c41b231039a7340e8bd736a793c1b05357c62',
+            'assets/js/chrono-local-web.js' => '7c2d604dbb88920f6d9c6f1b0307bbb368b6e703d2b5d64b5831865c37ead831',
         ] as $name => $hash) {
             $path = $public.'/'.$name;
             if (is_link($path) || ! is_file($path) || ! is_readable($path)

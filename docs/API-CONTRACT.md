@@ -64,6 +64,7 @@ Auch Administratoren lesen hier nur das eigene Konto, keine Mitarbeiterliste.
 | `POST /workentry` | Legacy-Startalias mit JSON-Objekt; `event_id` dringend mitsenden. Kein historischer Writer. Nichtleere `endzeit`/`pause` werden verweigert; `startzeit` und alte `beschreibung`/`standort`-Parameter bestimmen die Buchung nicht. Neue optionale `location`/`note` werden nach [CH-45](CH45-START-METADATA.md) gespeichert. |
 | `POST /setendzeit` | Legacy-Endalias, `id` muss zur eigenen offenen Buchung passen; `event_id` und `confirm_end_pause` mitsenden. Antwort ist dieselbe Quittung mit **`record_id`**, nicht `id`. |
 | `GET /users` | `{success:true,data:[{id,username,email,role}]}` für das eigene Konto. Normalerweise genau ein Element; bei Kontolöschung zwischen Prüfung und Lesen kann die Liste leer sein. |
+| `GET /work-models` | Eigene gespeicherte Modellversionen mit `limit`/`offset`, exakten IDs und sieben Wochenminuten; keine Soll-/Saldoberechnung. [Vertrag und Grenzen](framework/api-own-work-model-versions.md). |
 | `GET /timeentries` | Eigene rohe Berichtszeilen und `meta`; siehe Filtergrenzen unten. |
 | `DELETE /timeentry/{numericId}` | **Kein Erfolgspfad:** authentifizierte JSON-409-Sperre, auch ohne Datensatzabfrage. Keine direkte Löschung und keine implizite API zum Einreichen eines Korrekturantrags. |
 
@@ -426,3 +427,53 @@ Vor einer abschließenden Abnahme bleiben unabhängiger integrierter Review,
 Abgleich mit dann aktuellem `main` sowie die vollständige autorisierte
 HTTP-/Clientabnahme erforderlich. #25 wird durch den begrenzten CLI-/Quellen-
 Nachweis allein **nicht geschlossen**.
+
+
+### Eigene Korrekturstatus nach gespeicherter Buchungsreferenz
+
+`GET /api.php/corrections` akzeptiert zusätzlich das optionale kanonische
+Stringfeld `record_id`. Es grenzt ausschließlich die eigenen bereits vorhandenen
+Anträge nach deren gespeicherter Referenz ein, zusammen mit `status`, `request_id`
+und bisheriger Pagination; keine fremde Kontoauswahl, Buchungsprüfung oder
+Schreibberechtigung. Nur bei ausdrücklicher Auswahl enthält `meta.record_id`
+den exakten String. Ohne Auswahl bleiben bisherige Antworten unverändert.
+[Vertrag, Fehler- und Abnahmegrenzen](framework/api-own-correction-status.md#own-stored-record-reference-filter--partial-68).
+
+
+### Eigene Korrekturstatus mit exklusiver ID-Fortsetzung
+
+`GET /api.php/corrections?before=14` liest nur die eigenen passenden Anträge mit
+ID kleiner als 14. Für die nächste ID-absteigende Seite den letzten gelieferten
+`request_id`-String unverändert als `before` verwenden; normalerweise ohne Offset.
+Später hinzugekommene höhere IDs verdrängen diese Fortsetzung nicht. Bestehende
+Status-/Antrags-/Referenzfilter und Pagination gelten zusätzlich; `meta.total`
+zählt nur verbleibende Treffer unterhalb der Grenze. Nur bei Auswahl kommt
+`meta.before` hinzu. Das ist kein Feed oder seitenübergreifender Snapshot, und die
+Grenz-ID wird nicht auf Existenz oder Eigentum geprüft.
+[Genauer Vertrag und offene Grenzen](framework/api-own-correction-status.md#exclusive-continuation-below-an-own-request-id--partial-68).
+
+### Eigene Rohzeilen nach gespeicherter Art filtern
+
+`GET /api.php/timeentries?entry_kind=work` beziehungsweise `entry_kind=absence`
+schränkt ausschließlich die eigene vorhandene Rohzeilenliste nach der bestehenden
+Arbeits-/Abwesenheitsklassifikation ein. Datum, Reihenfolge und Pagination gelten
+zusätzlich; `meta.total` zählt passende eigene Zeilen vor Paging. Nur beim Opt-in
+kommt `meta.entry_kind` hinzu. Ohne das Feld bleiben Antwort und Verhalten unverändert.
+Das ist keine Urlaubsfreigabe, Gutschriften-/Dauer-/Validitätszusage oder neue
+Schreibroute. [Exakter Vertrag und Grenzen](framework/api-timeentry-kinds.md).
+
+
+## Standard-Laravel-V7: Urlaubsanträge sind keine gebuchten Zeiteinträge
+
+Der explizite Standard-Workflow `vacation-requests-v7` führt keine neue
+Bearer-REST- oder MCP-Urlaubsroute ein. Pending-Anträge erzeugen keine
+Zeiteinträge. Erst die berechtigte fremde Web-Freigabe erzeugt gespeicherte
+Gutschriften für das unveränderte eigene `GET /api.php/timeentries` (einschließlich
+`entry_kind=absence`); die getrennt freigegebene Stornierung entfernt nur die
+exakt zugeordneten unveränderten Originalgutschriften. `/api.php/corrections`
+bleibt die Buchungskorrektur, keine Urlaubsantrags- oder Freigabe-API. Bestehende
+JWT-Wireclaims und JSON-Leseformen bleiben unverändert. Web-Formvertrag,
+Same-Cohort-Upgrade, Kanalmetadaten und ausdrücklich offene Integrationen:
+[Urlaubsworkflow im Standard-Laravel](framework/vacation-requests-standard.md#web-transport-and-existing-api-contract).
+Ein Wrapper erhält dadurch keine zusätzliche Entscheidungs-, Team- oder
+Schreibberechtigung und darf die geschützte Web-/CSRF-Grenze nicht umgehen.

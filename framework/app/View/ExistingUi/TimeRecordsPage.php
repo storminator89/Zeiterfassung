@@ -20,5 +20,24 @@ final readonly class TimeRecordsPage
         public array $localTimeFindings = [],
         /** Existing composition capability only; never a new read authority. */
         public bool $historyLinks = false,
+        /** Visible own-row participant flags only; no counterpart/account data. */
+        public array $workOverlapFindings = [],
+        public bool $storedValuesExport = false,
     ) {}
+
+    public function location(mixed $value): string
+    {
+        return match($value) {
+            'office'=>$this->copy->text('LOCATION_OFFICE'),
+            'home_office'=>$this->copy->text('LOCATION_HOME_OFFICE'),
+            'business_trip'=>$this->copy->text('LOCATION_BUSINESS_TRIP'),
+            null,''=>'—', default=>(string)$value,
+        };
+    }
+
+    public function storedValuesText(string $key): string
+    {
+        $labels=require dirname(__DIR__,3).'/lang/'.$this->copy->language.'/stored-values-export.php';
+        return $labels[$key]??throw new \InvalidArgumentException('Unknown own stored-value export label.');
+    }
 }

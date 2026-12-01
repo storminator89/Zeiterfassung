@@ -5,6 +5,7 @@ namespace App\Setup;
 use App\Auth\FirstAdminSetupFields;
 use App\Auth\FirstAdminSetupInputRejected;
 use App\LegacyDatabase\AccountLifecycleV5References;
+use App\LegacyDatabase\VacationWorkflowV7References;
 use App\LegacyDatabase\AuditContext;
 use App\LegacyDatabase\AuditFunctions;
 use App\LegacyDatabase\IntakePolicyV4References;
@@ -56,7 +57,7 @@ final class FirstAdminSetupFiles
             self::requireNoSetup($instance);
             [$manifest, $manifestHash, $manifestState] = self::json($instance.'/runtime-admission.json');
             $admission = RuntimeAdmission::fromConfiguration($manifest);
-            if ($admission->schemaProfile !== 'account-lifecycle-v5' || $admission->path !== $instance.'/application.sqlite') {
+            if (!$admission->isGenerationBoundAccountProfile() || $admission->path !== $instance.'/application.sqlite') {
                 throw new RuntimeException;
             }
             if ($browserOrigin !== null) { self::requireLocalBrowserProfile($instance, $manifestHash); }
@@ -138,7 +139,7 @@ final class FirstAdminSetupFiles
             if (@lstat($instance.'/'.self::LOCAL_BROWSER_PROFILE) !== false) { throw new RuntimeException; }
             [$manifest, $hash, $manifestState] = self::json($instance.'/runtime-admission.json');
             $admission = RuntimeAdmission::fromConfiguration($manifest);
-            if ($admission->schemaProfile !== 'account-lifecycle-v5' || $admission->path !== $instance.'/application.sqlite') {
+            if (!$admission->isGenerationBoundAccountProfile() || $admission->path !== $instance.'/application.sqlite') {
                 throw new RuntimeException;
             }
             $root = dirname(__DIR__, 3);
@@ -172,7 +173,7 @@ final class FirstAdminSetupFiles
         self::requireNoSetup($instance);
         [$manifest, $hash] = self::json($instance.'/runtime-admission.json');
         $admission = RuntimeAdmission::fromConfiguration($manifest);
-        if ($admission->schemaProfile !== 'account-lifecycle-v5' || $admission->path !== $instance.'/application.sqlite') {
+        if (!$admission->isGenerationBoundAccountProfile() || $admission->path !== $instance.'/application.sqlite') {
             throw new RuntimeException;
         }
         self::requireLocalBrowserProfile($instance, $hash);
@@ -189,11 +190,11 @@ final class FirstAdminSetupFiles
         }
     }
 
-    /** Canonical HTTPS loopback/RFC1918 origins only; never an authentication claim. */
+    /** Canonical HTTP/HTTPS loopback/RFC1918 origins only; never an authentication claim. */
     private static function localOrigin(string $origin): bool
     {
         try { $parts = @parse_url($origin); } catch (Throwable) { return false; }
-        if (! is_array($parts) || ($parts['scheme'] ?? null) !== 'https' || isset($parts['user']) || isset($parts['pass'])
+        if (! is_array($parts) || !in_array($parts['scheme'] ?? null, ['http','https'], true) || isset($parts['user']) || isset($parts['pass'])
             || isset($parts['query']) || isset($parts['fragment']) || isset($parts['path'])
             || ! is_string($parts['host'] ?? null)
             || (isset($parts['port']) && (! is_int($parts['port']) || $parts['port'] < 1 || $parts['port'] > 65535))) { return false; }
@@ -202,7 +203,8 @@ final class FirstAdminSetupFiles
         foreach (explode('.', $host) as $label) {
             if (preg_match('/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z/D', $label) !== 1) { return false; }
         }
-        $canonical = 'https://'.$host.(isset($parts['port']) && $parts['port'] !== 443 ? ':'.$parts['port'] : '');
+        $defaultPort=$parts['scheme'] === 'https' ? 443 : 80;
+        $canonical = $parts['scheme'].'://'.$host.(isset($parts['port']) && $parts['port'] !== $defaultPort ? ':'.$parts['port'] : '');
         if ($host !== strtolower($host) || $origin !== $canonical) { return false; }
         if ($host === 'localhost' || str_ends_with($host, '.localhost')) { return true; }
         if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) { return false; }
@@ -302,7 +304,7 @@ final class FirstAdminSetupFiles
             }
             [$manifest, $manifestHash, $manifestState] = self::json($instance.'/runtime-admission.json');
             $admission = RuntimeAdmission::fromConfiguration($manifest);
-            if (! in_array($admission->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5'], true)
+            if (! in_array($admission->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5', 'vacation-requests-v7'], true)
                 || $admission->path !== $instance.'/application.sqlite') {
                 throw new RuntimeException;
             }
@@ -420,7 +422,9 @@ final class FirstAdminSetupFiles
                 }
             }
             // Nested preflight returns metadata only, never the target handle.
-            if ($admission->schemaProfile === 'account-lifecycle-v5') {
+            if ($admission->schemaProfile === 'vacation-requests-v7') {
+                VacationWorkflowV7References::build($mapping)->requireFreshLoginBudget($pdo);
+            } elseif ($admission->schemaProfile === 'account-lifecycle-v5') {
                 // Future admitted V5 must be canonical and physically budget-ready.
                 // The unchanged Runtime hold above still refuses before this branch.
                 AccountLifecycleV5References::build($mapping)->requireFreshLoginBudget($pdo);

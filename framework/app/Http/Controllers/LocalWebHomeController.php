@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Chrono\ChronoReads;
+use App\Chrono\OwnStoredValuesExportReads;
 use App\Chrono\LocalWebAbsences;
+use App\Vacation\VacationWeb;
+use InvalidArgumentException;
 use App\View\ExistingUi\Copy;
 use App\View\ExistingUi\Interactions;
 use App\View\ExistingUi\TimeRecordsPage;
@@ -23,6 +26,7 @@ final class LocalWebHomeController extends Controller
         private LocalWebAbsences $absences,
         private Router $router,
         private Interactions $interactions = new Interactions,
+        private ?VacationWeb $vacation = null,
     ) {}
 
     public function records(Request $request): View|Response
@@ -41,15 +45,18 @@ final class LocalWebHomeController extends Controller
         $page = max(1, intval($request->query('page', 1)));
         $records = $this->reads->reportRows(chronological: true);
         $listConflicts = \report_absence_conflicts($records);
+        $workOverlapLookup = \time_record_work_overlap_lookup($records);
         // Classify the complete already-own-scoped snapshot before slicing it.
-        $visible = $reviewOnly ? \time_record_review_rows($records, $listConflicts) : $records;
+        $visible = $reviewOnly ? \time_record_review_rows($records, $listConflicts, $workOverlapLookup) : $records;
         $totalRecords = count($visible);
         // Both native modes clamp to this same own snapshot's matching count.
         $page = min($page, max(1, (int) ceil($totalRecords / 10)));
         $pagedRows = array_slice($visible, ($page - 1) * 10, 10);
         $localTimeFindings = [];
+        $workOverlapFindings = [];
         foreach ($pagedRows as $row) {
             $localTimeFindings[(string) $row['id']] = \time_record_local_time_findings($row);
+            if (isset($workOverlapLookup[\report_conflict_key($row)])) { $workOverlapFindings[(string) $row['id']] = true; }
         }
 
         // Native ten-RAW-row pagination precedes grouping, but totals and
@@ -59,7 +66,8 @@ final class LocalWebHomeController extends Controller
             $page, (int) ceil($totalRecords / 10),
             csvExport: $this->router->has('chrono.export-csv'),
             reviewOnly: $reviewOnly, totalRecords: $totalRecords, localTimeFindings: $localTimeFindings,
-            historyLinks: $this->interactions->history,
+            historyLinks: $this->interactions->history, workOverlapFindings: $workOverlapFindings,
+            storedValuesExport: $this->router->has('chrono.export-stored-values') && $this->reads instanceof OwnStoredValuesExportReads,
         )]);
     }
 
@@ -78,6 +86,13 @@ final class LocalWebHomeController extends Controller
         }
 
         try {
+            if ($this->vacation?->enabled() === true && ($form['beschreibung']??null)==='Urlaub') {
+                $result=$this->vacation->apply(['action'=>'request','command_id'=>$form['vacation_command_id']??null,
+                    'start_date'=>$form['urlaubStart'],'end_date'=>$form['urlaubEnde'],'reason'=>$form['vacation_reason']??null]);
+                // A transport-only next identifier, never a different retry of the confirmed command.
+                $result['next_command_id']=bin2hex(random_bytes(16));
+                return new JsonResponse($result);
+            }
             // Match native save.php: raw POST isset/string casts, no normalization/422.
             return new JsonResponse($this->absences->create(
                 (string) $form['urlaubStart'], (string) $form['urlaubEnde'], (string) $form['beschreibung'],
@@ -86,6 +101,8 @@ final class LocalWebHomeController extends Controller
             throw $error;
         } catch (\AttendanceError $error) {
             return new JsonResponse(['success' => false, 'message' => $error->getMessage()], $error->status);
+        } catch (InvalidArgumentException $error) {
+            return new JsonResponse(['success'=>false,'message'=>$error->getMessage()],400);
         } catch (Throwable) {
             return new JsonResponse([
                 'success' => false,

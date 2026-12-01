@@ -7,9 +7,11 @@ Laravel entdeckt den neuen Consolebefehl im bestehenden Commands-Verzeichnis.
 
 ## Ein beobachteter Zustand, kein Freigabeattest
 
-Der Befehl liefert genau einen JSONbericht mit neuer zufälliger
-`diagnostic_id` (32 kleine Hexzeichen), Zeitpunkt, festen Fehlercodes und
-Messwerten. Keine Eingabe wird als ID übernommen. Keine URLs, Namen, Benutzer- oder
+Der Befehl liefert genau einen JSONbericht (`schema_version=2`) mit neuer
+zufälliger `diagnostic_id` (32 kleine Hexzeichen), sofern die Zufallsquelle
+verfügbar ist, Zeitpunkt, festen Fehlercodes und Messwerten. Bei Ausfall bleibt
+die ID ausdrücklich `null`; `diagnostic_id_unavailable` wird ergänzt. Keine
+Eingabe wird als ID übernommen. Keine URLs, Namen, Benutzer- oder
 Geräte-IDs, privaten Pfade, Exceptiontexte/Stacks, SQL, Bindings, PINs, Hashes,
 Schlüssel, Tokens oder Dateiinhalte werden ausgegeben oder zusätzlich geloggt.
 Warnungen innerhalb der synchronen Diagnose werden ebenfalls generisch behandelt;
@@ -17,7 +19,7 @@ der vorherige PHP-Errorhandler wird wiederhergestellt. Frühere Bootstrapfehler
 können den Befehl verhindern und besitzen deshalb keinen erfundenen Diagnosebericht.
 
 - Exit **0 / healthy**: ausschließlich die ausgewählten Beobachtungen sind innerhalb
-  der angegebenen Grenzen. `scope=read_only_runtime_observations`,
+  der angegebenen Grenzen und eine neue Diagnose-ID ist verfügbar. `scope=read_only_runtime_observations`,
   `readiness=not_assessed` bleiben ausdrücklich im Bericht.
 - Exit **1 / degraded**: eine Messung ist ungünstig, unvollständig oder verweigert.
 - Exit **2 / invalid**: ungültige Optionen bzw. kein echtes boolesches Read-Flag.
@@ -63,6 +65,20 @@ php artisan chrono:diagnose --backup=/ABSOLUTER/PRIVATER/AKTUELLER/BACKUPDATEI -
   Credential-/Pairingdaten. Vorhandene reine `terminal_contact_status`-Regel mit90s
   wird wiederverwendet. Aggregierte recent/stale/missing/invalid-Zählung, maximal1000
   Geräte; darüber ausdrücklich incomplete/degradiert, keine vollständige Summe.
+  `observed_age_seconds.newest` und `.oldest` zeigen zusätzlich das jüngste
+  beziehungsweise älteste Alter **nur der tatsächlich gescannten gültigen
+  Kontaktwerte** in ganzen Sekunden zum selben Prüfzeitpunkt. So sind etwa
+  91 Sekunden und mehrere Tage alter Kontakt unterscheidbar, ohne Geräte-IDs
+  oder zusätzliche Abfragen auszugeben. Das bestehende 90s-Limit bleibt unter
+  `maximum_contact_age_seconds`; die Alterswerte sind keine neuen Grenzwerte.
+  Fehlende, ungültige oder zukünftige Kontaktwerte zählen weiterhin separat
+  und erhalten niemals ein erfundenes Alter. Ohne gültigen gescannten Kontakt
+  sind beide Alterswerte ausdrücklich `null`; echter Kontakt genau jetzt ist 0.
+  Bei `truncated=true` gelten auch diese Extremwerte **nur für die gescannten
+  ersten 1000 Geräte**, nicht für den ganzen Bestand. Ohne `--terminal` bleibt
+  ausschließlich `state=not_selected`, ohne Altersobjekt oder Gerätequery.
+  Dies ist ein additives Messobjekt im bestehenden Berichtsschema 2; bisherige
+  Zählungen, Zustände, Fehlercodes, Exitcodes und geschlossene Defaults bleiben.
   Keine aktiven Geräte bei expliziter Auswahl ist ebenfalls degradiert. Kontakt ist
   weder Gerätefreigabe noch Funktions-/Hardwarebeweis. Ohne Auswahl keine Gerätequery.
 
@@ -115,3 +131,101 @@ oder Standard-Composer-Autoload abgenommen. Keine tatsächliche Host-/Docker-/TL
 Produktions-, Alarmzustellungs-, Hardware- oder Disaster-Recoveryabnahme. Keine
 Konten, Passwörter/Hashes, Schlüssel oder Tokens erzeugt; keine Runtime-/Hostflags
 geändert. Echte Betriebsgrenzen/Empfänger/Logrotation bleiben Operatorentscheidung.
+
+
+## #66: Diagnosebericht bei nicht verfügbarer Zufalls-ID
+
+Additive Quellbasis: Main `703556fffb01bae4b17424c6e6b6a744cade021a`, Baum
+`996fa9e72e9409f81fc46b80f8591abe00ff6557`.
+Bisher lag `random_bytes` vor der lokalen Fehlerbehandlung. Ein Fehler der
+Zufallsquelle verhinderte dadurch auch für geschlossene Defaults oder ungültige
+Optionen den gesamten redigierten Bericht. Jetzt erfolgt genau ein Versuch
+innerhalb derselben lokalen Fehlergrenze; fehlende Entropie wird weder mit ihrem
+Exceptiontext ausgegeben noch geloggt. Keine schwächere Zufallsquelle, Uhrzeit,
+frühere ID, Benutzer-/Requesteingabe oder automatischer zweiter Versuch ersetzt
+sie. Die JSONversion steigt auf2, weil `diagnostic_id` nun ausdrücklich nullable
+ist; externe Leser müssen diesen fehlenden Korrelationswert beachten.
+
+Die eigentliche Diagnose läuft weiterhin nur durch die bisherigen Options-/
+Readflag-/Admissiongrenzen, höchstens einmal und ausschließlich lesend.
+`diagnostic_id_unavailable` steht zusätzlich hinter den bisherigen Fehlercodes.
+Geschlossen3/disabled, ungültig2/invalid und bestehende ungünstige oder verweigerte
+Beobachtungen1/degraded behalten ihren Zustand/Exitcode. Eine sonst ausschließlich
+günstige Messung wird bei fehlender ID **1/degraded**, nie unkorrelierbar gesund.
+Messwerte, `readiness=not_assessed`, übrige Grenzen und der wiederhergestellte
+vorherige PHP-Errorhandler bleiben erhalten. Frühe Appbootstrapfehler oder ein
+Ausfall des Ausgabekanals werden dadurch nicht pauschal abgedeckt.
+
+Bei `diagnostic_id_unavailable` den vorhandenen privaten Operator-/PHPkontext
+auf Verfügbarkeit der Systemzufallsquelle prüfen. Kein erneutes Buchen,
+Reprovisionieren, schwacher Seed, geändertes Admissionmanifest oder neuer
+Logtransport wird daraus abgeleitet. Die fehlende Support-ID sagt insbesondere
+nichts über den Ausgang einer früheren Schreiboperation aus. Das Paket ändert
+keine System-/Host-/Alarm-/Sicherheitskonfiguration und behebt keine tatsächliche
+Betriebsursache der Zufallsquelle.
+
+**Grober Komponentennachweis:** PHP8.5.12 / Laravel13.38.0, tatsächlicher aktueller
+Command/Symfony-CommandTester und originaler zugelassener query-only V5-Reader
+mit vollständig leerer erfundener privater Fixture. Ein nur im Harness injizierter
+Zufallsfehler reproduziert bei der alten Klasse in allen geprüften Zweigen den
+Abbruch vor Bericht und Runtimeauflösung. Die neue Klasse liefert genau einen
+JSONbericht mit null-ID/festem Zusatzcode: geschlossen/ungültig ohne Runtime,
+günstige Messung degradiert, ungünstige Messung und verweigerte Runtime behalten
+ihre ursprünglichen Ergebnisse. Kein Writer wird aufgelöst; normale Berichte
+sind bis auf neue Schema-ID und volatile ID/Zeit gleich zur ausgeführten alten
+Klasse. Originaldateibytes/Identitäten/Modi, vorheriger Errorhandler, Session und
+Zeitzone bleiben erhalten; eigene leere Fixture danach entfernt. Keine
+Entropie-Exception, privaten Pfade oder andere Canarywerte im Bericht. Syntax
+und vollständige Quellinverse werden gesondert geprüft.
+
+Keine komplette Artisan-/Appbootstrap-/Standardautoload-, Host-/Docker-/TLS-/
+Browser-/Logsink-/Alarm-/Produktiv-/Recoveryabnahme oder reale Entropiestörung
+behauptet. Keine Accounts, Credentials, Schlüssel oder Tokens erzeugt; keine
+Betriebsdaten oder Konfiguration verändert. Keine neue Testsuite oder manuell
+gestartete CI. Die frühere HTTP-/Terminalkorrelation bleibt unverändert.
+**#66 bleibt teilweise und offen** für tatsächliche Logzustellung/Rotation,
+Alarmierungsregeln und Betriebsabnahme.
+
+
+## Begrenzter Altersmessungsnachtrag zu #66
+
+Quellbasis ist tatsächlicher Main
+`0c78588dc5d7cd1e06def7fab0babd2ffd71fc9c`, Baum
+`f221e82a1c36797a53f633a07bf603be6e292c54`. Nur der bestehende
+Terminal-Kontaktscan und diese Betriebsnotiz ändern sich. Derselbe unveränderte
+`terminal_contact_status`-Recognizer bestimmt sowohl Zählung als auch Teilnahme
+an der Altersaggregation; kein zweiter Zeitparser oder Threshold, keine
+zusätzliche SQL-/Datei-/Netzabfrage. Min/Max werden direkt in der vorhandenen
+begrenzten Schleife bestimmt, ohne Paarlisten oder Gerätewerte im Ergebnis.
+Konto, Name, Standort, Rohzeit, HMAC/Pairing/Grants und Hardware werden nicht
+neu abgefragt oder ausgegeben. Die Antwort ist weiterhin nur eine begrenzte
+Momentaufnahme, kein Nachweis für Erreichbarkeit, Freigabe oder Hardwarefunktion.
+Der Betreiber kann alte/fehlende Kontakte anhand der vorhandenen privaten
+Betriebsinformationen gezielt untersuchen; keine automatische Wiederholung,
+Neukopplung, Alarmzustellung oder Änderung einer Gerätefreigabe.
+
+Notwendige Syntax, grober alter/neuer Diagnosevergleich und Quellenerhaltung
+werden im eingefrorenen Paket festgehalten. Keine vollständige Geräte-/Agent-/
+HTTP-/Hardware-/Browser-/Produktions- oder Betriebsabnahme. Keine echten Geräte,
+Konten, Schlüssel, Zugangsdaten, Nutzdaten oder neue Sicherheits-/Runtime-/Host-
+Konfiguration und keine Bereitstellung. #66 bleibt teilweise und offen.
+
+Grober Nachweis: PHP 8.5.12 / SQLite 3.46.1 / Laravel 13.38.0, gesperrter
+unveränderter Composerstand, tatsächlicher CommandTester und alter/neuer Service
+mit dem originalen zugelassenen V4-Readonly-PDO auf ausschließlich erfundenen
+kurzlebigen Dateien. Zwölf zusammenhängende Phasen: leer/nur gesperrt, gesund mit
+aktuellen Kontakten, gemischte und fehlende/ungültige/zukünftige Kontakte,
+abgewählte Messung, 1001 Geräte mit explizit ausgeschlossener letzter Zeile,
+maximaler Integer-Prüfzeitpunkt, nächster frischer Zustand und closed/invalid/
+refused. Alte Reportwerte (außer ID/Ladezeit), Exitcodes, Runtimeauflösungen,
+Schema, Daten und Dateihashes bleiben identisch; kein Writer wird aufgelöst,
+voriger Errorhandler sowie Session/Zeitzone erhalten und eigene Tempdateien
+anschließend entfernt. Prüfzeit und freier Speicher sind externe feste
+Harness-Beobachtungen; kein aktueller Speicher-/Backup- oder Hostzustand wird
+attestiert. Die V4-Device-Fixture hat keine Konten, Grants, verwendbaren
+Gerätezugangsdaten oder Aktivierung und bestätigt keine V5-Geräteaufnahme.
+Der erste Harness wollte die schon vorhandene synthetische Default-Site erneut
+einfügen; die originale UNIQUE-Grenze verweigerte dies korrekt. Nur der Harness
+wurde auf Nutzung der vorhandenen Default-Site berichtigt. Kein neuer
+Repositorytest oder manuell gestarteter CI-Lauf. Evidenz:
+`/tmp/chrono-diagnostics-contact-age-main0c78588d-support/`.

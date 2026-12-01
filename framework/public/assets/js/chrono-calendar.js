@@ -8,24 +8,27 @@
         }
         const timeOptions = {timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit'};
         const time = value => new Date(value).toLocaleTimeString('de-DE', timeOptions);
-        const modalTime = value => new Date(value).toLocaleTimeString(undefined, {timeZone: 'Europe/Berlin'});
-        const modal = document.getElementById('scheduleModal');
-        const close = modal.querySelector('[data-calendar-close]');
-        close.addEventListener('click', function () {
-            modal.classList.remove('modal-open');
+        const modalTime = value => new Date(value).toLocaleTimeString('de-DE', timeOptions);
+        const dayHeader = new Intl.DateTimeFormat('de-DE', {
+            timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric',
         });
+        const modal = document.getElementById('scheduleModal');
+        modal.querySelectorAll('[data-calendar-close]').forEach(close => close.addEventListener('click', () => modal.close()));
 
         const calendar = new window.FullCalendar.Calendar(element, {
             initialView: 'timeGridWeek',
             initialDate: options.weekStart,
             timeZone: 'Europe/Berlin',
             locale: options.language,
+            dayHeaderContent: ({date}) => dayHeader.format(date),
             colorScheme: options.theme === 'dark' ? 'dark' : 'light',
             firstDay: 1,
             weekends: true,
             headerToolbar: false,
             footerToolbar: false,
-            height: 700,
+            height: '100%',
+            eventMinHeight: 28,
+            eventShortHeight: 28,
             slotMinTime: '06:00:00',
             slotMaxTime: '22:00:00',
             allDaySlot: true,
@@ -41,7 +44,8 @@
                 if (!info.event.allDay) {
                     const clock = document.createElement('span');
                     clock.className = 'event-time';
-                    clock.textContent = time(values.start) + ' - ' + time(values.displayEnd);
+                    // The half-hour block is geometry only, never a stored end.
+                    clock.textContent = time(values.start) + ' - ' + (values.end === null ? options.missingEndLabel : time(values.displayEnd));
                     label.append(clock, document.createTextNode(' '));
                 }
                 const title = document.createElement('span');
@@ -56,10 +60,21 @@
             eventClick: function (info) {
                 const values = info.event.extendedProps.chrono;
                 document.getElementById('startTime').textContent = values.startDate + (info.event.allDay ? '' : ' ' + modalTime(values.start));
-                document.getElementById('endTime').textContent = values.endDate + (info.event.allDay ? '' : ' ' + modalTime(values.displayEnd));
-                document.getElementById('eventDescription').textContent = info.event.title;
-                document.getElementById('eventLocation').textContent = values.location || '-';
-                modal.classList.add('modal-open');
+                document.getElementById('endTime').textContent = !info.event.allDay && values.end === null
+                    ? options.missingEndLabel
+                    : values.endDate + (info.event.allDay ? '' : ' ' + modalTime(values.displayEnd));
+                document.getElementById('eventTitle').textContent = info.event.allDay ? info.event.title : 'Arbeitszeit';
+                document.getElementById('eventDescription').textContent = values.note || '—';
+                document.getElementById('eventDurationRow').hidden = values.durationLabel == null;
+                document.getElementById('eventDuration').textContent = values.durationLabel ?? '—';
+                document.getElementById('eventPauseRow').hidden = info.event.allDay || values.pause == null;
+                document.getElementById('eventPause').textContent = values.pause == null ? '—' : values.pause + ' min';
+                const correction = document.getElementById('eventCorrection');
+                correction.hidden = !/^[1-9][0-9]*$/.test(values.recordId || '');
+                if (correction.hidden) correction.removeAttribute('href');
+                else correction.href = 'adjustments.php?record_id=' + encodeURIComponent(values.recordId);
+                document.getElementById('eventLocation').textContent = ({office: 'Büro', home_office: 'Home Office', business_trip: 'Dienstreise'})[values.location] || values.location || '—';
+                if (!modal.open) modal.showModal();
             },
             events: options.events,
         });

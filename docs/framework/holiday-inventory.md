@@ -51,3 +51,52 @@ read-only Memory rows and fake transport, not real login/session/CSRF/HTTP/brows
 regional source validation, concurrency, production or positive V5 admission.
 No new repository test suite/workflow, dependency, deployment or host/security
 switch. Form values remain in the original document; no automatic replay.
+
+
+## Bounded stored-year discovery (partial #41)
+
+The same shared inventory helper now also returns up to the 20 newest recognized
+stored year prefixes with row counts and an explicit truncation flag. Native and
+Laravel place this inside the existing collapsed inventory panel. Fixed
+Dashboard links preserve the selected calendar week; the original year input
+still permits older/unlisted years. DE/EN/ZH labels are matched across both UIs.
+
+These are counts of stored rows with a four-ASCII-digit nonzero year prefix,
+not valid-date/region/source/completeness attestations. Malformed dates inside a
+recognized prefix count as stored rows; other malformed prefixes and nontext
+values are omitted and this limitation is visible. Empty means no recognized
+stored years, not no holidays or clean data. Failed reads propagate, never
+silently become an empty overview. The old selected-year rows/diagnostics and
+read/write authority are unchanged. Two additive fields only; older optional
+readers that do not supply them retain the old view without an overview.
+
+All auth/source/version/generation/snapshot/connection, reader interfaces,
+controller, route, import/refill/calculation and writer code remain unchanged.
+The additional grouping SELECT runs in the existing Laravel read snapshot;
+Native's already-documented lazyimport behavior is not repaired or newly
+introduced. No new external call, confirmation, permission or runtime activation.
+
+Source basis and bounded shared-helper/compiled-view evidence are documented in
+`docs/native-holiday-inventory.md`. They are not actual App/auth/CSRF/HTTP/browser,
+production, performance, concurrency or regional data acceptance. #41 stays
+partial/open; no new repository test suite or manual CI dispatch.
+
+## Omitted malformed year prefixes — partial #41
+
+On actual Main `d213531db6e93a07a2d884050a370edbd6899ed6`, tree
+`8cfef884fd044b6d0f661aa6c710361ee243ec60`, the shared read-only helper adds
+`unassigned_year_rows`: a COUNT of rows outside the exact recognized text-prefix
+predicate (0001–9999 followed by `-`). The existing inventory panel shows a
+localized count-only notice when positive. It never exposes malformed originals,
+guesses a year, repairs data or changes accounting. The count covers all years,
+not only the selected year or the 20 listed years; invalid dates *inside* a
+recognized year still use the old year's diagnostics. NULL/BLOB and 0000 remain
+unassigned. An absent field in an older optional Reader DTO shows no new notice.
+
+The unchanged authorized snapshot owns the extra fixed SELECT; all old DTO values,
+queries, reader/service/controller/auth/version/generation, source gates, writers,
+schema, routes and Runtime stay unchanged. A read error propagates, never becomes
+zero or healthy. No regional/source/completeness/valid-calendar attestation.
+See the Native inventory note's corresponding section for exact coarse evidence
+and limits. #41 remains partial/open; no real-data inspection, new testsuite,
+manual CI dispatch, runtime activation, browser or production acceptance/deployment.

@@ -4,12 +4,18 @@
 // never bootstrap, connect, register UDFs, encrypt, query LDAP or nest a BEGIN.
 require_once __DIR__.'/ldap_manager_mapping.php';
 require_once __DIR__.'/native_ldap_session.php';
+require_once __DIR__.'/ldap_settings_audit.php';
 
 /** Legacy import plus reserved local Admin recovery; nonfatal manager conflicts stay. */
-function chrono_ldap_import_locked(PDO $conn, array $entries, string $ldapHost, string $ldapPort, string $ldapUser, string $encryptedLdapPass, string $ldapBaseDN, bool $accountLifecycleV5 = false): array
+function chrono_ldap_import_locked(PDO $conn, array $entries, string $ldapHost, string $ldapPort, string $ldapUser, string $encryptedLdapPass, string $ldapBaseDN, bool $accountLifecycleV5 = false, bool $vacationWorkflowV7 = false, bool $vacationPlanningV8 = false): array
 {
     if (!$conn->inTransaction()) {
         throw new LogicException('LDAP import requires an owned transaction.');
+    }
+    // Explicit profile flags are supplied only by the fully admitted framework writer.
+    if ((($vacationWorkflowV7 || $vacationPlanningV8) && !$accountLifecycleV5)
+        || ($vacationWorkflowV7 && $vacationPlanningV8)) {
+        throw new LogicException('An exact generation-bound vacation import profile is required.');
     }
     if (!$accountLifecycleV5) {
         // Check the WHOLE materialized stage in the existing transaction,
@@ -23,10 +29,11 @@ function chrono_ldap_import_locked(PDO $conn, array $entries, string $ldapHost, 
         }
     }
     if ($accountLifecycleV5) {
-        // Separate trusted Laravel V5 operation only. Preflight the WHOLE stage
+        // Separate trusted Laravel V5, V7 or V8 operation. Preflight the WHOLE stage
         // before settings/departments; Native/default predecessors stay exact.
-        if ($conn->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) !== [1, 2, 3, 4, 5]) {
-            throw new LogicException('The explicit V5 LDAP import profile is required.');
+        $versions = $vacationPlanningV8 ? [1, 2, 3, 4, 5, 7, 8] : ($vacationWorkflowV7 ? [1, 2, 3, 4, 5, 7] : [1, 2, 3, 4, 5]);
+        if ($conn->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) !== $versions) {
+            throw new LogicException('The exact admitted LDAP import profile is required.');
         }
         $check = $conn->prepare('SELECT auth_source,account_status,auth_generation FROM users WHERE username=?');
         foreach ($entries as $entry) {
@@ -41,6 +48,7 @@ function chrono_ldap_import_locked(PDO $conn, array $entries, string $ldapHost, 
             }
         }
     }
+    $settingsBefore = chrono_ldap_settings_audit_read($conn, $ldapBaseDN, $ldapUser);
     $stmt = $conn->prepare("SELECT COUNT(*) FROM ldap_settings");
     $stmt->execute();
     $count = $stmt->fetchColumn();
@@ -52,6 +60,9 @@ function chrono_ldap_import_locked(PDO $conn, array $entries, string $ldapHost, 
         $stmt = $conn->prepare("INSERT INTO ldap_settings (ldap_host, ldap_port, ldap_user, ldap_pass, ldap_base_dn) VALUES (?, ?, ?, ?, ?)");
         $stmt->execute([$ldapHost, $ldapPort, $ldapUser, $encryptedLdapPass, $ldapBaseDN]);
     }
+    $settingsAfter = chrono_ldap_settings_audit_read($conn, $ldapBaseDN, $ldapUser);
+    if ($settingsAfter === null) { throw new RuntimeException('LDAP settings journal unavailable.'); }
+    chrono_ldap_settings_audit_append_locked($conn, $settingsBefore, $settingsAfter);
     $ldapIdentities = [];
     // Pass 1: Identitäten importieren, bestehende Beziehungen nicht anfassen.
     foreach ($entries as $entry) {

@@ -45,16 +45,7 @@ final readonly class ReadOnlyRuntimeDiagnostics
                 $statement = $pdo->query('SELECT last_seen FROM terminals WHERE enabled=1 ORDER BY id LIMIT 1001');
                 $rows = $statement->fetchAll(PDO::FETCH_COLUMN);
                 $statement->closeCursor();
-                $counts = ['recent' => 0, 'stale' => 0, 'missing' => 0, 'invalid' => 0];
-                foreach (array_slice($rows, 0, 1000) as $lastSeen) {
-                    $counts[\terminal_contact_status($lastSeen, $now)['state']]++;
-                }
-                $truncated = count($rows) > 1000;
-
-                return ['state' => $truncated ? 'incomplete' : ($rows === [] ? 'no_active_devices'
-                    : ($counts['stale'] + $counts['missing'] + $counts['invalid'] > 0 ? 'degraded' : 'recent')),
-                    'scanned' => min(1000, count($rows)), 'counts' => $counts,
-                    'truncated' => $truncated, 'maximum_contact_age_seconds' => TERMINAL_CONTACT_MAX_AGE];
+                return \terminal_contact_observation($rows, $now);
             }, 1);
 
             // Only the already admitted database's volume, not an arbitrary
