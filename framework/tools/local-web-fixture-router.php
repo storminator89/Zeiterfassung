@@ -36,6 +36,10 @@ try {
         '/vendor/fullcalendar/7.1.3/themes/classic/palette.css' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/themes/classic/palette.css', 'text/css; charset=UTF-8'],
         '/assets/js/chrono-calendar.js' => [$root.'/framework/public/assets/js/chrono-calendar.js', 'text/javascript; charset=UTF-8'],
     ];
+    foreach (['time', 'leave', 'team', 'review', 'terminal', 'settings'] as $name) {
+        $illustration = '/assets/illustrations/ui-'.$name.'.webp';
+        $assets[$illustration] = [$root.'/framework/public'.$illustration, 'image/webp'];
+    }
     if (is_string($path) && isset($assets[$path]) && in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true)) {
         if (! is_file($assets[$path][0]) || ! is_readable($assets[$path][0])) {
             throw new RuntimeException('A required preview asset is unavailable.');
@@ -49,7 +53,7 @@ try {
         }
         exit;
     }
-    if (! in_array($path, ['/', '/index.php', '/attendance.php', '/adjustments.php', '/get_time_records.php', '/save.php', '/work_models.php', '/history.php', '/supervisor.php', '/dashboard.php', '/export_csv.php', '/settings.php', '/admin.php', '/get_user.php', '/terminals.php', '/download.php', '/login.php', '/register.php', '/logout.php'], true)) {
+    if (! in_array($path, ['/', '/index.php', '/attendance.php', '/adjustments.php', '/get_time_records.php', '/save.php', '/work_models.php', '/history.php', '/supervisor.php', '/dashboard.php', '/contract_time_preview.php', '/export_csv.php', '/settings.php', '/admin.php', '/get_user.php', '/terminals.php', '/download.php', '/login.php', '/register.php', '/logout.php'], true)) {
         http_response_code(410);
         header('Content-Type: text/plain; charset=UTF-8');
         echo 'Not available in the synthetic local preview.';

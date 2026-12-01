@@ -5,7 +5,12 @@ namespace App\Http\Controllers;
 use App\Chrono\ChronoReads;
 use App\Chrono\LocalWebAttendance;
 use App\Chrono\OwnOpenReviewReads;
+use App\Chrono\OwnCorrectionDecisionsReads;
+use App\View\ExistingUi\OwnCorrectionDecisions;
 use App\Chrono\OwnMonthReviewReads;
+use App\Chrono\OwnMonthReviewFindingReads;
+use App\Chrono\OwnPeriodComparisonReads;
+use App\View\ExistingUi\OwnPeriodComparison;
 use App\View\ExistingUi\OwnMonthReview;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -32,7 +37,20 @@ final class LocalWebAttendanceController extends Controller
     public function page(Request $request): View|JsonResponse
     {
         if ($request->query('format') === 'status') {
-            return $this->json(fn () => $this->reads->attendanceStatus());
+            return $this->json(function () use ($request): array {
+                $status=$this->reads->attendanceStatus();
+                if ($this->interactions->home && $request->query('home_balance') === '1') {
+                    $summary=$this->reads->homeSummary();
+                    $status['home_balance']=[
+                        'label'=>$summary['total_overtime_formatted'],
+                        'presentation'=>!empty($summary['absence_conflicts']) ? 'unresolved' : (!empty($summary['invalid_records']) ? 'incomplete' : 'current'),
+                        'positive'=>$summary['positive_overtime'],
+                    ];
+                    // Displayed number and its finality come from the same authoritative snapshot.
+                    $status['report_finality']=$summary['report_finality'];
+                }
+                return $status;
+            });
         }
 
         // Registrar already ran RefreshLocalAccount -> auth:web -> auth.session.
@@ -59,15 +77,56 @@ final class LocalWebAttendanceController extends Controller
         if ($this->interactions->home && $this->reads instanceof OwnMonthReviewReads) {
             require_once dirname(__DIR__, 4).'/lib/own_month_review.php';
             $month = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')))->format('Y-m');
-            $ownMonthReview = new OwnMonthReview($month, $language);
+            $findingsAvailable=$this->reads instanceof OwnMonthReviewFindingReads;
+            $ownMonthReview = new OwnMonthReview($month, $language, findingsAvailable: $findingsAvailable);
             if (array_key_exists('month_review', $request->query->all())) {
-                try { $month = \chrono_own_month_review_month($request->query('month_review')); }
-                catch (\InvalidArgumentException) { $month = ''; }
+                $findingsPage=null;
+                try {
+                    $month = \chrono_own_month_review_month($request->query('month_review'));
+                    if (array_key_exists('month_review_page',$request->query->all())) {
+                        $findingsPage=\chrono_own_month_review_page($request->query('month_review_page'));
+                    }
+                } catch (\InvalidArgumentException) { $month = ''; }
                 if ($month === '') { $ownMonthReview = new OwnMonthReview('', $language, requested: true, invalid: true); }
                 else {
-                    try { $ownMonthReview = new OwnMonthReview($month, $language, $this->reads->ownMonthReview($month), requested: true); }
+                    try {
+                        if ($findingsPage!==null && !$findingsAvailable) { throw new \RuntimeException('Own finding navigation unavailable.'); }
+                        $snapshot=$findingsPage===null?$this->reads->ownMonthReview($month)
+                            :$this->reads->ownMonthReviewFindings($month,$findingsPage);
+                        $ownMonthReview = new OwnMonthReview($month, $language, $snapshot, requested: true, findingsAvailable: $findingsAvailable);
+                    }
                     catch (AuthenticationException|AuthorizationException $error) { throw $error; }
                     catch (Throwable) { $ownMonthReview = new OwnMonthReview($month, $language, requested: true, unavailable: true); }
+                }
+            }
+        }
+
+        $ownCorrectionDecisions = null;
+        if ($request->isMethod('GET') && $this->interactions->home && $this->reads instanceof OwnCorrectionDecisionsReads) {
+            try { $ownCorrectionDecisions = new OwnCorrectionDecisions($language, $this->reads->ownCorrectionDecisions()); }
+            catch (AuthenticationException|AuthorizationException $error) { throw $error; }
+            catch (Throwable) { $ownCorrectionDecisions = new OwnCorrectionDecisions($language, unavailable: true); }
+        }
+
+        $ownPeriodComparison = null;
+        if ($this->interactions->home) {
+            require_once dirname(__DIR__, 4).'/lib/own_period_comparison.php';
+            $loaded = new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin'));
+            $from = $loaded->modify('-7 days')->format('Y-m-d');
+            $through = $loaded->modify('-1 day')->format('Y-m-d');
+            $ownPeriodComparison = new OwnPeriodComparison($from, $through, $language);
+            // Preserve raw PHP query strings/arrays before Laravel normalization.
+            parse_str((string) $request->server->get('QUERY_STRING', ''), $comparisonQuery);
+            if (array_key_exists('compare_from', $comparisonQuery) || array_key_exists('compare_through', $comparisonQuery)) {
+                try { [$from, $through] = \own_period_comparison_range($comparisonQuery['compare_from'] ?? null, $comparisonQuery['compare_through'] ?? null, $loaded); }
+                catch (\InvalidArgumentException) { $from = ''; $through = ''; }
+                if ($from === '') { $ownPeriodComparison = new OwnPeriodComparison('', '', $language, requested: true, invalid: true); }
+                elseif (! $this->reads instanceof OwnPeriodComparisonReads) {
+                    $ownPeriodComparison = new OwnPeriodComparison($from, $through, $language, requested: true, unavailable: true);
+                } else {
+                    try { $ownPeriodComparison = new OwnPeriodComparison($from, $through, $language, $this->reads->ownPeriodComparison($from, $through), requested: true); }
+                    catch (AuthenticationException|AuthorizationException $error) { throw $error; }
+                    catch (Throwable) { $ownPeriodComparison = new OwnPeriodComparison($from, $through, $language, requested: true, unavailable: true); }
                 }
             }
         }
@@ -87,7 +146,7 @@ final class LocalWebAttendanceController extends Controller
             reportInvalidCount: count($summary['invalid_records'] ?? []),
             reportInvalidRecordIds: $summary['invalid_record_ids'] ?? [],
             reportUnresolved: $summary['report_finality']['all'] ?? false,
-        ), 'ownOpenReview' => $ownOpenReview, 'ownOpenReviewUnavailable' => $ownOpenReviewUnavailable, 'ownMonthReview' => $ownMonthReview]);
+        ), 'ownOpenReview' => $ownOpenReview, 'ownOpenReviewUnavailable' => $ownOpenReviewUnavailable, 'ownMonthReview' => $ownMonthReview, 'ownPeriodComparison' => $ownPeriodComparison, 'ownCorrectionDecisions' => $ownCorrectionDecisions]);
     }
 
     public function transition(Request $request): JsonResponse

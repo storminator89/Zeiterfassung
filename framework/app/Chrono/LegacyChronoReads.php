@@ -18,7 +18,7 @@ use LogicException;
 use PDO;
 
 /** Thin projection adapter: no legacy bootstrap, HTTP, session globals or writes. */
-final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewReads, OwnOpenReviewReads, HolidayInventoryReads, DepartmentIntegrityReads, OwnApiCorrectionStatusReads, OwnApiCorrectionRequestStatusReads, OwnApiWorkModelReads, OwnSettingsProfileReads, OwnMonthReviewReads, CorrectionQueueRequestReads
+final class LegacyChronoReads implements ChronoReads, OwnApiTimeEntryKindReads, WorkModelCreditPreviewReads, OwnOpenReviewReads, OwnCorrectionDecisionsReads, HolidayInventoryReads, HolidayRefillPreviewReads, OwnStoredValuesExportReads, DepartmentIntegrityReads, AdminRuntimeObservationReads, OwnApiCorrectionStatusReads, OwnApiCorrectionRequestStatusReads, OwnApiCorrectionRecordStatusReads, OwnApiCorrectionCursorStatusReads, OwnApiWorkModelReads, OwnApiWorkModelVersionsReads, OwnSettingsProfileReads, OwnMonthReviewReads, OwnMonthReviewFindingReads, CorrectionQueueRequestReads, OwnCorrectionQueueReads, TeamReportPeriodReads, TeamTimeRecordReviewReads, OwnPeriodComparisonReads, WorkModelCreditPreviewPageReads, OwnAbsenceYearReads, OwnContractTimePreviewReads
 {
     public function __construct(
         private readonly DatabaseManager $database,
@@ -42,8 +42,19 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
             $today = new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin'));
 
             $status = attendance_status($pdo, (int) $actor->getKey());
+            $sessions = $this->rows($pdo,
+                'SELECT id,record_id,started_at,ended_at FROM work_sessions WHERE user_id=? AND ended_at IS NULL ORDER BY id LIMIT 2',
+                [$actor->getKey()]);
+            $liveSession = count($sessions) === 1 ? $sessions[0] : null;
+            $liveBreaks = $liveSession === null ? [] : $this->rows($pdo,
+                'SELECT session_id,started_at,ended_at FROM break_intervals WHERE session_id=? ORDER BY started_at,id',
+                [$liveSession['id']]);
+            $now = time();
+            $liveTiming = LiveAttendanceTiming::fromSnapshot($status, $liveSession, $liveBreaks, $now);
+            $todayProgress = TodayProgress::fromRecords($context, $status, $liveTiming, $today->format('Y-m-d'),
+                planned_minutes($pdo, (int)$actor->getKey(), $today->format('Y-m-d')), $now);
 
-            return ['success' => true, 'start_metadata_version' => 1, 'records' => $records,
+            return ['success' => true, 'start_metadata_version' => 1, 'records' => $records, 'live_timing' => $liveTiming, 'today_progress' => $todayProgress,
                 'report_finality' => $this->reportFinality(report_absence_conflicts($context), $today),
                 'expected_record' => $status['record_id'] === null ? null : (string) $status['record_id'],
             ] + $status;
@@ -63,6 +74,17 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
             }
 
             return $this->rows($pdo, 'SELECT * FROM zeiterfassung WHERE user_id=? ORDER BY '.$order, [$actor->getKey()]);
+        });
+    }
+
+    /** Complete bounded current own SQL values, independently of report quality/calculation gates. */
+    public function ownStoredValuesExport(): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor): array {
+            require_once dirname(__DIR__, 3).'/lib/own_stored_values_export.php';
+
+            return \chrono_own_stored_values_export_snapshot($pdo, (int) $actor->getKey(),
+                new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')));
         });
     }
 
@@ -202,19 +224,52 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
                 }
             }
 
+            // The existing header needs the current exact binding even when
+            // the browsed calendar week has no events. Keep it in this snapshot.
+            $status = attendance_status($pdo, $user);
+
             return [
                 'current_date' => $today, 'range' => $range, 'records' => $calendarRecords,
                 'holidays' => $holidays, 'statistics' => $statistics,
                 'invalid_records' => $invalidRecords, 'absence_conflicts' => $conflicts,
                 'report_finality' => $finality, 'report_incomplete' => $incomplete,
-                'status' => ['success' => true, 'report_finality' => $finality] + attendance_status($pdo, $user),
+                'status' => ['success' => true, 'report_finality' => $finality,
+                    'expected_record' => $status['record_id'] === null ? null : (string) $status['record_id'],
+                ] + $status,
             ];
         });
     }
 
     public function teamReport(string $userSearch = '', mixed $page = null): array
     {
-        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($userSearch, $page): array {
+        return $this->teamReportSnapshot($userSearch, $page, null, false);
+    }
+
+    public function teamTimeRecordReview(): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor): array {
+            if (! in_array($actor->role, ['admin', 'supervisor'], true)) {
+                throw new AuthorizationException('This review requires a current supervisor or administrator.');
+            }
+            require_once dirname(__DIR__, 3).'/lib/team_time_record_review.php';
+            // Exactly the existing report scope, refreshed in this same snapshot.
+            // No request user/date/search selector can hide counterpart evidence.
+            $rows = $this->rows($pdo, "SELECT z.id,z.user_id,u.username,z.startzeit,z.endzeit,z.pause,z.absence_kind,z.planned_minutes,z.beschreibung
+                FROM zeiterfassung z JOIN users u ON z.user_id=u.id
+                WHERE u.supervisor_id=? OR ?='admin' ORDER BY z.id DESC", [$actor->getKey(), $actor->role]);
+
+            return \team_time_record_review($rows);
+        });
+    }
+
+    public function teamReportPeriod(string $userSearch, mixed $page, ?array $range, bool $invalid): array
+    {
+        return $this->teamReportSnapshot($userSearch, $page, $range, $invalid);
+    }
+
+    private function teamReportSnapshot(string $userSearch, mixed $page, ?array $range, bool $invalid): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($userSearch, $page, $range, $invalid): array {
             // The snapshot freshly reloads role/team. A user's own-row policy
             // must NOT accidentally widen this native supervisor-only report.
             if (! in_array($actor->role, ['admin', 'supervisor'], true)) {
@@ -230,7 +285,7 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
                             WHERE u.supervisor_id = ? OR ?='admin'
                             ORDER BY chrono_report_start_epoch(z.startzeit) DESC, z.id DESC", [$actor->getKey(), $actor->role]);
 
-            $report = \supervisor_report_projection($pdo, $records, $userSearch, $page);
+            $report = \supervisor_report_projection($pdo, $records, $userSearch, $page, $range, $invalid);
 
             return $report + ['team_status' => $this->currentTeamStatus($pdo, $actor)];
         });
@@ -293,6 +348,33 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
         }, false);
     }
 
+    public function ownApiCorrectionRecordStatus(string $recordId, ?string $requestId, string $status, int $limit, ?int $offset): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($recordId, $requestId, $status, $limit, $offset): array {
+            require_once dirname(__DIR__, 3).'/lib/api_correction_status.php';
+
+            return \api_own_correction_status_snapshot($pdo, (int) $actor->getKey(), $status, $limit, $offset, $requestId, $recordId);
+        }, false);
+    }
+
+    public function ownApiCorrectionCursorStatus(string $beforeId, ?string $requestId, ?string $recordId, string $status, int $limit, ?int $offset): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($beforeId, $requestId, $recordId, $status, $limit, $offset): array {
+            require_once dirname(__DIR__, 3).'/lib/api_correction_status.php';
+
+            return \api_own_correction_status_snapshot($pdo, (int) $actor->getKey(), $status, $limit, $offset, $requestId, $recordId, $beforeId);
+        }, false);
+    }
+
+    public function ownApiWorkModelVersions(int $limit, ?int $offset): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($limit, $offset): array {
+            require_once dirname(__DIR__, 3).'/lib/api_work_model.php';
+
+            return \api_own_work_model_versions_snapshot($pdo, (int) $actor->getKey(), $limit, $offset);
+        }, false);
+    }
+
     public function ownApiWorkModel(?string $day): array
     {
         return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($day): array {
@@ -302,6 +384,26 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
         }, false);
     }
 
+    public function ownAbsenceYear(mixed $year = null, mixed $page = null): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($year, $page): array {
+            require_once dirname(__DIR__, 3).'/lib/own_absence_year.php';
+
+            return \chrono_own_absence_year_snapshot($pdo, (int) $actor->getKey(), $year, $page,
+                new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')));
+        });
+    }
+
+    public function ownPeriodComparison(string $from, string $through): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($from, $through): array {
+            require_once dirname(__DIR__, 3).'/lib/own_period_comparison.php';
+
+            return \own_period_comparison_snapshot($pdo, (int) $actor->getKey(), $from, $through,
+                new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')));
+        });
+    }
+
     public function ownMonthReview(string $month): array
     {
         return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($month): array {
@@ -309,6 +411,17 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
 
             return \chrono_own_month_review_snapshot($pdo, (int) $actor->getKey(), $month,
                 new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')));
+        });
+    }
+
+    /** Same own classifiers/counts and one bounded finding page share this fresh snapshot. */
+    public function ownMonthReviewFindings(string $month,int $page): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($month,$page): array {
+            require_once dirname(__DIR__, 3).'/lib/own_month_review.php';
+
+            return \chrono_own_month_review_snapshot($pdo, (int) $actor->getKey(), $month,
+                new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')), $page);
         });
     }
 
@@ -323,7 +436,17 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
 
     public function apiTimeEntries(ApiTimeEntriesQuery $query): array
     {
-        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($query): array {
+        return $this->apiTimeEntriesSnapshot($query, null);
+    }
+
+    public function ownApiTimeEntriesByKind(ApiTimeEntriesQuery $query, string $kind): array
+    {
+        return $this->apiTimeEntriesSnapshot($query, $kind);
+    }
+
+    private function apiTimeEntriesSnapshot(ApiTimeEntriesQuery $query, ?string $entryKind): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($query, $entryKind): array {
             $where = ['user_id = :user_id'];
             $parameters = [':user_id' => $actor->getKey()];
             foreach (['start_date' => $query->startDate, 'end_date' => $query->endDate] as $field => $date) {
@@ -335,6 +458,10 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
             if ($query->startDate !== null || $query->endDate !== null) {
                 require_once dirname(__DIR__, 3).'/lib/api_booking_day.php';
                 api_register_booking_day($pdo);
+            }
+            if ($entryKind !== null) {
+                require_once dirname(__DIR__, 3).'/lib/api_time_entry_kind.php';
+                $where[] = \api_time_entry_kind_predicate($pdo, $entryKind);
             }
             require_once dirname(__DIR__, 3).'/lib/report_ordering.php';
             report_register_start_order($pdo);
@@ -373,7 +500,7 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
             return ['success' => true, 'data' => $rows, 'meta' => [
                 'total' => $total, 'filtered' => count($rows),
                 'limit' => $query->limitMetadata, 'offset' => $query->offsetMetadata,
-            ]];
+            ] + ($entryKind === null ? [] : ['entry_kind' => $entryKind])];
         }, false);
     }
 
@@ -424,12 +551,21 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
         return $this->correctionQueueSnapshot($status, $page, $previewRequestId, ['request_id' => $requestId]);
     }
 
+    public function ownCorrectionRequestsPage(string $status, int $page, ?int $previewRequestId, mixed $requestId = null): array
+    {
+        $query = ['own_requests' => '1'];
+        if ($requestId !== null) { $query['request_id'] = $requestId; }
+
+        return $this->correctionQueueSnapshot($status, $page, $previewRequestId, $query);
+    }
+
     private function correctionQueueSnapshot(string $status, int $page, ?int $previewRequestId, array $query): array
     {
         require_once dirname(__DIR__, 3).'/lib/correction_queue_filter.php';
         $lookup = \correction_queue_request_filter($query);
+        $own = \correction_queue_own_filter($query);
 
-        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($status, $page, $previewRequestId, $lookup): array {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($status, $page, $previewRequestId, $lookup, $own): array {
             if (! in_array($status, ['pending', 'all', 'approved', 'rejected', 'withdrawn'], true) || $page < 1) {
                 throw new \InvalidArgumentException('Invalid correction request page.');
             }
@@ -437,7 +573,11 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
             // paging share this fresh snapshot; no request supplies an actor.
             $scope = "(a.user_id=? OR ?='admin' OR (?='supervisor' AND u.supervisor_id=?))";
             $parameters = [$actor->getKey(), $actor->role, $actor->role, $actor->getKey()];
-            if ($lookup['invalid']) {
+            if ($own['enabled']) {
+                $scope .= ' AND a.user_id=?';
+                $parameters[] = $actor->getKey();
+            }
+            if ($lookup['invalid'] || $own['invalid']) {
                 $scope .= ' AND 0'; // Invalid selectors never widen counts or rows.
             } elseif ($lookup['id'] !== null) {
                 $scope .= ' AND a.id=?';
@@ -546,8 +686,42 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
         });
     }
 
+    /** Current own request outcomes only; metadata and current principal share one fresh snapshot. */
+    public function ownCorrectionDecisions(): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor): array {
+            require_once dirname(__DIR__, 3).'/lib/own_correction_decisions.php';
+
+            return \chrono_own_correction_decisions_snapshot($pdo, (int) $actor->getKey(),
+                new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')));
+        });
+    }
+
+    /** Fresh local Admin and calendar data share the unchanged authorized web snapshot. */
+    public function holidayRefillPreview(mixed $year, mixed $region, #[\SensitiveParameter] mixed $json): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($year, $region, $json): array {
+            if ($actor->role !== 'admin' || $actor->auth_source !== 'local') {
+                throw new AuthorizationException('Nur lokale Verwaltung darf Feiertage vorab prüfen.');
+            }
+            require_once dirname(__DIR__, 3).'/lib/holiday_refill_preview.php';
+
+            return \chrono_holiday_refill_preview_snapshot($pdo, $year, $region, $json);
+        });
+    }
+
     /** Existing bounded Native hypothetical comparison; never a writer or recalculation. */
     public function workModelCreditPreview(array $command): array
+    {
+        return $this->workModelCreditPreviewSnapshot($command);
+    }
+
+    public function workModelCreditPreviewPage(array $command, mixed $page): array
+    {
+        return $this->workModelCreditPreviewSnapshot($command, true, $page);
+    }
+
+    private function workModelCreditPreviewSnapshot(array $command, bool $paged=false, mixed $page=null): array
     {
         $authenticated = $this->auth->guard()->user();
         if (! $authenticated instanceof LegacyUser || (int) $authenticated->getKey() < 1) {
@@ -566,13 +740,14 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
         $actorId = (int) $authenticated->getKey();
         unset($password);
 
-        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($command, $version, $actorId): array {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($command, $version, $actorId, $paged, $page): array {
             if ((int) $actor->getKey() !== $actorId || $actor->role !== 'admin') {
                 throw new AuthorizationException('Nur die aktuelle Verwaltung darf Gutschriften vorab prüfen.');
             }
             require_once dirname(__DIR__, 3).'/lib/work_model_credit_preview.php';
 
-            return work_model_credit_preview_locked($pdo, $actorId, $version, $command);
+            return $paged?work_model_credit_preview_locked($pdo, $actorId, $version, $command, $page)
+                :work_model_credit_preview_locked($pdo, $actorId, $version, $command);
         });
     }
 
@@ -708,6 +883,16 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
         });
     }
 
+    public function adminTerminalUsers(): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor): array {
+            if ($actor->role !== 'admin' || $actor->auth_source !== 'local') {
+                throw new AuthorizationException('Lokale Administration erforderlich.');
+            }
+            return $this->rows($pdo, 'SELECT id,username FROM users ORDER BY username', []);
+        });
+    }
+
     public function adminTerminalCredentials(): array
     {
         return $this->snapshot(function (PDO $pdo, LegacyUser $actor): array {
@@ -803,6 +988,18 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
         });
     }
 
+    public function adminRuntimeObservation(bool $includeTerminal): array
+    {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($includeTerminal): array {
+            if ($actor->role !== 'admin' || $actor->auth_source !== 'local') {
+                throw new AuthorizationException('Nur lokale Administration darf Betriebsbeobachtungen lesen.');
+            }
+            require_once dirname(__DIR__, 3).'/lib/runtime_observation.php';
+
+            return \admin_runtime_observation_snapshot($pdo, time(), $includeTerminal);
+        });
+    }
+
     public function departmentIntegrity(mixed $after = null): array
     {
         return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($after): array {
@@ -874,6 +1071,60 @@ final class LegacyChronoReads implements ChronoReads, WorkModelCreditPreviewRead
             'week' => report_conflicts_in_period($conflicts, $weekStart, $weekEnd),
             'month' => report_conflicts_in_period($conflicts, $today->format('Y-m-01'), $today->format('Y-m-t')),
             'year' => report_conflicts_in_period($conflicts, $today->format('Y-01-01'), $today->format('Y-12-31')),
+        ];
+    }
+
+    public function ownContractTimePreview(?ContractPreviewInput $input, bool $useOpening = false, ?string $accountMonth = null): array
+    {
+        return $this->snapshot(static function (PDO $pdo, LegacyUser $actor) use ($input, $useOpening, $accountMonth): array {
+            $balanceEnabled = att_one($pdo, 'SELECT version FROM app_migrations WHERE version=10') !== null;
+            $id = (int) $actor->getKey();
+            $terms = $useOpening ? ContractAccountTerms::current($pdo, $id) : null;
+            $input = $terms === null ? $input : ContractPreviewInput::fromOpeningTerms($terms, $balanceEnabled ? $accountMonth : null);
+            return self::contractPageActor($pdo, $actor) + [
+                'balance_enabled' => $balanceEnabled,
+                'month' => $input?->month,
+                'opening_on' => $terms['opening_on'] ?? null,
+                'preview' => $input === null ? null : ContractTimePreview::fromSnapshot($pdo, $id, $input,
+                    new \DateTimeImmutable('now'), automatic: $balanceEnabled && $terms !== null),
+            ];
+        });
+    }
+
+    public function contractAccountPage(?int $target, int $historyPage, int $ledgerPage = 1): array
+    {
+        return $this->snapshot(static function (PDO $pdo, LegacyUser $actor) use ($target, $historyPage, $ledgerPage): array {
+            $id = (int) $actor->getKey();
+            $admin = $actor->role === 'admin';
+            $user = $target ?? $id;
+            if (!$admin && $user !== $id) {
+                throw new AuthorizationException;
+            }
+            $subject = att_one($pdo, 'SELECT id,username FROM users WHERE id=?', [$user]);
+            if ($subject === null) {
+                throw new \AttendanceError('Konto nicht verfügbar.', 404);
+            }
+            return self::contractPageActor($pdo, $actor) + [
+                'subject' => $subject,
+                'users' => $admin ? $pdo->query('SELECT id,username FROM users ORDER BY username,id')->fetchAll(PDO::FETCH_ASSOC) : [],
+                'terms' => ContractAccountTerms::current($pdo, $user),
+                'history' => ContractAccountTerms::history($pdo, $user, $historyPage),
+                'ledger' => att_one($pdo, 'SELECT version FROM app_migrations WHERE version=10') === null
+                    ? null : ContractBalanceEntries::history($pdo, $user, $ledgerPage),
+            ];
+        });
+    }
+
+    private static function contractPageActor(PDO $pdo, LegacyUser $actor): array
+    {
+        $id = (int) $actor->getKey();
+        $status = attendance_status($pdo, $id);
+        return [
+            'id' => $id, 'username' => $actor->username, 'role' => $actor->role,
+            'status' => [
+                'success' => true,
+                'expected_record' => $status['record_id'] === null ? null : (string) $status['record_id'],
+            ] + $status,
         ];
     }
 

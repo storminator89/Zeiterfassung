@@ -2,7 +2,7 @@
 
 namespace App\View\ExistingUi;
 
-/** Already-authorized selected audit display text; no queries, permissions or parsing here. */
+/** Already-authorized audit values and display labels. */
 final readonly class HistoryPage
 {
     /**
@@ -38,4 +38,44 @@ final readonly class HistoryPage
         public ?string $relationsUrl = null,
         public array $operations = [],
     ) {}
+
+    public static function actorLabel(string $actor, int $viewer, string $name): string
+    {
+        if (preg_match('/\A(web|api):([1-9][0-9]*)(?::user:\2)?\z/', $actor, $match)) {
+            $person = $match[2] === (string) $viewer ? $name : 'Konto #'.$match[2];
+            return $match[1] === 'api' ? $person.' · API' : $person;
+        }
+        if (preg_match('/\Aterminal:([1-9][0-9]*):user:([1-9][0-9]*)\z/', $actor, $match)) {
+            $person = $match[2] === (string) $viewer ? $name : 'Konto #'.$match[2];
+            return $person.' · Praxisterminal #'.$match[1];
+        }
+        return $actor;
+    }
+
+    public static function comparisonValue(string $field, string $value): string
+    {
+        if ($value === 'null') {
+            return '—';
+        }
+
+        if (str_ends_with($field, ' (Unixsekunden)')) {
+            $epoch = json_decode($value);
+            if (is_int($epoch) && $epoch > 0) {
+                $date = gmdate('Y-m-d\TH:i:s\Z', $epoch);
+                $formatted = HumanTime::full($date, includeSeconds: true);
+                return $formatted !== $date ? $formatted : $value;
+            }
+            return $value;
+        }
+
+        $labels = explode(' / ', $field);
+        if (in_array(end($labels), ['Beginn', 'Ende', 'Datum', 'Gültig ab'], true)) {
+            $date = json_decode($value);
+            if (is_string($date) && ($formatted = HumanTime::full($date, includeSeconds: true)) !== $date) {
+                return $formatted;
+            }
+        }
+
+        return $value;
+    }
 }

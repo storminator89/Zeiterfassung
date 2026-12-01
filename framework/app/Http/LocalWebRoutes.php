@@ -7,8 +7,11 @@ use App\Http\Controllers\LocalWebAdminPauseSettingsController;
 use App\Http\Controllers\LocalWebAttendanceController;
 use App\Http\Controllers\LocalWebCorrectionsController;
 use App\Http\Controllers\LocalWebCsvExportController;
+use App\Http\Controllers\LocalWebStoredValuesExportController;
 use App\Http\Controllers\LocalWebDatabaseSnapshotController;
 use App\Http\Controllers\LocalWebDashboardController;
+use App\Http\Controllers\LocalWebContractTimePreviewController;
+use App\Http\Controllers\LocalWebContractAccountController;
 use App\Http\Controllers\LocalWebHomeController;
 use App\Http\Controllers\LocalWebLatestRecordController;
 use App\Http\Controllers\LocalWebLegacyMutationDeniedController;
@@ -20,6 +23,9 @@ use App\Http\Controllers\LocalWebSettingsController;
 use App\Http\Controllers\LocalWebSupervisorController;
 use App\Http\Controllers\LocalWebTerminalDevicesController;
 use App\Http\Controllers\LocalWebWorkModelsController;
+use App\Http\Controllers\LocalWebVacationController;
+use App\Http\Controllers\LocalWebReviewDelegationController;
+use App\Vacation\VacationWeb;
 use App\Http\Middleware\LegacyFormCsrf;
 use App\Http\Middleware\LdapSyncThrottle;
 use App\LegacyDatabase\AttendanceWriter;
@@ -50,13 +56,21 @@ use Symfony\Component\HttpFoundation\Response;
 /** Explicit opt-in registrar. Never called by bootstrap/providers/default routes. */
 final class LocalWebRoutes
 {
-    public static function register(Application $app, bool $includeHistory = false, bool $includeSupervisor = false, bool $includeDashboard = false, bool $includeCsv = false, bool $includeSettings = false, bool $includeAdminPauseSettings = false, bool $includeTerminalDevices = false, bool $includeDatabaseSnapshot = false, bool $includeRegistration = false, bool $includeSetup = false, bool $includeLdapSync = false, bool $useSharedLoginBudget = false, bool $includeTerminalSites = false, bool $includeTerminalCredentialRevocations = false, bool $includeCorrectionWithdrawals = false, bool $includeTerminalDeviceRevocations = false, bool $includeLdapSessionRevocations = false, bool $includeTerminalModuleSettings = false, bool $includeTerminalDevicePairings = false): void
+    public static function register(Application $app, bool $includeHistory = false, bool $includeSupervisor = false, bool $includeDashboard = false, bool $includeCsv = false, bool $includeSettings = false, bool $includeAdminPauseSettings = false, bool $includeTerminalDevices = false, bool $includeDatabaseSnapshot = false, bool $includeRegistration = false, bool $includeSetup = false, bool $includeLdapSync = false, bool $useSharedLoginBudget = false, bool $includeTerminalSites = false, bool $includeTerminalCredentialRevocations = false, bool $includeCorrectionWithdrawals = false, bool $includeTerminalDeviceRevocations = false, bool $includeLdapSessionRevocations = false, bool $includeTerminalModuleSettings = false, bool $includeTerminalDevicePairings = false, bool $includeTerminalCredentialCreation = false): void
     {
+        $vacationEnabled=$app->bound(RuntimeDatabase::class) && $app->make(RuntimeDatabase::class)->isVacationWorkflowV7();
+        $planningEnabled = $vacationEnabled && $app->make(RuntimeDatabase::class)->supportsVacationPlanning();
+        $contractEnabled = $planningEnabled && $app->make(RuntimeDatabase::class)->supportsContractAccount();
+        if ($vacationEnabled) {
+            if (!$app->bound(AttendanceWriter::class)) { throw new LogicException('Vacation routes require their admitted writer.'); }
+            $app->scoped(VacationWeb::class,fn($app)=>new VacationWeb($app->make('auth'),$app->make('db'),
+                $app->make(RuntimeDatabase::class),$app->make(\App\Auth\AccountLifecycleWebIdentity::class),
+                fn():AttendanceWriter=>$app->make(AttendanceWriter::class)));
+        }
         if ($app->bound(RuntimeDatabase::class)
-            && ($runtime = $app->make(RuntimeDatabase::class))->isAccountLifecycleV5()) {
-            // Normal immutable Runtime admission, not an alternate opener. The
-            // current V5 hold refuses before this registrar changes anything.
-            // V4 receives no additional read or changed connection lifetime.
+            && ($runtime = $app->make(RuntimeDatabase::class))->hasGenerationBoundAccountAuthority()) {
+            // Exact physical Runtime admission and retained local recovery,
+            // not an alternate opener or profile alias. V4 receives no extra read.
             LocalWebRecoveryEligibility::requireReadSnapshot(
                 $runtime->readConnection($app->make('config')->get('database.connections.chrono', []), 'chrono'),
                 $includeSetup,
@@ -64,6 +78,10 @@ final class LocalWebRoutes
         }
         if ($useSharedLoginBudget !== SharedLoginBudgetServiceProvider::selected($app)) {
             throw new LogicException('Login route and shared budget selection must agree.');
+        }
+        if ($includeTerminalCredentialCreation && (!$includeTerminalDevices || !$includeTerminalDevicePairings
+            || $app->make('config')->get('app.debug') !== false || !$app->bound(AttendanceWriter::class))) {
+            throw new LogicException('Terminal credential creation requires its authenticated page, non-debug mode and admitted writer.');
         }
         if ($includeTerminalSites && ! $includeTerminalDevices) {
             throw new LogicException('Terminal site creation requires its existing device page.');
@@ -87,7 +105,7 @@ final class LocalWebRoutes
         if ($includeCorrectionWithdrawals && ($app->make('config')->get('app.debug') !== false
             || ! $app->bound(RuntimeDatabase::class)
             || (! $app->make(RuntimeDatabase::class)->isIntakePolicyV4()
-                && ! $app->make(RuntimeDatabase::class)->isAccountLifecycleV5())
+                && ! $app->make(RuntimeDatabase::class)->hasGenerationBoundAccountAuthority())
             || ! $app->bound(AttendanceWriter::class))) {
             throw new LogicException('Correction withdrawal requires explicit non-debug writable V4 or V5 composition.');
         }
@@ -95,7 +113,7 @@ final class LocalWebRoutes
             || $app->make('config')->get('app.debug') !== false
             || ! $app->bound(RuntimeDatabase::class)
             || (! $app->make(RuntimeDatabase::class)->isIntakePolicyV4()
-                && ! $app->make(RuntimeDatabase::class)->isAccountLifecycleV5())
+                && ! $app->make(RuntimeDatabase::class)->hasGenerationBoundAccountAuthority())
             || ! $app->bound(AttendanceWriter::class)
             || $app->bound(\App\Chrono\LocalWebLdapSessionRevocations::class))) {
             throw new LogicException('LDAP session revocation requires its explicit non-debug writable V4 or V5 Admin composition.');
@@ -117,6 +135,7 @@ final class LocalWebRoutes
         $app->make('config')->set('chrono_terminal_admin.device_revocations_enabled', $includeTerminalDeviceRevocations);
         $app->make('config')->set('chrono_terminal_admin.module_settings_enabled', $includeTerminalModuleSettings);
         $app->make('config')->set('chrono_terminal_admin.device_pairings_enabled', $includeTerminalDevicePairings);
+        $app->make('config')->set('chrono_terminal_admin.credential_creation_enabled', $includeTerminalCredentialCreation);
         // No opt-in page may be registered against missing or replaced chart bytes.
         if ($includeSupervisor) {
             self::requireSupervisorChartAssets();
@@ -140,7 +159,7 @@ final class LocalWebRoutes
             || $app->make('config')->get('app.debug') !== false
             || ! $app->bound(RuntimeDatabase::class)
             || (! $app->make(RuntimeDatabase::class)->isIntakePolicyV4()
-                && ! $app->make(RuntimeDatabase::class)->isAccountLifecycleV5())
+                && ! $app->make(RuntimeDatabase::class)->hasGenerationBoundAccountAuthority())
             || ! $app->bound(AttendanceWriter::class)
             || ! $app->make(CacheFactory::class)->store('file')->getStore() instanceof FileStore)) {
             throw new LogicException('LDAP HTTP sync requires explicit writable V4 or V5, non-debug Admin composition and persistent file cache.');
@@ -155,7 +174,10 @@ final class LocalWebRoutes
 
         // Native attendance/correction/model fields were never globally trimmed/coerced.
         // " 1 " must not become either a confirmation or a cancellation flag.
-        $nativeFormPath = fn (Request $request): bool => in_array($request->path(), ['/', 'index.php', 'attendance.php', 'adjustments.php', 'get_time_records.php', 'save.php', 'work_models.php', 'get_latest_record.php', 'delete.php', 'import.php'], true)
+        $nativeFormPath = fn (Request $request): bool => in_array($request->path(), ['/', 'index.php', 'attendance.php', 'adjustments.php', 'get_time_records.php', 'save.php', 'vacation.php', 'work_models.php', 'get_latest_record.php', 'delete.php', 'import.php'], true)
+            || ($includeDashboard && $request->path() === 'contract_time_preview.php')
+            || ($contractEnabled && $request->path() === 'contract_account.php')
+            || ($planningEnabled && in_array($request->path(), ['vacation_delegations.php', 'coverage.php'], true))
             || ($includeSettings && $request->path() === 'settings.php')
             || ($includeAdminPauseSettings && $request->path() === 'admin.php')
             || ($includeRegistration && $request->path() === 'register.php')
@@ -164,7 +186,7 @@ final class LocalWebRoutes
         TrimStrings::skipWhen($nativeFormPath);
         ConvertEmptyStringsToNull::skipWhen($nativeFormPath);
 
-        $app->make(ExceptionHandler::class)->renderable(function (AuthenticationException $error, Request $request) use ($includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings) {
+        $app->make(ExceptionHandler::class)->renderable(function (AuthenticationException $error, Request $request) use ($contractEnabled, $planningEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings) {
             if ($request->path() === 'get_latest_record.php') {
                 // Explicit unauthorized transport, not the native accidental200.
                 return new Response('Nicht angemeldet.', 401,
@@ -177,6 +199,9 @@ final class LocalWebRoutes
                     $request->path() === 'delete.php' ? 401 : 403,
                     ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']);
             }
+            if ($includeCsv && $request->path() === 'export_stored_values.php') {
+                return new Response('Please sign in again.',401,['Content-Type'=>'text/plain; charset=UTF-8','Cache-Control'=>'no-store','X-Content-Type-Options'=>'nosniff']);
+            }
             if ($includeDatabaseSnapshot && $request->path() === 'download.php') {
                 return new Response('Please sign in again.', 401,
                     ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store']);
@@ -186,6 +211,9 @@ final class LocalWebRoutes
                     ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store']);
             }
             if (($includeSettings && $request->path() === 'settings.php')
+                || ($includeDashboard && $request->path() === 'contract_time_preview.php')
+                || ($contractEnabled && $request->path() === 'contract_account.php')
+                || ($planningEnabled && in_array($request->path(), ['vacation_delegations.php', 'coverage.php'], true))
                 || ($includeAdminPauseSettings && $request->path() === 'admin.php')) {
                 return $request->isMethod('POST')
                     ? new Response('Please sign in again.', 401, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'no-store'])
@@ -220,7 +248,7 @@ final class LocalWebRoutes
         $router->group(['middleware' => [
             EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class,
             ShareErrorsFromSession::class, LegacyFormCsrf::class, SubstituteBindings::class,
-        ]], function () use ($router, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeRegistration, $includeSetup, $includeLdapSync, $useSharedLoginBudget, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
+        ]], function () use ($router, $vacationEnabled, $planningEnabled, $contractEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeRegistration, $includeSetup, $includeLdapSync, $useSharedLoginBudget, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
             $router->get('login.php', [LocalWebSessionController::class, 'create'])->name('login');
             $login = $router->post('login.php', [LocalWebSessionController::class, 'store']);
             if (! $useSharedLoginBudget) {
@@ -234,7 +262,7 @@ final class LocalWebRoutes
                 $router->get('register.php', [LocalWebRegistrationController::class, 'create']);
                 $router->post('register.php', [LocalWebRegistrationController::class, 'store'])->middleware('throttle:chrono-web-register');
             }
-            $router->group(['middleware' => [RefreshLocalAccount::class, 'auth:web', 'auth.session']], function () use ($router, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeLdapSync, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
+            $router->group(['middleware' => [RefreshLocalAccount::class, 'auth:web', 'auth.session']], function () use ($router, $vacationEnabled, $planningEnabled, $contractEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeLdapSync, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
                 foreach (['/', 'index.php', 'attendance.php'] as $path) {
                     $router->get($path, [LocalWebAttendanceController::class, 'page']);
                     $router->post($path, [LocalWebAttendanceController::class, 'transition']);
@@ -246,6 +274,18 @@ final class LocalWebRoutes
                 $router->match(array_values(array_unique([...Router::$verbs, 'TRACE', 'CONNECT'])),
                     'get_latest_record.php', [LocalWebLatestRecordController::class, 'latest']);
                 $router->post('save.php', [LocalWebHomeController::class, 'absence']);
+                if ($vacationEnabled) {
+                    $router->get('vacation.php',[LocalWebVacationController::class,'index'])->name('chrono.vacation');
+                    $router->post('vacation.php',[LocalWebVacationController::class,'store']);
+                }
+                if ($planningEnabled) {
+                    $router->get('vacation_delegations.php', [LocalWebReviewDelegationController::class, 'index'])->name('chrono.vacation-delegations');
+                    $router->post('vacation_delegations.php', [LocalWebReviewDelegationController::class, 'store']);
+                    $router->get('coverage.php',[\App\Http\Controllers\LocalWebTeamCoverageController::class,'index'])->name('chrono.coverage');
+                    $router->post('coverage.php',[\App\Http\Controllers\LocalWebTeamCoverageController::class,'update']);
+                    $router->get('leave_account.php',[\App\Http\Controllers\LocalWebLeaveAccountController::class,'index'])->name('chrono.leave-account');
+                    $router->post('leave_account.php',[\App\Http\Controllers\LocalWebLeaveAccountController::class,'store']);
+                }
                 // Native stubs have no method guard. Include standard TRACE/CONNECT
                 // as well as router verbs; unsafe methods still require CSRF.
                 $denialMethods = array_values(array_unique([...Router::$verbs, 'TRACE', 'CONNECT']));
@@ -261,9 +301,16 @@ final class LocalWebRoutes
                 }
                 if ($includeDashboard) {
                     $router->get('dashboard.php', [LocalWebDashboardController::class, 'index']);
+                    $router->match(['GET', 'POST'], 'contract_time_preview.php', LocalWebContractTimePreviewController::class)
+                        ->name('chrono.contract-preview');
+                }
+                if ($contractEnabled) {
+                    $router->get('contract_account.php', [LocalWebContractAccountController::class, 'index'])->name('chrono.contract-account');
+                    $router->post('contract_account.php', [LocalWebContractAccountController::class, 'store']);
                 }
                 if ($includeCsv) {
                     $router->get('export_csv.php', [LocalWebCsvExportController::class, 'index'])->name('chrono.export-csv');
+                    $router->get('export_stored_values.php', [LocalWebStoredValuesExportController::class, 'index'])->name('chrono.export-stored-values');
                 }
                 if ($includeSettings) {
                     $router->get('settings.php', [LocalWebSettingsController::class, 'index']);
@@ -332,7 +379,7 @@ final class LocalWebRoutes
             'vendor/fullcalendar/7.1.3/themes/classic/global.js' => 'a66eb65fc730f3b662f9c1ef30f8f741c42dcfe381d089f78dac322bf4dfbd5d',
             'vendor/fullcalendar/7.1.3/themes/classic/palette.css' => '5fa284fcef81b68bca7780f72fd110929284d0bf993b9ce5a8bffed54e3d38ee',
             'vendor/fullcalendar/7.1.3/themes/classic/theme.css' => 'e284a8b53bc52d362d172d37fdc59fe3ae821bc11d6a85d6fab7e20bdf45f043',
-            'assets/js/chrono-calendar.js' => '28e08f3d98272460b703adf080c31148fb3480f8df9ea32ef44021b72145c9ec',
+            'assets/js/chrono-calendar.js' => '881d56f9755e30d14e12a92a0d890528b277d07fc7fc33937386102cb4385328',
         ];
         foreach ($assets as $name => $hash) {
             $path = $directory.$name;
@@ -353,7 +400,7 @@ final class LocalWebRoutes
             || $config->get('cache.stores.'.$store.'.driver') !== 'file') {
             throw new LogicException('The opt-in local web stack requires explicit persistent Laravel session blocking.');
         }
-        $v5 = $app->bound(RuntimeDatabase::class) && $app->make(RuntimeDatabase::class)->isAccountLifecycleV5();
+        $v5 = $app->bound(RuntimeDatabase::class) && $app->make(RuntimeDatabase::class)->hasGenerationBoundAccountAuthority();
         $lock = $config->get('session.block_lock_seconds');
         $wait = $config->get('session.block_wait_seconds');
         if (! is_int($lock) || ($v5 ? $lock !== 0 : $lock < 1) || ! is_int($wait) || $wait < 1) {

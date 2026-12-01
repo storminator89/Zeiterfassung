@@ -64,6 +64,7 @@ Auch Administratoren lesen hier nur das eigene Konto, keine Mitarbeiterliste.
 | `POST /workentry` | Legacy-Startalias mit JSON-Objekt; `event_id` dringend mitsenden. Kein historischer Writer. Nichtleere `endzeit`/`pause` werden verweigert; `startzeit` und alte `beschreibung`/`standort`-Parameter bestimmen die Buchung nicht. Neue optionale `location`/`note` werden nach [CH-45](CH45-START-METADATA.md) gespeichert. |
 | `POST /setendzeit` | Legacy-Endalias, `id` muss zur eigenen offenen Buchung passen; `event_id` und `confirm_end_pause` mitsenden. Antwort ist dieselbe Quittung mit **`record_id`**, nicht `id`. |
 | `GET /users` | `{success:true,data:[{id,username,email,role}]}` für das eigene Konto. Normalerweise genau ein Element; bei Kontolöschung zwischen Prüfung und Lesen kann die Liste leer sein. |
+| `GET /work-models` | Eigene gespeicherte Modellversionen mit `limit`/`offset`, exakten IDs und sieben Wochenminuten; keine Soll-/Saldoberechnung. [Vertrag und Grenzen](framework/api-own-work-model-versions.md). |
 | `GET /timeentries` | Eigene rohe Berichtszeilen und `meta`; siehe Filtergrenzen unten. |
 | `DELETE /timeentry/{numericId}` | **Kein Erfolgspfad:** authentifizierte JSON-409-Sperre, auch ohne Datensatzabfrage. Keine direkte Löschung und keine implizite API zum Einreichen eines Korrekturantrags. |
 
@@ -356,8 +357,9 @@ SQLite-`date(startzeit)`-UTC-Grenze ist damit nicht mehr der aktuelle
 API-Vertrag. Leere/NULL-/vom bestehenden Parser unlesbare Startwerte ergeben
 bei Datumsfilterung SQL-NULL und werden ausgeschlossen; ungefiltert bleiben
 rohe Zeilen erhalten. Keine Datenreparatur oder erweiterte Parserzusage.
-Geprüft wird bei Querydaten weiterhin nur `YYYY-MM-DD` per Regex, nicht
-Kalendergültigkeit, Reihenfolge oder Intervallüberlappung.
+Die Datumsfilter erwarten den exakten Text `YYYY-MM-DD`. Zusätzliche Zeichen,
+darunter ein abschließender Zeilenumbruch, führen zu HTTP 400. Die Prüfung
+beschränkt sich auf das Format.
 
 `limit` und `offset` werden nun durch denselben strengen Parser in nativer
 API und inaktivem Framework-Kandidaten geprüft. `limit`: Standard **100**,
@@ -427,49 +429,52 @@ Abgleich mit dann aktuellem `main` sowie die vollständige autorisierte
 HTTP-/Clientabnahme erforderlich. #25 wird durch den begrenzten CLI-/Quellen-
 Nachweis allein **nicht geschlossen**.
 
-### Exakte Datumstextgrenze für `/timeentries` (#68)
 
-Auf Main `2f829196ef9f403d40ee6806bff8327048692874` / Tree
-`60fc0967d7bc450c1177e7574e3d6db81b939237` akzeptierten die Native- und Laravel-
-Formatregex für `start_date`/`end_date` ein zusätzliches abschließendes LF:
-PCRE `$` kann vor diesem letzten Zeilenumbruch treffen. Ein erfundener Eintrag
-am ausgewählten Anfangstag fehlte dadurch im erfolgreich gemeldeten Teilbestand
-(`start_date=2026-10-30%0A`: HTTP 200, weniger Treffer als ohne LF).
-Dies belegt keinen betroffenen realen Bestand oder Berechtigungsfehler.
+### Eigene Korrekturstatus nach gespeicherter Buchungsreferenz
 
-Beide vorhandenen Formatprüfungen verwenden jetzt `\A` und `\z` statt `^`/`$`.
-Der Datumstext muss vollständig genau die bisherige zehnstellige Form abdecken.
-Ein abschließendes LF führt vor dem Datenread zum vorhandenen JSON-400 mit
-`Invalid start_date format. Use YYYY-MM-DD` beziehungsweise der identischen
-`end_date`-Meldung. Keine Trimmung, Reparatur, neue Parserbibliothek oder
-Kalenderprüfung: bisher formgültige unmögliche Kalenderdaten/Jahr `0000`,
-Auslassung, unbekannte ignorierte Parameter und umgekehrte Bereiche behalten
-ihren bisherigen Vertrag. Auch die Laravel-Variante wertet weiter den rohen
-Querystring aus; normalisierte Requestfelder dürfen ungültiges LF nicht heilen.
+`GET /api.php/corrections` akzeptiert zusätzlich das optionale kanonische
+Stringfeld `record_id`. Es grenzt ausschließlich die eigenen bereits vorhandenen
+Anträge nach deren gespeicherter Referenz ein, zusammen mit `status`, `request_id`
+und bisheriger Pagination; keine fremde Kontoauswahl, Buchungsprüfung oder
+Schreibberechtigung. Nur bei ausdrücklicher Auswahl enthält `meta.record_id`
+den exakten String. Ohne Auswahl bleiben bisherige Antworten unverändert.
+[Vertrag, Fehler- und Abnahmegrenzen](framework/api-own-correction-status.md#own-stored-record-reference-filter--partial-68).
 
-Keine neue Route, Abfrage, Count-, Paging-, Berliner Buchungstags-, DTO-,
-Reader-/Writer-/Auth-/JWT-/Source-/Runtime-/Host-/Securityänderung. Die SQL-
-Prädikate und gebundenen Werte gültiger Eingaben bleiben unverändert; auch
-Admins lesen nur ihr eigenes Konto. Alle anderen API-/Mutationsfunktionen und
-die ursprünglichen 400-Meldungen bleiben bytegleich.
 
-Ein grober PHP 8.5.12 / SQLite 3.46.1 / Laravel 13.38.0 Memory-Journey vergleicht
-den tatsächlich extrahierten alten/neuen Native-Handler sowie den alten/neuen
-Laravel-Controller mit echter Validatorfabrik und unverändertem Snapshotreader.
-Die alte LF-Annahme und der still veränderte Count sind in beiden Varianten
-reproduziert. 57 Vorher-/Nachher-Draht-/Statusvergleiche über Benutzer-,
-Supervisor- und Adminidentität bestätigen die übrigen gültigen/ungültigen
-Datums-, Kalenderform-, Eigentümer- und Pagingfälle. LF an beiden Grenzen wird
-jetzt vor dem Read abgewiesen; feste Fehlertexte, Rawquery-Verhalten,
-Quell-/Schema-/Auditbestand, Änderungszähler, `query_only`, native Session und
-Zeitzone bleiben erhalten. Ein erster externer Baseline-Controllerimport brauchte
-seinen ursprünglichen Dateikontext für definitionsreine Includes; nur der
-Prüfimport wurde korrigiert, keine Produktgrenze.
+### Eigene Korrekturstatus mit exklusiver ID-Fortsetzung
 
-RequestGuard ist ein Identitätsdouble, Native-Bootstrap/Router sind ausgelassen.
-Kein echter JWT-/Login-/Auth-/HTTP-/Browser-/Produktions-/Konkurrenz-/Performance-
-nachweis, keine echten Konten/Daten/Zugangsdaten/Schlüssel, Dateidatenbank,
-Runtimeaktivierung oder Deployment. Keine neue Repo-Testsuite oder
-manueller CI-Lauf; notwendige PHP-Syntax und Diffcheck sind separat geprüft.
-#68 bleibt offen; Browser-/Clientabnahme und vollständiger Workflowausbau sind
-hiermit nicht behauptet.
+`GET /api.php/corrections?before=14` liest nur die eigenen passenden Anträge mit
+ID kleiner als 14. Für die nächste ID-absteigende Seite den letzten gelieferten
+`request_id`-String unverändert als `before` verwenden; normalerweise ohne Offset.
+Später hinzugekommene höhere IDs verdrängen diese Fortsetzung nicht. Bestehende
+Status-/Antrags-/Referenzfilter und Pagination gelten zusätzlich; `meta.total`
+zählt nur verbleibende Treffer unterhalb der Grenze. Nur bei Auswahl kommt
+`meta.before` hinzu. Das ist kein Feed oder seitenübergreifender Snapshot, und die
+Grenz-ID wird nicht auf Existenz oder Eigentum geprüft.
+[Genauer Vertrag und offene Grenzen](framework/api-own-correction-status.md#exclusive-continuation-below-an-own-request-id--partial-68).
+
+### Eigene Rohzeilen nach gespeicherter Art filtern
+
+`GET /api.php/timeentries?entry_kind=work` beziehungsweise `entry_kind=absence`
+schränkt ausschließlich die eigene vorhandene Rohzeilenliste nach der bestehenden
+Arbeits-/Abwesenheitsklassifikation ein. Datum, Reihenfolge und Pagination gelten
+zusätzlich; `meta.total` zählt passende eigene Zeilen vor Paging. Nur beim Opt-in
+kommt `meta.entry_kind` hinzu. Ohne das Feld bleiben Antwort und Verhalten unverändert.
+Das ist keine Urlaubsfreigabe, Gutschriften-/Dauer-/Validitätszusage oder neue
+Schreibroute. [Exakter Vertrag und Grenzen](framework/api-timeentry-kinds.md).
+
+
+## Standard-Laravel-V7: Urlaubsanträge sind keine gebuchten Zeiteinträge
+
+Der explizite Standard-Workflow `vacation-requests-v7` führt keine neue
+Bearer-REST- oder MCP-Urlaubsroute ein. Pending-Anträge erzeugen keine
+Zeiteinträge. Erst die berechtigte fremde Web-Freigabe erzeugt gespeicherte
+Gutschriften für das unveränderte eigene `GET /api.php/timeentries` (einschließlich
+`entry_kind=absence`); die getrennt freigegebene Stornierung entfernt nur die
+exakt zugeordneten unveränderten Originalgutschriften. `/api.php/corrections`
+bleibt die Buchungskorrektur, keine Urlaubsantrags- oder Freigabe-API. Bestehende
+JWT-Wireclaims und JSON-Leseformen bleiben unverändert. Web-Formvertrag,
+Same-Cohort-Upgrade, Kanalmetadaten und ausdrücklich offene Integrationen:
+[Urlaubsworkflow im Standard-Laravel](framework/vacation-requests-standard.md#web-transport-and-existing-api-contract).
+Ein Wrapper erhält dadurch keine zusätzliche Entscheidungs-, Team- oder
+Schreibberechtigung und darf die geschützte Web-/CSRF-Grenze nicht umgehen.

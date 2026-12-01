@@ -210,7 +210,7 @@ define('BUTTON_GENERATE_TOKEN', 'Token generieren');
 define('BUTTON_API_DOC', 'API-Dokumentation');
 define('MODAL_TITLE_EDIT_USER', 'Benutzer bearbeiten');
 define('FORM_REGULAR_WORKING_HOURS', 'Regelarbeitszeit');
-define('FORM_OVERTIME', '����berstunden');
+define('FORM_OVERTIME', 'Überstunden');
 define('FORM_NEW_PASSWORD', 'Neues Passwort (leer lassen für keine Änderung)');
 define('BUTTON_CANCEL', 'Abbrechen');
 define('SEARCH_USERS', 'Benutzer suchen');
@@ -391,5 +391,21 @@ define('HOLIDAY_INVENTORY_YEARS_NOTE', 'Nur erkannte Jahrespräfixe, höchstens 
 define('HOLIDAY_INVENTORY_YEARS_LIMITED', 'Weitere gespeicherte Jahrgänge sind nicht aufgelistet; sie können weiterhin über die Jahreswahl geprüft werden.');
 define('HOLIDAY_INVENTORY_YEARS_EMPTY', 'Keine erkannten Jahrgänge gespeichert. Das bedeutet weder keine Feiertage noch einen fehlerfreien Bestand.');
 define('HOLIDAY_INVENTORY_YEAR_ROWS', '%d · %d gespeicherte Zeilen');
+define('HOLIDAY_INVENTORY_UNASSIGNED_ROWS', '%d gespeicherte Zeilen ohne erkennbare Jahreskennung von 0001 bis 9999 fehlen in der Jahreswahl. Verwaltung muss die Originalwerte prüfen; nichts wurde zugeordnet oder repariert.');
 
+define('CORRECTION_REQUESTED_AT', 'Antrag gestellt (Europe/Berlin)');
+define('CORRECTION_DECIDED_AT', 'Entscheidung gespeichert');
+define('CORRECTION_WITHDRAWN_AT', 'Rücknahme gespeichert');
+define('CORRECTION_TIME_UNAVAILABLE', 'Zeitpunkt nicht auswertbar');
+define('SETTINGS_SAVE_SUCCESS_TITLE', 'Erfolg!');
+define('SETTINGS_SAVE_SUCCESS_MESSAGE', 'Einstellungen erfolgreich aktualisiert!');
+define('LATEST_TIMESTAMP_REVIEW_HINT', 'Altzeit-Prüfhinweis: Mindestens ein gespeicherter Zeitpunkt hat einen vorhandenen Befund zu Format, Gültigkeit oder Berliner Zeitumstellung. Anzeige und Berechnung bleiben unverändert und bestätigen keine eindeutige Altzeit. Bitte Original prüfen.');
+define('SUPERVISOR_PERIOD_NOTE', 'Nur die Detailtabelle wird gefiltert. Kennzahlen, Charts und Teamwochenplan darüber bleiben unverändert.');
+define('SUPERVISOR_PERIOD_INVALID', 'Ungültiger Detailzeitraum. Es werden keine Detailzeilen angezeigt. Gültige Von-/Bis-Daten eingeben oder den Zeitraum abwählen.');
+define('SUPERVISOR_PERIOD_UNAVAILABLE', 'Der Detailzeitraum ist in diesem Profil nicht verbunden. Es werden keine Berichtszeilen angezeigt.');
+define('SUPERVISOR_PERIOD_NOT_APPLIED', 'Die vollständige Quelle hat ungeklärte Datenhinweise. Der Detailzeitraum wird nicht angewendet.');
+define('SUPERVISOR_PERIOD_APPLY', 'Detailzeitraum anwenden');
+define('SUPERVISOR_PERIOD_FROM', 'Starttag von (Berlin)');
+define('SUPERVISOR_PERIOD_TO', 'Starttag bis (Berlin)');
+define('SUPERVISOR_PERIOD_CLEAR', 'Zeitraum entfernen');
 ?>

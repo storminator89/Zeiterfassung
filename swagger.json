@@ -413,7 +413,7 @@
     "/api.php/corrections": {
       "get": {
         "summary": "Get only the authenticated account's correction request statuses",
-        "description": "Read-only own-account snapshot, including for admin/supervisor tokens. No reason, proposed/original time, reviewer identity, mutation, notification/delivery receipt or review permission. IDs and epoch seconds are exact decimal strings. Offset pages can shift with new requests. Optional request_id narrows the same own-account snapshot to one exact request; foreign/nonexistent IDs both return an empty matching set. Pagination and status remain conjunctive filters; no notification or write retry is triggered. Native retains its existing bearer JWT/password-version guard. Laravel retains its separate API admission/generation/operating policy and raw HTTP method/URL rules; those gates are not added to Native.",
+        "description": "Read-only own-account snapshot, including for admin/supervisor tokens. No reason, proposed/original time, reviewer identity, mutation, notification/delivery receipt or review permission. IDs and epoch seconds are exact decimal strings. Offset pages can shift with new requests. Optional request_id narrows the same own-account snapshot to one exact request; foreign/nonexistent IDs both return an empty matching set. Pagination and status remain conjunctive filters; no notification or write retry is triggered. Native retains its existing bearer JWT/password-version guard. Laravel retains its separate API admission/generation/operating policy and raw HTTP method/URL rules; those gates are not added to Native. Optional record_id filters the stored record reference of the same own requests; it does not query or attest existence/ownership of that referenced booking. All selectors are conjunctive and counts precede pagination. Requests without a stored record reference do not match this filter. Optional before is an exclusive exact request-ID boundary (id < before) for continuing in descending order. Later higher IDs do not shift that boundary. Other filters and offset still apply. This is not a cross-page snapshot or change feed; status/ownership/source changes can still affect later reads. meta.total counts remaining matching rows below the boundary.",
         "security": [
           {
             "bearerAuth": []
@@ -429,6 +429,18 @@
               "type": "string",
               "pattern": "^[1-9][0-9]{0,18}$",
               "maxLength": 19
+            }
+          },
+          {
+            "name": "record_id",
+            "in": "query",
+            "required": false,
+            "description": "Optional exact positive stored record reference (1..9223372036854775807), without leading zeros, signs, whitespace or exponent. Same own-request scope; conjunctive with status/request_id/pagination. Does not check booking existence or ownership.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "maxLength": 19,
+              "example": "9007199254740993"
             }
           },
           {
@@ -468,6 +480,18 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 2147483647
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Optional exclusive exact positive request-ID boundary (1..9223372036854775807). Use the last returned request_id without converting it to a Number. Same own scope; conjunctive with status/request_id/record_id/limit/offset. Does not attest existence or ownership of the boundary ID.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}(?![\\s\\S])",
+              "maxLength": 19,
+              "example": "9007199254740993"
             }
           }
         ],
@@ -588,6 +612,18 @@
                           "enum": [
                             "request_id_desc"
                           ]
+                        },
+                        "record_id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "maxLength": 19,
+                          "description": "Present only when record_id was explicitly supplied; echoes the validated stored-reference selector, not proof of booking ownership/existence, review permission or delivery."
+                        },
+                        "before": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}(?![\\s\\S])",
+                          "maxLength": 19,
+                          "description": "Present only when before was supplied; exact validated exclusive boundary, not proof of request existence/ownership or a stable snapshot."
                         }
                       }
                     }
@@ -669,6 +705,19 @@
               "maximum": 2147483647,
               "default": 0
             }
+          },
+          {
+            "name": "entry_kind",
+            "in": "query",
+            "required": false,
+            "description": "Optional exact scalar work or absence. Uses the existing stored booking_is_absence classification: non-empty modern absence_kind or exact legacy Urlaub/Krankheit/Feiertag description. Not approval, entitlement, valid time or completed status. Omitted keeps the existing all-own-row response. Malformed, duplicate, array or other values return JSON 400; raw extraction does not lose a late kind field to max_input_vars. Combines with existing date and pagination rules; no subject selector.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "work",
+                "absence"
+              ]
+            }
           }
         ],
         "responses": {
@@ -703,7 +752,7 @@
             }
           },
           "400": {
-            "description": "Invalid pagination type/syntax/range, or invalid scalar date syntax (not a full calendar-validation guarantee). Pagination rejection is JSON 400 before SQL; bootstrap and authentication run earlier.",
+            "description": "Invalid pagination type/syntax/range, or invalid scalar date syntax (not a full calendar-validation guarantee). Pagination rejection is JSON 400 before SQL; bootstrap and authentication run earlier. Invalid entry_kind representation/value, duplicate or array also returns fixed JSON 400 before the entry read; existing pagination/date error precedence remains.",
             "content": {
               "application/json": {
                 "schema": {
@@ -731,7 +780,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "Own raw reporting rows ordered before paging by chrono_report_start_epoch(startzeit) DESC, id DESC (instant order, descending ID tie-break; unreadable starts remain SQL NULL last); no user_id selector, overlap-window selection or normalization. Inclusive date bounds use the Europe/Berlin reporting start day via chrono_api_booking_day(startzeit), shared with report_day; no day splitting. Empty/unreadable starts are excluded under date filters, not repaired. Syntax-only query dates. Strict nonnegative integer pagination: limit defaults to 100, maximum 1000, 0 returns no rows; offset defaults to zero, maximum 2147483647. meta.limit is the effective integer limit; omitted meta.offset stays null. Deliberate compatibility change: omitted limit and offset-only no longer return unlimited rows. Iterate pages using explicit limit/offset; see docs/API-CONTRACT.md."
+        "description": "Own raw reporting rows ordered before paging by chrono_report_start_epoch(startzeit) DESC, id DESC (instant order, descending ID tie-break; unreadable starts remain SQL NULL last); no user_id selector, overlap-window selection or normalization. Inclusive date bounds use the Europe/Berlin reporting start day via chrono_api_booking_day(startzeit), shared with report_day; no day splitting. Empty/unreadable starts are excluded under date filters, not repaired. Syntax-only query dates. Strict nonnegative integer pagination: limit defaults to 100, maximum 1000, 0 returns no rows; offset defaults to zero, maximum 2147483647. meta.limit is the effective integer limit; omitted meta.offset stays null. Deliberate compatibility change: omitted limit and offset-only no longer return unlimited rows. Iterate pages using explicit limit/offset; see docs/API-CONTRACT.md. Optional entry_kind=work|absence filters only the existing stored classification before count/paging; no duration, approval or completeness calculation. An explicit valid kind adds meta.entry_kind; omission adds no key and retains the prior response. A Laravel profile without the optional kind-read capability returns JSON 503 with the fixed message Time-entry kind filtering unavailable., never an unfiltered fallback."
       }
     },
     "/api.php/timeentry/{id}": {
@@ -1206,6 +1255,191 @@
           }
         }
       }
+    },
+    "/api.php/work-models": {
+      "get": {
+        "summary": "Discover the authenticated account's stored work-model versions",
+        "description": "Own bounded stored version list, even for administrator/supervisor tokens. Discover historical and future effective dates without guessing a date. Same exact ID/date/minute projection as GET /work-model. No owner/model/date selector, reason, author, account metadata, target/balance/holiday/absence calculation, write, approval or notification. Pages are separate current snapshots, not an immutable audit/export or completeness attestation. Existing Native/Laravel bearer and separate Laravel admission/generation/raw method/URL gates remain.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Existing bounded API pagination; default 100, maximum 1000, zero returns metadata only.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Existing offset from 0 through 2147483647. Omitted offset is reported as null and skips zero rows.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Own selected page, ordered by valid_from DESC then exact ID DESC. Each selected row validates as a whole; malformed rows refuse the whole page with 503. Empty is no selected stored rows, not no work/entitlement or a legacy fallback.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "maxItems": 1000,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "model_id",
+                          "valid_from",
+                          "weekday_minutes"
+                        ],
+                        "properties": {
+                          "model_id": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]*$",
+                            "maxLength": 19,
+                            "description": "Exact positive SQLite signed64 decimal string, never a JSON number."
+                          },
+                          "valid_from": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "weekday_minutes": {
+                            "type": "array",
+                            "minItems": 7,
+                            "maxItems": 7,
+                            "description": "Stored base minutes Monday through Sunday; no holiday or absence adjustment.",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1440
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total",
+                        "filtered",
+                        "limit",
+                        "offset",
+                        "order",
+                        "time_zone",
+                        "scope",
+                        "holiday_adjustment",
+                        "legacy_fallback"
+                      ],
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "filtered": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        "offset": {
+                          "type": "integer",
+                          "nullable": true,
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "order": {
+                          "type": "string",
+                          "enum": [
+                            "valid_from_desc_id_desc"
+                          ]
+                        },
+                        "time_zone": {
+                          "type": "string",
+                          "enum": [
+                            "Europe/Berlin"
+                          ]
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": [
+                            "own"
+                          ]
+                        },
+                        "holiday_adjustment": {
+                          "type": "string",
+                          "enum": [
+                            "not_applied"
+                          ]
+                        },
+                        "legacy_fallback": {
+                          "type": "string",
+                          "enum": [
+                            "not_returned"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid raw query or pagination, including unknown fields or any owner/model/date/role selector. Only limit and offset are accepted."
+          },
+          "401": {
+            "description": "Existing invalid/missing bearer identity response, not a web-session fallback."
+          },
+          "503": {
+            "description": "Stored page, source or optional reader unavailable; no partial page or exception details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "Work-model versions unavailable."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1508,7 +1742,7 @@
             "properties": {
               "total": {
                 "type": "integer",
-                "description": "Count of own date-filtered rows before pagination; PDO value is not explicitly cast."
+                "description": "Count of own date-filtered rows before pagination; PDO value is not explicitly cast. An explicit entry_kind also narrows this count before pagination."
               },
               "filtered": {
                 "type": "integer",
@@ -1528,6 +1762,14 @@
                 "maximum": 2147483647,
                 "nullable": true,
                 "description": "Validated explicit offset; null when omitted (effective zero)."
+              },
+              "entry_kind": {
+                "type": "string",
+                "enum": [
+                  "work",
+                  "absence"
+                ],
+                "description": "Present only for an explicit valid kind filter; confirms the applied stored classification. Omitted for the original default response."
               }
             }
           }

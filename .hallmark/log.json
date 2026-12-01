@@ -1,0 +1,47 @@
+[
+  {
+    "date": "2026-10-31",
+    "mode": "redesign",
+    "depth": "full",
+    "scope": "app",
+    "theme": "Tabler 1.7.1 with existing brand accent",
+    "genre": "modern-minimal",
+    "signature": "clock and ledger",
+    "nav": "Horizontal tasks and More; mobile drawer",
+    "prompt": "Make everyday time tracking simple, elegant and calm; compare 2025-03-31 history",
+    "preserve": "routes, form controls, scripts, all accounting",
+    "source": "Official @tabler/core 1.7.1 npm tarball",
+    "verification": "Authored CSS clean; 34 Blade views compile; ten render routes/five admin sections pass; live desktop/mobile and expanded-state review"
+  },
+  {
+    "date": "2026-10-31",
+    "mode": "redesign",
+    "depth": "full",
+    "scope": "app",
+    "theme": "existing Tabler brand system",
+    "pages": [
+      "Today",
+      "absence task dialog",
+      "corrections",
+      "admin persons"
+    ],
+    "changed": "direct bookings, shared clock/account workspace, contextual task dialogs and compact person actions",
+    "verification": "34 Blade views compile, existing render checks pass, authored CSS clean, native dialogs and Berlin DST interaction tested in browser"
+  },
+  {
+    "date": "2026-10-31",
+    "mode": "redesign",
+    "scope": "existing app refinement",
+    "theme": "existing Tabler violet system",
+    "pages": [
+      "Today and time account",
+      "Corrections editor and queue",
+      "Team",
+      "Admin MCP",
+      "User MCP connection",
+      "Authentication branding"
+    ],
+    "signature": "live net-work clock with quiet state illustrations and Q-clock app mark",
+    "verification": "36 Blade templates compile; public pins match; CSS 0 FAIL/REFLEX with deliberate near-neutral tint warning documented; real desktop/mobile review; PHP/JS net timing and event-ID tests; two-user real Streamable HTTP journey; authenticated page checks"
+  }
+]

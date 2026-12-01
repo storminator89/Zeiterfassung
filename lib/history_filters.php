@@ -28,7 +28,7 @@ function chrono_history_filters(array $query): array {
         if ($values[$key]==='') { continue; }
         $date=preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/',$values[$key])&&substr($values[$key],0,4)!=='0000'
             ?DateTimeImmutable::createFromFormat('!Y-m-d',$values[$key],new DateTimeZone('Europe/Berlin')):false;
-        if (!$date||$date->format('Y-m-d')!==$values[$key]) { $errors[]="$label muss ein gültiges Datum (JJJJ-MM-TT) sein."; }
+        if (!$date||$date->format('Y-m-d')!==$values[$key]) { $errors[]="$label muss ein gültiges Datum sein."; }
         else { $dates[$key]=$date; }
     }
     if ($dates['from']&&$dates['to']&&$dates['from']>$dates['to']) { $errors[]='Das Von-Datum darf nicht nach dem Bis-Datum liegen.'; }
