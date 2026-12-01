@@ -2,9 +2,22 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page">
-    <div class="chrono-page-intro chrono-page-banner"><h1 class="text-2xl font-bold"><x-chrono-icon name="history" size="24" /> Verlauf</h1><x-chrono-page-art name="review" /></div>
-    <x-chrono-help><p>Änderungen mit Zeitpunkt, Person und Vorher-/Nachher-Werten. Altbestand ab Upgrade.</p></x-chrono-help>
-    <details class="chrono-disclosure mb-6" @if($history->errors || array_filter($history->values, fn($v) => $v !== '')) open @endif><summary><x-chrono-icon name="filter" size="20" /> Verlauf filtern</summary><div>
+    <header class="chrono-page-intro chrono-page-banner">
+        <div class="d-flex align-items-center gap-2">
+            <h1 class="page-title"><x-chrono-icon name="history" size="24" /> Verlauf</h1>
+            <x-chrono-help label="Was der Verlauf zeigt"><p>Änderungen mit Zeitpunkt, Person und Vorher-/Nachher-Werten. Altbestand ab Upgrade.</p></x-chrono-help>
+        </div>
+        <x-chrono-page-art name="review" />
+    </header>
+    @php
+        $hasHistoryFilters = array_filter($history->values, static fn ($value) => $value !== '') !== [];
+    @endphp
+    @if (!$history->errors && !$history->entries)
+        <x-chrono-empty-state art="history-empty" message="Keine sichtbaren Einträge für diese Filter.">
+            @if ($hasHistoryFilters)<a class="btn btn-outline-secondary btn-sm" href="#history-filters">Filter anpassen</a>@endif
+        </x-chrono-empty-state>
+    @endif
+    <details id="history-filters" class="chrono-disclosure mb-6" @if($history->errors || $hasHistoryFilters) open @endif><summary><x-chrono-icon name="filter" size="20" /> Verlauf filtern</summary><div>
         <form method="get" action="history.php">
             @if ($history->showRelations)<input type="hidden" name="relations" value="1">@endif
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -27,8 +40,6 @@
     </div></details>
     @if ($history->errors)
     <div class="alert alert-error mb-6" role="alert"><ul>@foreach ($history->errors as $error)<li>{{ $error }}</li>@endforeach</ul></div>
-    @elseif (! $history->entries)
-    <p class="mb-6" role="status">Keine sichtbaren Einträge für diese Filter.</p>
     @endif
     @if ($history->newestUrl !== null)<p class="mb-6"><a href="{{ $history->newestUrl }}">Neueste Treffer mit diesen Filtern</a></p>@endif
     <details class="chrono-history-tools mb-4"><summary>Weitere Optionen</summary><div class="flex flex-wrap gap-3 mt-3">    @if ($history->relationsUrl !== null)<p class="mb-2"><a class="btn btn-outline-secondary" href="{{ $history->relationsUrl }}">{{ $history->showRelations ? 'Bezüge ausblenden' : 'Verknüpfte Buchungen' }}</a></p>@endif
@@ -52,16 +63,23 @@
     @endphp
     @php
         $historyAction = match(strtoupper($r['operation'])) {'INSERT'=>'angelegt', 'UPDATE'=>'geändert', 'DELETE'=>'entfernt', 'BASELINE'=>'übernommen', default=>$r['operation']};
-        $historyTitle = $r['entity'].' '.$historyAction;
+        $historyTitle = ($history->entities[$r['entity']] ?? $r['entity']).' '.$historyAction;
+        $historyIcon = match(strtoupper($r['operation'])) {'INSERT'=>'plus', 'UPDATE'=>'pencil', 'DELETE'=>'list-details', default=>'history'};
         if (preg_match('/^Stempelereignis (start|end|pause_start|pause_end)\s*\//', $r['reason'], $eventMatch)) {
             $historyTitle = ['start'=>'Eingestempelt', 'end'=>'Ausgestempelt', 'pause_start'=>'Pause begonnen', 'pause_end'=>'Pause beendet'][$eventMatch[1]];
+            $historyIcon = ['start'=>'login', 'end'=>'logout', 'pause_start'=>'coffee', 'pause_end'=>'clock'][$eventMatch[1]];
         }
     @endphp
     <section class="chrono-history-entry">
-        <div class="chrono-history-mark"><x-chrono-icon name="history" size="18" /></div>
+        <div class="chrono-history-mark"><x-chrono-icon :name="$historyIcon" size="20" /></div>
         <div class="chrono-history-content">
-        <time class="text-sm text-secondary">{{ \App\View\ExistingUi\HumanTime::full($r['occurred_at']) }}</time>
-        <h2 class="text-base font-semibold mt-1 mb-2">{{ $historyTitle }}</h2>
+        <header class="chrono-history-entry-header">
+            <div>
+                <h2>{{ $historyTitle }}</h2>
+                <p>{{ $r['actor'] }}</p>
+            </div>
+            <time datetime="{{ $r['occurred_at'] }}">{{ \App\View\ExistingUi\HumanTime::full($r['occurred_at']) }}</time>
+        </header>
         <details><summary>Änderung ansehen</summary>
         @foreach ($activity as $r)
         @if (count($activity) > 1)<h3 class="text-sm font-semibold mt-3 mb-2">{{ $r['entity'] }}</h3>@endif
@@ -86,9 +104,9 @@
             <p class="text-sm opacity-70 my-3">Ausgewählte Felder als Vergleich und JSON.</p>
             @if ($r['presentation']['limited'])<p class="text-sm opacity-70 my-3">Lange Werte können gekürzt sein.</p>@endif
             @if ($r['presentation']['rows'])
-            <div class="overflow-x-auto"><table class="table w-full"><thead><tr><th scope="col">Feld</th><th scope="col">Vorher</th><th scope="col">Nachher</th></tr></thead><tbody>
+            <div class="overflow-x-auto"><table class="table chrono-data-table w-full"><thead><tr><th scope="col">Feld</th><th scope="col">Vorher</th><th scope="col" class="chrono-table-primary">Nachher</th></tr></thead><tbody>
                 @foreach ($r['presentation']['rows'] as $change)
-                <tr><th scope="row">{{ $change['field'] }}</th><td style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $change['before'] }}</td><td style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $change['after'] }}</td></tr>
+                <tr><th scope="row">{{ $change['field'] }}</th><td style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $change['before'] }}</td><td class="chrono-table-primary" style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $change['after'] }}</td></tr>
                 @endforeach
             </tbody></table></div>
             @else

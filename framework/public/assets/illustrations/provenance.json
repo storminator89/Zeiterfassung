@@ -110,5 +110,33 @@
     "mode": "generated 2×2 background atlas, cropped and encoded as WebP",
     "prompt": "Soft lilac contactless card with raised arcs above sculpted paper folds.",
     "sha256": "12f982a5b7cb51e22fbeaf7b6dbd511ab6e0ef8e1a4311ea5da0e599c1a621bc"
+  },
+  {
+    "file": "ui-leave-request.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "Generated transparent 2×2 atlas, cropped and encoded as WebP",
+    "prompt": "Ivory flip calendar with lavender rings, sunrise and a small leaf.",
+    "sha256": "d30a3c084c87dbd89a7fc35b47d6e0cd9eef18406211d240fd96304693d0e560"
+  },
+  {
+    "file": "ui-booking-edit.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "Generated transparent 2×2 atlas, cropped and encoded as WebP",
+    "prompt": "Ivory timesheet with lavender pencil and a small clock.",
+    "sha256": "07990296326df05639bc84bba1f8031beefbca9e9e5b00203802bc65484ef479"
+  },
+  {
+    "file": "ui-history-empty.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "Generated transparent 2×2 atlas, cropped and encoded as WebP",
+    "prompt": "Rounded archival drawer with a frosted lavender magnifying glass.",
+    "sha256": "d6682787c9da6f84a01dfe461c1e9b5380333fcd7aa4a457f329e9b3fa288e34"
+  },
+  {
+    "file": "ui-requests-empty.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "Generated transparent 2×2 atlas, cropped and encoded as WebP",
+    "prompt": "Open ivory tray with a folded note and a lavender check token.",
+    "sha256": "d1dea24bcdbcc5314ab8a9256d09a2be906c16e2d1222431fc22776edfdc4995"
   }
 ]
