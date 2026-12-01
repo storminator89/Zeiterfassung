@@ -7,11 +7,11 @@
             @if ($records->csvExport)<a href="export_csv.php" target="_blank" rel="noopener noreferrer" title="{{ $records->copy->text('CSV_EXPORT_NEW_CONTEXT_HINT') }}">CSV herunterladen</a>@else<span>CSV nicht verfügbar</span>@endif
             @if ($records->storedValuesExport)<a href="export_stored_values.php" target="_blank" rel="noopener noreferrer">Rohdaten (JSON)</a><x-chrono-help><p>{{ $records->storedValuesText('note') }}</p></x-chrono-help>@endif
         </div></details>
-        <x-chrono-help label="Prüfhinweise der Buchungen"><p>Die Prüfansicht zeigt erkannte ungültige Zeiten und Überschneidungen. Einträge ohne Hinweis sind kein vollständiger Bestandscheck. Tageswerte berücksichtigen weiterhin alle eigenen Einträge des Tages.</p></x-chrono-help>
+        <x-chrono-help label="Prüfhinweise der Buchungen"><p>Prüfhinweise zu ungültigen Zeiten und Überschneidungen.</p></x-chrono-help>
     </div>
 </header>
 @if ($records->reviewOnly && $records->totalRecords === 0)
-<p class="text-sm mb-4" role="status">Keine passenden Prüfhinweise gefunden. Dies bestätigt weder einen fehlerfreien Bestand noch rekonstruierbare Altzeiten.</p>
+<p class="text-sm mb-4" role="status">Keine Prüfhinweise in dieser Auswahl.</p>
 @endif
 <div id="timeRecordsTable" class="card chrono-ledger">
     <div class="chrono-ledger-body">
@@ -52,9 +52,9 @@
                     <tr class="details-row bg-base-100/50" data-date="{{ $group['group_key'] }}" >
                         <td colspan="3" class="p-0">
                             <div class="chrono-day-entries">
-                                @if ($group['is_partial'])<p class="text-sm opacity-70 mb-3">Teilansicht: {{ $group['entry_count'] }} / {{ $group['day_entry_count'] }} Einträge auf dieser Seite. Dauer und Pause berücksichtigen alle Einträge des Tages.</p>@endif
-                                @if ($group['invalid_count'] > 0)<p class="text-sm text-warning mb-3" role="alert">Datenqualität: {{ $group['invalid_count'] }} ungültige Einträge. Keine verlässliche Tagessumme; bitte „Korrektur / Storno“ verwenden.</p>@endif
-                                @if ($group['is_unresolved'])<p class="text-sm text-warning mb-3" role="alert">Klärung offen: Arbeitszeit und ganztägige Abwesenheit überschneiden sich. Die Tagessumme ist nicht abschließend. Einzelwerte bleiben unverändert; bitte über „Korrektur / Storno“ mit Freigabe klären.</p>@endif
+                                @if ($group['is_partial'])<p class="text-sm opacity-70 mb-3">{{ $group['entry_count'] }} von {{ $group['day_entry_count'] }} Einträgen · Summe für den ganzen Tag</p>@endif
+                                @if ($group['invalid_count'] > 0)<p class="text-sm text-warning mb-3" role="alert">Datenqualität: {{ $group['invalid_count'] }} ungültige Einträge. Tagessumme offen.</p>@endif
+                                @if ($group['is_unresolved'])<p class="text-sm text-warning mb-3" role="alert">Klärung offen: Arbeit und ganztägige Abwesenheit überschneiden sich.</p>@endif
                                 <div class="chrono-entry-list">
                                     @foreach ($group['records'] as $row)
                                         <div class="chrono-entry">

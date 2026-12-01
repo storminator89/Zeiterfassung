@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page">
-    <h1>{{ $coverageLabels['title'] }}</h1>
+    <header class="chrono-page-intro"><h1 class="page-title">{{ $coverageLabels['title'] }}</h1><x-chrono-page-art name="team" /></header>
     @if ($coverageError)<div class="alert alert-danger" role="alert">{{ $coverageError }}</div>@endif
     @if ($coverageSaved)<div class="alert alert-success" role="status">{{ $coverageLabels['saved'] }}</div>@endif
     @if ($coverage !== null && $coverage['selected'] === null)
@@ -27,8 +27,7 @@
         </section>
         <section class="card mb-4" aria-labelledby="coverage-week-heading">
             <div class="card-body">
-                <h2 id="coverage-week-heading" class="card-title">{{ $coverageLabels['week'] }}</h2>
-                <p class="text-secondary">{{ $coverageLabels['note'] }}</p>
+                <div class="d-flex align-items-center gap-2 mb-3"><h2 id="coverage-week-heading" class="card-title mb-0">{{ $coverageLabels['week'] }}</h2><x-chrono-help><p>{{ $coverageLabels['note'] }}</p></x-chrono-help></div>
                 <nav aria-label="{{ $coverageLabels['week'] }}" class="d-flex flex-wrap gap-2">
                     @foreach (['previous','today','next'] as $key)
                         <a class="btn btn-outline-secondary" href="{{ $coverageUrl($coverage[$key]) }}">{{ $coverageLabels[$key === 'today' ? 'current' : $key] }}</a>
@@ -47,8 +46,8 @@
                                 <td>{{ $day['confirmed_absent'] ?? '—' }}</td>
                                 <td>{{ $day['pending'] }}</td>
                                 <td>{{ $day['remaining'] ?? '—' }}
-                                    @if ($day['shortfall'])<span class="text-warning">{{ $coverageLabels['shortfall'] }}</span>@endif
-                                    @if (!$day['complete'])<span class="text-warning">{{ $coverageLabels['incomplete'] }}</span>@endif
+                                    @if ($day['shortfall'])<span class="badge bg-warning-lt text-body">{{ $coverageLabels['shortfall'] }}</span>@endif
+                                    @if (!$day['complete'])<span class="badge bg-warning-lt text-body">{{ $coverageLabels['incomplete'] }}</span>@endif
                                 </td>
                                 <td>{{ $day['minimum'] ?? '—' }}</td>
                             </tr>
@@ -60,8 +59,7 @@
         @if ($coverage['settings'] !== null)
             <section class="card">
                 <div class="card-body">
-                    <h2 class="card-title">{{ $coverageLabels['settings'] }}</h2>
-                    <p class="text-secondary">{{ $coverageLabels['settings_note'] }}</p>
+                    <div class="d-flex align-items-center gap-2 mb-3"><h2 class="card-title mb-0">{{ $coverageLabels['settings'] }}</h2><x-chrono-help><p>{{ $coverageLabels['settings_note'] }}</p></x-chrono-help></div>
                     <form method="post" action="{{ $coverageUrl($coverage['from']) }}">
                         @csrf
                         <input type="hidden" name="department_id" value="{{ $teamId }}">

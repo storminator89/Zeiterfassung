@@ -17,11 +17,14 @@
 <main class="container chrono-page">
     <header class="chrono-page-intro flex-wrap">
         <h1 class="page-title"><x-chrono-icon name="clock" size="24" /> {{ $copy['title'] }}</h1>
-        @if (app('router')->has('chrono.contract-account'))
-            <a href="contract_account.php" class="btn btn-outline-secondary">
-                <x-chrono-icon name="briefcase" size="18" /> {{ $copy['terms_title'] }}
-            </a>
-        @endif
+        <div class="d-flex align-items-center gap-2">
+            @if (app('router')->has('chrono.contract-account'))
+                <a href="contract_account.php" class="btn btn-outline-secondary">
+                    <x-chrono-icon name="briefcase" size="18" /> {{ $copy['terms_title'] }}
+                </a>
+            @endif
+            <x-chrono-page-art name="time" />
+        </div>
     </header>
 
     @if ($previewError !== null)
@@ -132,9 +135,9 @@
                                     @endforeach
                                     <td>
                                         @if ($day['issues'] !== [])
-                                            @foreach ($day['issues'] as $issue)<span class="badge bg-warning-lt mb-1">{{ $copy[$issue] }}</span>@endforeach
+                                            @foreach ($day['issues'] as $issue)<span class="badge bg-warning-lt text-body mb-1">{{ $copy[$issue] }}</span>@endforeach
                                         @elseif ($day['state'] === 'missing')
-                                            <span class="badge bg-warning-lt">{{ $copy['missing'] }}</span>
+                                            <span class="badge bg-warning-lt text-body">{{ $copy['missing'] }}</span>
                                         @elseif ($day['state'] === 'planned')
                                             <span class="badge bg-secondary-lt">{{ $copy['planned'] }}</span>
                                         @endif

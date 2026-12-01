@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page chrono-corrections">
-    <div class="chrono-today-heading"><h1>Korrekturen</h1><img src="assets/illustrations/time-ledger.png" alt="" width="104" height="88"></div>
+    <div class="chrono-today-heading"><h1>Korrekturen</h1><x-chrono-page-art name="review" /></div>
     @php
         $selectedBooking = collect($corrections->recordOptions)->firstWhere('id', $corrections->selectedRecordId);
         $editMode = request()->query('edit', 'time');
@@ -28,7 +28,7 @@
         <div class="chrono-editor-body chrono-correction-flow">
             <header class="chrono-correction-context">
                 <h2>{{ $createBooking ? 'Buchung nachtragen' : 'Buchung ändern' }}</h2>
-                <x-chrono-help label="Freigabe der Änderung"><p>Änderungen werden als Antrag gespeichert. Eine andere berechtigte Person gibt sie frei; die ursprüngliche Buchung bleibt in der Historie.</p></x-chrono-help>
+                <x-chrono-help label="Freigabe der Änderung"><p>Eine andere berechtigte Person entscheidet. Das Original bleibt im Verlauf.</p></x-chrono-help>
             </header>
             <form method="get" action="adjustments.php" id="correction-booking-picker" class="chrono-booking-picker" @if($createBooking) hidden @endif>
                 <input type="hidden" name="edit" value="{{ $editMode }}">
@@ -124,7 +124,7 @@
 
             <label class="block text-sm font-semibold mt-4 mb-2" for="request_id">Antrags-ID (optional)</label>
             <input class="input input-bordered w-full form-control" type="text" inputmode="numeric" id="request_id" name="request_id" value="{{ $corrections->requestLookupValue }}">
-            <x-chrono-help><p class="text-sm opacity-70 mt-3">Status und Antrags-ID gelten gemeinsam, nur innerhalb Ihrer bisherigen Sichtrechte. Ein leeres Ergebnis bestätigt weder Existenz noch Zugriff; auch ein anderer Status kann die Auswahl leeren.</p></x-chrono-help>
+            <x-chrono-help><p class="text-sm opacity-70 mt-3">Status und Antrags-ID werden gemeinsam gefiltert.</p></x-chrono-help>
             <div class="flex flex-wrap gap-3 mt-5"><button type="submit" class="btn btn-primary">Filtern</button>@if ($corrections->requestLookupInvalid || $corrections->requestLookupUnavailable || $corrections->requestLookupValue !== '')<a class="btn btn-outline-secondary" href="{{ $corrections->requestLookupResetUrl() }}">Antrags-ID entfernen</a>@endif</div>
         </form>
         </div>
@@ -152,7 +152,7 @@
         @elseif(!$a['cancel'])<p role="status">Beantragte Zeitangaben bitte prüfen.</p>@endif
         @if($metadataPreview === null)
             <div class="chrono-request-comparison"><div><span>Bisherige Dauer</span><strong>{{ $a['preview']['before'] }}</strong></div><div><span>Beantragte Dauer</span><strong>{{ $a['preview']['after'] }}</strong></div></div>
-            <div class="chrono-request-difference">{{ $a['preview']['difference'] === null ? 'Änderung nicht berechenbar' : 'Änderung: '.$a['preview']['difference'] }} <x-chrono-help label="Vergleich der Buchungsdauer"><p>Nur ausgewählte Zeitfelder des gespeicherten Originals und Antrags. Keine Freigabe- oder Saldozusage; die Entscheidung prüft den aktuellen Datensatz erneut.</p></x-chrono-help></div>
+            <div class="chrono-request-difference">{{ $a['preview']['difference'] === null ? 'Änderung nicht berechenbar' : 'Änderung: '.$a['preview']['difference'] }} <x-chrono-help label="Vergleich der Buchungsdauer"><p>Auszug aus Original und Antrag. Der Stand wird bei der Freigabe erneut geprüft.</p></x-chrono-help></div>
         @endif
         <div class="chrono-request-reason"><span>Grund</span><p>{{ $a['reason'] }}</p></div>
         @if($a['review_reason'])<div class="chrono-request-reason"><span>{{ $a['status'] === 'withdrawn' ? 'Rücknahme' : 'Entscheidung' }}</span><p>{{ $a['review_reason'] }}</p></div>@endif
@@ -161,7 +161,7 @@
             <section class="chrono-request-balance" aria-label="Saldo-Vorschau">
                 @if($corrections->balancePreview['available'])<div class="chrono-request-comparison"><div><span>Saldo jetzt</span><strong>{{ $corrections->balancePreview['before'] }}</strong></div><div><span>Mit diesem Antrag</span><strong>{{ $corrections->balancePreview['after'] }}</strong></div></div><p>Änderung: {{ $corrections->balancePreview['difference'] }}</p>
                 @else<p role="status">Keine verlässliche Vorschau verfügbar. Aktuellen Eintrag und Datenhinweise prüfen.</p>@endif
-                <x-chrono-help label="Berechnung der Vorschau"><p>Nur dieser Antrag auf dem aktuell gelesenen Stand: Startguthaben plus abgeschlossene Buchungstage minus deren Soll, wie Home. Kein vollständiges Vertragszeitkonto, keine Freigabezusage. Andere offene Anträge sind nicht eingerechnet; vor der Entscheidung wird erneut geprüft.</p></x-chrono-help>
+                <x-chrono-help label="Berechnung der Vorschau"><p>Saldo aus Buchungen mit der vorgeschlagenen Änderung. Andere Anträge sind offen.</p></x-chrono-help>
             </section>
         @endif
         </div>
@@ -175,8 +175,8 @@
             <input type="hidden" name="id" value="{{ $a['id'] }}">
             <label class="block text-sm font-semibold mt-4 mb-2" for="withdraw_reason_{{ $a['id'] }}">Begründung der Rücknahme</label>
             <input class="input input-bordered w-full form-control" id="withdraw_reason_{{ $a['id'] }}" name="withdraw_reason" value="{{ ($corrections->withdrawalDraft['id'] ?? null) === $a['id'] ? ($corrections->withdrawalDraft['withdraw_reason'] ?? '') : '' }}" minlength="5" maxlength="1000" required>
-            @if (($corrections->withdrawalDraft['id'] ?? null) === $a['id'])<p class="text-sm opacity-70 mt-3" role="status">Begründung zur Prüfung beibehalten. Aktuellen Antrag prüfen und Rücknahme erneut bewusst wählen; nichts wird automatisch gesendet.</p>@endif
-            <x-chrono-help><p class="text-sm opacity-70 mt-3">Nur diesen offenen Antrag endgültig zurücknehmen. Buchung und bisherige Historie bleiben erhalten; die Rücknahme wird protokolliert. Bei Bedarf einen neuen Antrag stellen.</p></x-chrono-help>
+            @if (($corrections->withdrawalDraft['id'] ?? null) === $a['id'])<p class="text-sm opacity-70 mt-3" role="status">Begründung übernommen. Antrag prüfen und Rücknahme bestätigen.</p>@endif
+            <x-chrono-help><p class="text-sm opacity-70 mt-3">Die Rücknahme bleibt im Verlauf. Die Buchung bleibt erhalten.</p></x-chrono-help>
             <div class="flex flex-wrap gap-3 mt-5"><button type="submit" class="btn btn-outline-secondary">Antrag endgültig zurücknehmen</button></div>
         </form>
         </details>
@@ -189,7 +189,7 @@
                 <input class="input input-bordered w-full form-control" type="hidden" name="id" value="{{ $a['id'] }}">
                 <label class="block text-sm font-semibold mt-4 mb-2" for="review_reason_{{ $a['id'] }}">Begründung der Entscheidung</label>
                 <input class="input input-bordered w-full form-control" id="review_reason_{{ $a['id'] }}" name="review_reason" value="{{ ($corrections->reviewDraft['id'] ?? null) === $a['id'] ? ($corrections->reviewDraft['review_reason'] ?? '') : '' }}" minlength="3" maxlength="1000" required>
-                @if (($corrections->reviewDraft['id'] ?? null) === $a['id'])<p class="text-sm opacity-70 mt-3" role="status">Begründung zur Prüfung beibehalten. Aktuellen Antrag prüfen und Entscheidung erneut bewusst wählen; nichts wird automatisch gesendet.</p>@endif
+                @if (($corrections->reviewDraft['id'] ?? null) === $a['id'])<p class="text-sm opacity-70 mt-3" role="status">Begründung übernommen. Antrag prüfen und erneut entscheiden.</p>@endif
                 <div class="flex flex-wrap gap-3 mt-5"><button type="submit" class="btn btn-primary" name="decision" value="approved">Freigeben</button><button name="decision" value="rejected" class="btn btn-outline-secondary">Ablehnen</button></div>
             </fieldset>
         </form>

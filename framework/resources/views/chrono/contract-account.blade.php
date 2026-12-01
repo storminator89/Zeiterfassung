@@ -18,9 +18,12 @@
 <main class="container chrono-page">
     <header class="chrono-page-intro flex-wrap">
         <h1 class="page-title">{{ $copy['terms_title'] }}</h1>
-        @if (app('router')->has('chrono.contract-preview'))
-            <a class="btn btn-outline-secondary" href="contract_time_preview.php">{{ $copy['title'] }}</a>
-        @endif
+        <div class="d-flex align-items-center gap-2">
+            @if (app('router')->has('chrono.contract-preview'))
+                <a class="btn btn-outline-secondary" href="contract_time_preview.php">{{ $copy['title'] }}</a>
+            @endif
+            <x-chrono-page-art name="time" />
+        </div>
     </header>
     @if ($admin)
         <form method="get" action="contract_account.php" class="row align-items-end g-3 mb-4">

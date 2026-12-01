@@ -2,9 +2,9 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page">
-    <div class="chrono-page-intro"><h1 class="text-2xl font-bold"><x-chrono-icon name="briefcase" size="24" /> Arbeitszeitmodelle</h1><img src="assets/illustrations/calendar-plan.png" class="chrono-page-illustration" alt="" width="88" height="76"></div>
-    <x-chrono-help><p>Das jüngste Modell mit passendem Gültigkeitsdatum bestimmt die Sollzeit. Feiertage aus dem hinterlegten Feiertagskalender haben null Sollminuten. Bereits erfasste Abwesenheitsgutschriften bleiben unverändert und können über einen Korrekturantrag angepasst werden.</p>
-<p class="text-sm opacity-70 mb-4">Nicht auswertbare gespeicherte Wochenminuten sind keine null Minuten. Der Anzeigehinweis ändert oder berechnet kein Modell neu.</p></x-chrono-help>
+    <div class="chrono-page-intro"><h1 class="text-2xl font-bold"><x-chrono-icon name="briefcase" size="24" /> Arbeitszeitmodelle</h1><x-chrono-page-art name="settings" /></div>
+    <x-chrono-help><p>Das gültige Modell bestimmt das Soll. Feiertage haben null Sollminuten.</p>
+<p class="text-sm opacity-70 mb-4">Gebuchte Gutschriften lassen sich über einen Korrekturantrag ändern.</p></x-chrono-help>
     @if ($workModels->error)<div class="alert alert-error mb-6" role="alert">{{ $workModels->error }}</div>@endif
     @if ($workModels->saved)<div class="alert alert-success mb-6">Arbeitszeitmodell gespeichert.</div>@endif
 
@@ -16,8 +16,8 @@ $creditHours = static fn($minutes) => ($minutes < 0 ? '-' : '').sprintf('%02d:%0
 @endphp
     <section id="model-credit-preview" class="card chrono-model-preview mb-6" aria-labelledby="model-preview-title">
         <header class="chrono-model-preview-header">
-            <div><span class="badge bg-secondary-lt">Vorschau</span><h2 id="model-preview-title">Abwesenheiten im neuen Modell</h2><p>{{ $creditPreview['username'] }}<span>Ab {{ substr(\App\View\ExistingUi\HumanTime::full($creditPreview['from'].'T00:00:00'),0,10) }}</span></p></div>
-            <x-chrono-help label="Was zeigt dieser Vergleich?"><p>Verglichen werden bereits gutgeschriebene Abwesenheitsstunden mit dem Tagessoll des eingegebenen Modells. Die Abweichung ist das neue Tagessoll minus die gespeicherte Gutschrift. Bestehende Buchungen werden durch das Modell nicht automatisch geändert.</p><p>Es zählen nur gespeicherte Feiertage. Bei einem späteren Modell endet der Vergleich vor dessen Beginn.</p>@if($creditPreview['until'] !== null)<p>Nächstes Modell ab {{ substr(\App\View\ExistingUi\HumanTime::full($creditPreview['until'].'T00:00:00'),0,10) }}.</p>@endif<p>Die Vorschau wird mit jedem Aufruf neu geprüft. Es werden höchstens 100 Einträge je Seite angezeigt.</p></x-chrono-help>
+            <div><span class="badge bg-secondary-lt">Vorschau</span><h2 id="model-preview-title">Gutschriften im Vergleich</h2><p>{{ $creditPreview['username'] }}<span>Ab {{ substr(\App\View\ExistingUi\HumanTime::full($creditPreview['from'].'T00:00:00'),0,10) }}</span></p></div>
+            <x-chrono-help label="Was zeigt dieser Vergleich?"><p>Abweichung = neues Tagessoll minus gebuchte Gutschrift.</p><p>Vergleich bis zum nächsten Modell, mit hinterlegten Feiertagen.</p>@if($creditPreview['until'] !== null)<p>Nächstes Modell ab {{ substr(\App\View\ExistingUi\HumanTime::full($creditPreview['until'].'T00:00:00'),0,10) }}.</p>@endif<p>Aktuelle Vorschau mit bis zu 100 Einträgen je Seite.</p></x-chrono-help>
         </header>
         <p class="chrono-model-preview-note"><x-chrono-icon name="info-circle" size="18" /> Prüfe Abweichungen vor dem Speichern des Modells.</p>
         @if ($creditPreview['truncated'] || $creditPreview['unknown'])<p class="alert alert-warning mx-3" role="status">Einige Einträge lassen sich nicht sicher vergleichen. Die Vorschau ist nicht vollständig.</p>@endif
@@ -53,7 +53,7 @@ $creditHours = static fn($minutes) => ($minutes < 0 ? '-' : '').sprintf('%02d:%0
     <div class="alert alert-error mb-6" role="alert">{{ $workModels->selectionError }} <a href="{{ $workModels->url($workModels->page, 0) }}">Auswahl zurücksetzen</a></div>
     @else
     <section class="card bg-base-100 shadow-xl p-6 mb-6">
-        <h2 class="text-xl font-semibold mb-4">{{ $workModels->selectedModel ? 'Ausgewähltes und aktuelles Modell' : 'Mein aktuelles Modell' }}</h2>
+        <h2 class="text-xl font-semibold mb-4">{{ $workModels->selectedModel ? 'Modellvergleich' : 'Aktuelles Modell' }}</h2>
         <p class="text-sm opacity-70 mb-4">Stand {{ substr(\App\View\ExistingUi\HumanTime::full($workModels->defaultValidFrom.'T00:00:00'), 0, 10) }}</p>
         @if (! $workModels->effectiveModel)<p class="mb-4" role="status">Für {{ $workModels->selectedModel ? $workModels->selectedModel['username'] : 'Ihr Konto' }} ist heute noch kein Modell gültig.</p>@endif
         @if ($workModels->effectiveModel && ! $workModels->selectedModel)
@@ -95,9 +95,9 @@ $minutes = $weekMinutes[$i] ?? null;
 
     @if ($page->role === 'admin')
     <details id="new-work-model" class="chrono-disclosure mb-6" @if ($workModels->error || $workModels->creditPreview !== null) open @endif>
-        <summary><x-chrono-icon name="plus" size="20" /> Arbeitszeitmodell anlegen</summary>
+        <summary><x-chrono-icon name="plus" size="20" /> Modell anlegen</summary>
         <div class="mt-4">
-        <x-chrono-help><p class="opacity-70">Ein neues Modell ersetzt keine Historie. Bei gleichem Gültigkeitsdatum gilt die zuletzt gespeicherte Version. Rückwirkende Modelle ändern Sollzeit-Auswertungen, aber keine gebuchten Gutschriften.</p></x-chrono-help>
+        <x-chrono-help><p class="opacity-70">Bei gleichem Stichtag gilt die neueste Fassung.</p></x-chrono-help>
         <form method="post" id="work-model-form" class="chrono-form-panel">
             @csrf
             <fieldset @disabled(! $workModels->enabled)>

@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page chrono-vacation">
-    <header class="chrono-vacation-heading"><h1>{{ $copy['title'] }}</h1></header>
+    <header class="chrono-vacation-heading"><h1>{{ $copy['title'] }}</h1><x-chrono-page-art name="leave" /></header>
     <nav class="mb-3 d-flex gap-2" aria-label="{{ $copy['title'] }}">
         <a class="btn btn-outline-secondary" href="vacation.php">{{ $copy['requests'] }}</a>
         <a class="btn btn-outline-secondary" href="coverage.php">{{ $copy['coverage'] }}</a>

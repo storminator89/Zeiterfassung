@@ -183,7 +183,7 @@ def verify():
     bob.get(review+'&preview='+bob_request, status=403)
     assert leave_credits(alice) == [], 'Pending leave already credited'
     proposal = bob.get(alice_preview)
-    assert 'Nach Freigabe unterschreitet das Team' in proposal
+    assert 'Nach Freigabe unter Mindestbesetzung' in proposal
     assert re.search(r'<td>'+VACATION_DATE.isoformat()+r'</td><td>3</td><td>2</td><td>3</td>', proposal), 'Expected availability 3→2 at minimum 3'
     assert '06:00 h' in proposal, 'Six-hour part-time credit missing from preview'
     bob.post(review, {'action': 'approve', 'request_id': alice_request, 'revision': '1',

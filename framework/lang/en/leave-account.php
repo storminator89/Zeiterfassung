@@ -7,8 +7,8 @@ return [
     'post'=>'Record leave days','kind'=>'Entry type','days'=>'Whole leave days','reason'=>'Reason','save'=>'Save',
     'kinds'=>['opening'=>'Opening balance at cutover','entitlement'=>'Annual entitlement','carry'=>'Carryover','adjustment'=>'Adjustment'],
     'entries'=>'Allowance history','date'=>'Date','no_entries'=>'This year has no confirmed allowance yet.',
-    'setup'=>'Activate leave account','effective'=>'Cutover date','preview'=>'Review opening figures','activate'=>'Activate with reviewed figures',
-    'setup_note'=>'The opening balance already accounts for days before the cutover. Include committed days from the cutover onward in the opening balance so that Chrono deducts them once.',
-    'imported_days'=>'Requests and leave days included at cutover',
+    'setup'=>'Activate leave account','effective'=>'Cutover date','preview'=>'Review opening figures','activate'=>'Apply balance',
+    'setup_note'=>'Opening balance after used leave, including commitments from the start date.',
+    'imported_days'=>'Imported leave',
     'invalid_date'=>'Enter a valid cutover date.','requests'=>'Leave requests','coverage'=>'Team planning',
 ];

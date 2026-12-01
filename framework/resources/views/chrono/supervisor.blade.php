@@ -6,7 +6,7 @@
 
 <div class="chrono-supervisor">
     <div class="container mx-auto px-4 py-8">
-            <header class="page-header mb-4"><h1 class="page-title"><x-chrono-icon name="users" size="24" /> Team</h1></header>
+            <header class="chrono-page-intro"><h1 class="page-title">Team</h1><x-chrono-page-art name="team" /></header>
 
             @if (in_array($page->role, ['supervisor', 'admin'], true) && isset($supervisor->report['team_status']))
                 <section class="card mb-4" aria-labelledby="teamStatusTitle">

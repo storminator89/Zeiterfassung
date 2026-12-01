@@ -5,7 +5,7 @@
     $managedUsersEnabled = $managedUsersEnabled ?? false;
 @endphp
 <main class="container mx-auto px-4 py-8 chrono-page">
-    <div class="chrono-page-intro"><h1 class="text-2xl font-bold"><x-chrono-icon name="settings" size="24" /> Verwaltung</h1><img src="assets/illustrations/system-access.png" alt="" width="88" height="76" class="chrono-page-illustration"></div>
+    <div class="chrono-page-intro"><h1 class="text-2xl font-bold"><x-chrono-icon name="settings" size="24" /> Verwaltung</h1><x-chrono-page-art name="settings" /></div>
     @if ($adminPauseSettings->error)
     <div class="alert alert-error shadow-lg mb-4" role="alert"><div><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>{{ $adminPauseSettings->error }}</span></div></div>
     @endif
@@ -50,7 +50,7 @@
             <p class="alert alert-info mb-4" role="status">{{ $adminPauseSettings->ldapSessionNotice }}</p>
             @endif
             @if ($page->interactions->ldapSessionRevocations)
-            <x-chrono-help><p class="text-sm opacity-70 mb-4" id="ldap-session-revocation-help">„LDAP-Sitzungen beenden“ beendet bestehende Web-Sitzungen und bisherige hashgebundene Tokens beim nächsten autoritativen Check. Es deaktiviert kein Konto: erneute gültige LDAP-Anmeldung bleibt möglich, Terminal-Zugänge bleiben unverändert. Bei unklarer Antwort nicht erneut senden.</p></x-chrono-help>
+            <x-chrono-help><p class="text-sm opacity-70 mb-4" id="ldap-session-revocation-help">Beendet bestehende LDAP-Sitzungen und API-Tokens. Erneute Anmeldung bleibt möglich.</p></x-chrono-help>
             @endif
             @if ($adminPauseSettings->lifecycleNotice !== null)
             <p class="alert alert-info mb-4" role="status">{{ $adminPauseSettings->lifecycleNotice }}</p>
@@ -61,7 +61,7 @@
             @php($createUserDraft = $adminPauseSettings->createUserDraft)
             <div id="userForm" class="{{ $createUserDraft === null ? 'hidden ' : '' }}mb-6">
                 <form method="post" class="space-y-4">
-                    @if ($createUserDraft !== null)<p class="text-sm opacity-70" role="status">Eingaben zur Überarbeitung erhalten. Bitte alle Angaben prüfen, Rolle und Zuordnungen ausdrücklich neu wählen und das Passwort erneut eingeben. Keine automatische Speicherung oder Wiederholung.</p>@endif
+                    @if ($createUserDraft !== null)<p class="text-sm opacity-70" role="status">Eingaben übernommen. Rolle, Zuordnung und Passwort erneut bestätigen.</p>@endif
                     @csrf
                     <input type="hidden" name="add_user" value="1">
                     <fieldset @disabled(! $adminPauseSettings->enabled || ($adminPauseSettings->intakePolicy !== null && ! $adminPauseSettings->intakePolicy['manual_enabled'])) class="chrono-user-create-grid">
@@ -263,7 +263,7 @@
     @if ($adminPauseSettings->localSecurityControls && $adminPauseSettings->intakePolicy !== null)
     <div id="user-intake-policy" class="card mb-4">
         <div class="card-header"><h2 class="card-title">Neue Konten</h2>
-            <div class="card-actions"><x-chrono-help label="Welche Aufnahmewege sind erlaubt?"><p>Aufnahmewege unabhängig freigeben. Bestehende Konten und Anmeldungen bleiben unverändert; die Erst-Admin-Einrichtung ist davon getrennt. LDAP benötigt zusätzlich einen zugelassenen Connector; Speichern startet keinen Verzeichnislauf.</p><p>Stand: Revision {{ $adminPauseSettings->intakePolicy['revision'] }}. Veraltete Formulare überschreiben keine neuere Auswahl. Alle Wege dürfen aus sein; lokale Administration kann die Auswahl trotzdem wieder ändern.</p></x-chrono-help></div>
+            <div class="card-actions"><x-chrono-help label="Welche Aufnahmewege sind erlaubt?"><p>Aufnahmewege getrennt schalten. LDAP braucht einen zugelassenen Connector.</p><p>Stand: Revision {{ $adminPauseSettings->intakePolicy['revision'] }}. Veraltete Formulare überschreiben keine neuere Auswahl. Alle Wege dürfen aus sein; lokale Administration kann die Auswahl trotzdem wieder ändern.</p></x-chrono-help></div>
         </div>
         <div class="card-body">
             <form method="post">
@@ -297,7 +297,7 @@
     @if (($apiManagement ?? null) !== null)
         @include('chrono.partials.api-management')
     @elseif ($apiManagementUnavailable ?? false)
-        <div class="alert alert-warning" role="alert">API-Einstellungen derzeit nicht verfügbar. <x-chrono-help><p>API-Verwaltung nicht bestätigt. Es wird kein Schlüssel oder Freigabestand automatisch repariert oder zurückgesetzt.</p></x-chrono-help></div>
+        <div class="alert alert-warning" role="alert">API-Einstellungen derzeit nicht verfügbar. <x-chrono-help><p>API-Änderung unbestätigt. Bitte den Stand prüfen.</p></x-chrono-help></div>
     @endif
     @if ($holidayRefillEnabled ?? false)
         @include('chrono.partials.holiday-refill')

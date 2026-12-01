@@ -40,5 +40,47 @@
     "mode": "generate, transparent background",
     "prompt": "Finished workday: closed silver notebook, violet check token and small sunset disc, transparent background, no text.",
     "sha256": "0e821f4737369e065888be366afe078ae1497d758770a466d05768a9deee78a9"
+  },
+  {
+    "file": "ui-time.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "generated transparent atlas, cropped and encoded as WebP",
+    "prompt": "Analog clock and timecard. Simple soft 3D product icon with purple and lavender shading on a transparent backdrop.",
+    "sha256": "cb620763d7cd71544530ac2a77bb6ebbac617ffcb06e17a24016fe9097a3aa44"
+  },
+  {
+    "file": "ui-leave.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "generated transparent atlas, cropped and encoded as WebP",
+    "prompt": "Calendar and sun. Simple soft 3D product icon with purple and lavender shading on a transparent backdrop.",
+    "sha256": "281963cd4b694240a0c70ac3b5f017d10fa97d92554ca3a741f8c3233be784bd"
+  },
+  {
+    "file": "ui-team.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "generated transparent atlas, cropped and encoded as WebP",
+    "prompt": "Three person silhouettes. Simple soft 3D product icon with purple and lavender shading on a transparent backdrop.",
+    "sha256": "2c53afac8694abc1498b86c03151dedda604ff8815ae2d7773e67e4a7bbaccda"
+  },
+  {
+    "file": "ui-review.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "generated transparent atlas, cropped and encoded as WebP",
+    "prompt": "Checklist and pencil. Simple soft 3D product icon with purple and lavender shading on a transparent backdrop.",
+    "sha256": "f0f49cd33be5db10a1c742ebc7dbd3ed84ea7c7e74b55aa697a4f49353775f4e"
+  },
+  {
+    "file": "ui-terminal.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "generated transparent atlas, cropped and encoded as WebP",
+    "prompt": "Clock-in kiosk and NFC card. Simple soft 3D product icon with purple and lavender shading on a transparent backdrop.",
+    "sha256": "99a060638a58cd75970cdd3c6b7d1ee57e437b2e4bedc749c244e896817320a8"
+  },
+  {
+    "file": "ui-settings.webp",
+    "generator": "OpenAI built-in image_gen",
+    "mode": "generated transparent atlas, cropped and encoded as WebP",
+    "prompt": "Weekly calendar and gear. Simple soft 3D product icon with purple and lavender shading on a transparent backdrop.",
+    "sha256": "01e9317341accf29f1952ae42b3db8514cde0664f510f2c931341f7cc86704e2"
   }
 ]
