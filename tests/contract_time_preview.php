@@ -2,6 +2,8 @@
 
 use App\Chrono\ContractPreviewInput;
 use App\Chrono\ContractTimePreview;
+use App\Chrono\ContractAccountSchema;
+use App\Chrono\ContractBalanceSchema;
 
 if (PHP_SAPI !== 'cli' || $argc !== 1) { exit(2); }
 
@@ -35,13 +37,14 @@ function entry(PDO $db, int $owner, string $start, ?string $end, int $pause = 0,
     return (int) $db->lastInsertId();
 }
 
-function preview(PDO $db, string $month, string $from, string $through = '', string $opening = '00:00', string $now = '2026-03-01T12:00:00+01:00'): array
+function preview(PDO $db, string $month, string $from, string $through = '', string $opening = '00:00',
+    string $now = '2026-03-01T12:00:00+01:00', bool $automatic = false): array
 {
     $input = ContractPreviewInput::from(['month' => $month, 'employed_from' => $from, 'employed_through' => $through, 'opening' => $opening]);
     $db->beginTransaction();
     try {
         $before = $db->query('SELECT total_changes()')->fetchColumn();
-        $result = ContractTimePreview::fromSnapshot($db, 1, $input, new DateTimeImmutable($now));
+        $result = ContractTimePreview::fromSnapshot($db, 1, $input, new DateTimeImmutable($now), $automatic);
         if ($db->query('SELECT total_changes()')->fetchColumn() !== $before) {
             throw new RuntimeException('The preview wrote to the snapshot.');
         }
@@ -136,3 +139,52 @@ foreach ([['month' => '2026-13'], ['employed_from' => '2026-02-29'], ['employed_
     }
 }
 check(true, 'Input accepts only explicit valid dates and a whole-minute opening balance');
+
+$db = new Pdo\Sqlite('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+(require $root.'/framework/database/fixtures/vacation_workflow_v7.php')($db, $mapping);
+practice_connection($db);
+foreach ([...ContractAccountSchema::createStatements(), ...ContractBalanceSchema::createStatements()] as $statement) {
+    $db->exec($statement);
+}
+foreach ([1 => 'employee', 2 => 'other', 3 => 'admin'] as $id => $username) {
+    att_exec($db, 'INSERT INTO users(id,username,email,password,role,regelarbeitszeit,account_status,auth_generation) VALUES(?,?,?,?,?,6,?,1)',
+        [$id, $username, $username.'@example.invalid', 'synthetic-password-fingerprint', $id === 3 ? 'admin' : 'user', 'active']);
+}
+foreach ([1, 2] as $user) {
+    att_exec($db, "INSERT INTO contract_account_terms(user_id,revision,employed_from,employed_through,opening_on,opening_minutes,reason,actor_id,occurred_at,command_id)
+        VALUES(?,1,'2026-01-30','2026-02-03','2026-01-30',120,'Fixture opening',3,1,?)", [$user, str_repeat((string)$user, 32)]);
+}
+entry($db, 1, '2026-01-30 08:00:00', '2026-01-30 13:30:00');
+entry($db, 1, '2026-01-31 23:30:00', '2026-02-01 01:30:00');
+entry($db, 1, '2026-02-03 00:00:00', '2026-02-03 04:00:00', 0, 'Krankheit', 240);
+entry($db, 2, '2026-01-30 08:00:00', '2026-01-30 20:00:00');
+$db->exec("INSERT INTO Feiertage(datum,name) VALUES('2026-02-02','Synthetic holiday')");
+$db->exec("INSERT INTO work_models(user_id,valid_from,minutes_json,reason,created_by,created_at)
+VALUES(1,'2026-02-03','[300,300,300,300,300,0,0]','Synthetic effective model',3,1)");
+foreach ([[1, '2026-01-30', 45, 'a'], [1, '2026-02-02', -15, 'b'], [2, '2026-01-30', 900, 'c']] as [$owner, $date, $minutes, $key]) {
+    att_exec($db, 'INSERT INTO contract_balance_entries(user_id,terms_revision,effective_on,delta_minutes,reason,actor_id,occurred_at,command_id)
+        VALUES(?,1,?,?,?,3,1,?)', [$owner, $date, $minutes, 'Fixture dated adjustment', str_repeat($key, 32)]);
+}
+$january = preview($db, '2026-01', '2026-01-30', '2026-02-03', '02:00', automatic: true);
+$february = preview($db, '2026-02', '2026-01-30', '2026-02-03', '02:00', automatic: true);
+check($january['balance'] === 165 && $february['opening'] === 165 && $february['balance'] === 180
+    && $february['totals'] === ['target'=>300, 'work'=>90, 'credit'=>240, 'balance_adjustment'=>-15]
+    && $february['days']['2026-02-02']['delta'] === -15, 'Month carry includes each owner-only effective adjustment and splits overnight work exactly once');
+$manual = preview($db, '2026-02', '2026-01-30', '2026-02-03', '02:00');
+check($manual['opening'] === 120 && $manual['balance'] === 150 && !isset($manual['totals']['balance_adjustment']),
+    'Manual what-if calculation keeps its explicit opening balance and original scope');
+$partial = preview($db, '2026-02', '2026-01-30', '2026-02-03', '02:00', now: '2026-02-01T12:00:00+01:00', automatic: true);
+check($partial['opening'] === 165 && $partial['assessed'] === 0 && $partial['balance'] === null
+    && $partial['days']['2026-02-02']['balance_adjustment'] === null, 'Current and future days never include adjustments or provisional actuals');
+check(preview($db, '2025-12', '2026-01-30', '2026-02-03', automatic: true)['outside_account']
+    && preview($db, '2026-03', '2026-01-30', '2026-02-03', automatic: true)['outside_account'],
+    'Months outside the admitted employment period never extrapolate balances');
+
+att_exec($db, 'INSERT INTO time_adjustments(user_id,proposed_start,proposed_end,proposed_pause,reason,created_at,cancel) VALUES(1,?,?,0,?,1,0)',
+    [booking_time('2026-01-30 15:00:00'), booking_time('2026-01-30 16:00:00'), 'Synthetic earlier correction']);
+$blocked = preview($db, '2026-02', '2026-01-30', '2026-02-03', '02:00', automatic: true);
+check($blocked['carry_blocked_on'] === '2026-01-30' && $blocked['opening'] === null && $blocked['balance'] === null
+    && $blocked['totals'] === $february['totals'], 'An unresolved prior day blocks the carry while keeping independently known month totals');
+$db->exec("UPDATE time_adjustments SET status='rejected'");
+check(preview($db, '2026-02', '2026-01-30', '2026-02-03', '02:00', automatic: true)['balance'] === 180,
+    'Resolving the prior case recomputes the next month without a stored duplicate');

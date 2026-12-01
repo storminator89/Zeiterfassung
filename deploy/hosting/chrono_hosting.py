@@ -489,6 +489,7 @@ def main():
     upgrades = {
         'upgrade-planning': 'chrono:vacation-planning-v8',
         'upgrade-contract': 'chrono:contract-account-v9',
+        'upgrade-contract-balance': 'chrono:contract-balance-v10',
     }
     for name in ('prepare', 'first-admin', 'start', 'stop', 'backup', 'restore', *upgrades):
         command = commands.add_parser(name)

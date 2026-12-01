@@ -3,6 +3,7 @@
 namespace App\Vacation;
 
 use App\Chrono\ContractAccountSchema;
+use App\Chrono\ContractBalanceSchema;
 
 /** Fixed additive inventory for the separately admitted V8 profile. */
 final class PlanningSchema
@@ -12,7 +13,7 @@ final class PlanningSchema
 
     public static function supportsVersions(array $versions): bool
     {
-        return in_array($versions, [self::VERSIONS, ContractAccountSchema::VERSIONS], true);
+        return in_array($versions, [self::VERSIONS, ContractAccountSchema::VERSIONS, ContractBalanceSchema::VERSIONS], true);
     }
 
     public static function tables(): array

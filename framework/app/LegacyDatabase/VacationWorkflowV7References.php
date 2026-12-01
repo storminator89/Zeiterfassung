@@ -41,7 +41,7 @@ final class VacationWorkflowV7References
     public static function forAdmission(array $mapping, RuntimeAdmission $admission): self|VacationPlanningV8References
     {
         if (!$admission->isVacationWorkflowProfile()) { throw new RuntimeException('Explicit vacation schema profile required.'); }
-        return $admission->supportsVacationPlanning() ? VacationPlanningV8References::build($mapping, $admission->isContractAccountV9()) : self::build($mapping);
+        return $admission->supportsVacationPlanning() ? VacationPlanningV8References::build($mapping, $admission->planningSchemaVersion()) : self::build($mapping);
     }
 
     public static function requireWorkflowAdmission(PDO $pdo, RuntimeAdmission $admission): void

@@ -4,6 +4,7 @@ namespace App\LegacyDatabase;
 
 use App\Accounts\IntakePolicy;
 use App\Chrono\ContractAccountSchema;
+use App\Chrono\ContractBalanceSchema;
 use App\Vacation\PlanningSchema;
 use App\Vacation\VacationSchema;
 use PDO;
@@ -97,10 +98,30 @@ final class V2Preflight
     {
         $checked = $this->inspectVacationProfile($target, $reference, ContractAccountSchema::VERSIONS,
             [...PlanningSchema::tables(), ...ContractAccountSchema::tables()]);
+        $this->requireContractRevisions($target);
+        return $checked;
+    }
+
+    public function inspectContractBalanceV10(PDO $target, PDO $reference): array
+    {
+        $checked = $this->inspectVacationProfile($target, $reference, ContractBalanceSchema::VERSIONS,
+            [...PlanningSchema::tables(), ...ContractAccountSchema::tables(), ...ContractBalanceSchema::tables()]);
+        $this->requireContractRevisions($target);
+        if ($target->query(<<<'SQL'
+SELECT e.id FROM contract_balance_entries e JOIN contract_account_terms t
+ ON t.user_id=e.user_id AND t.revision=e.terms_revision
+WHERE e.effective_on<t.opening_on OR e.effective_on>COALESCE(t.employed_through,'9999-12-31') LIMIT 1
+SQL)->fetchColumn() !== false) {
+            throw new RuntimeException('Each balance entry must retain its admitted effective date.');
+        }
+        return $checked;
+    }
+
+    private function requireContractRevisions(PDO $target): void
+    {
         if ($target->query('SELECT user_id FROM contract_account_terms GROUP BY user_id HAVING COUNT(*)<>MAX(revision) LIMIT 1')->fetchColumn() !== false) {
             throw new RuntimeException('Complete contract account revisions required.');
         }
-        return $checked;
     }
 
     private function inspectVacationProfile(PDO $target, PDO $reference, array $versions, array $planningTables): array
@@ -232,6 +253,7 @@ final class V2Preflight
                 VacationSchema::VERSIONS => 'Only a complete vacation-requests-v7 database is supported.',
                 PlanningSchema::VERSIONS => 'Only a complete vacation-planning-v8 database is supported.',
                 ContractAccountSchema::VERSIONS => 'Only a complete contract-account-v9 database is supported.',
+                ContractBalanceSchema::VERSIONS => 'Only a complete contract-balance-v10 database is supported.',
                 default => 'Only a complete account-lifecycle-v5 database is supported.',
             });
         }
@@ -245,7 +267,7 @@ final class V2Preflight
             $to = $relationship['to_table'];
             $key = $relationship['to_column'];
             if ($column === 'record_id' && in_array($table, ['work_sessions', 'time_adjustments'], true)) {
-                if (in_array($versions, [VacationSchema::VERSIONS, PlanningSchema::VERSIONS, ContractAccountSchema::VERSIONS], true)) {
+                if ($versions === VacationSchema::VERSIONS || PlanningSchema::supportsVersions($versions)) {
                     $this->vacationProjectionReferences($target, $table);
                 } else {
                     $this->projectionReferences($target, $table);

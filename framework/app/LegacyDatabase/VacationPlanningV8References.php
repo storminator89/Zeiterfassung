@@ -3,6 +3,7 @@
 namespace App\LegacyDatabase;
 
 use App\Chrono\ContractAccountSchema;
+use App\Chrono\ContractBalanceSchema;
 use App\Vacation\PlanningSchema;
 use Illuminate\Database\ConnectionResolver;
 use Illuminate\Database\Connectors\SQLiteConnector;
@@ -18,10 +19,10 @@ final readonly class VacationPlanningV8References
         private V2Preflight $preflight,
         private PDO $reference,
         private array $signatures,
-        private bool $contractAccount,
+        private int $version,
     ) {}
 
-    public static function build(array $mapping, bool $contractAccount = false): self
+    public static function build(array $mapping, int $version = 8): self
     {
         $preflight = new V2Preflight($mapping);
         $pdo = (new SQLiteConnector)->connect(['database' => ':memory:', 'busy_timeout' => 5000]);
@@ -50,7 +51,7 @@ final readonly class VacationPlanningV8References
 
         $signatures['schema_signature'] = $preflight->inspectVacationPlanningV8($pdo, $pdo)['schema_signature'];
         RuntimeAdmission::vacationPlanningV8LedgerRows(...array_values($signatures));
-        if ($contractAccount) {
+        if ($version >= 9) {
             $signatures['vacation_planning_schema_signature'] = $signatures['schema_signature'];
             unset($signatures['schema_signature']);
             foreach (ContractAccountSchema::createStatements() as $sql) { $pdo->exec($sql); }
@@ -58,8 +59,16 @@ final readonly class VacationPlanningV8References
             $signatures['schema_signature'] = $preflight->inspectContractAccountV9($pdo, $pdo)['schema_signature'];
             RuntimeAdmission::contractAccountV9LedgerRows(...array_values($signatures));
         }
+        if ($version === 10) {
+            $signatures['contract_account_schema_signature'] = $signatures['schema_signature'];
+            unset($signatures['schema_signature']);
+            foreach (ContractBalanceSchema::createStatements() as $sql) { $pdo->exec($sql); }
+            $pdo->exec('INSERT INTO app_migrations(version) VALUES(10)');
+            $signatures['schema_signature'] = $preflight->inspectContractBalanceV10($pdo, $pdo)['schema_signature'];
+            RuntimeAdmission::contractBalanceV10LedgerRows(...array_values($signatures));
+        }
 
-        return new self($preflight, $pdo, $signatures, $contractAccount);
+        return new self($preflight, $pdo, $signatures, $version);
     }
 
     /** Caller owns the complete manifest, identity check, and transaction scope. */
@@ -72,9 +81,9 @@ final readonly class VacationPlanningV8References
         }
         VacationWorkflowV7References::requireSourceConnection($pdo, $admission);
         $mapping = json_decode(file_get_contents(dirname(__DIR__, 3).'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
-        $reference = self::build($mapping, $admission->isContractAccountV9());
+        $reference = self::build($mapping, $admission->planningSchemaVersion());
         if ($reference->signatures() !== $admission->vacationSchemaSignatures()) {
-            throw new RuntimeException('Canonical V8 planning lineage required.');
+            throw new RuntimeException('Canonical planning lineage required.');
         }
         $reference->inspect($pdo);
     }
@@ -91,10 +100,13 @@ final readonly class VacationPlanningV8References
 
     public function inspect(PDO $target): array
     {
-        $checked = $this->contractAccount ? $this->preflight->inspectContractAccountV9($target, $this->reference)
-            : $this->preflight->inspectVacationPlanningV8($target, $this->reference);
+        $checked = match ($this->version) {
+            8 => $this->preflight->inspectVacationPlanningV8($target, $this->reference),
+            9 => $this->preflight->inspectContractAccountV9($target, $this->reference),
+            10 => $this->preflight->inspectContractBalanceV10($target, $this->reference),
+        };
         if ($checked['schema_signature'] !== $this->signatures['schema_signature']) {
-            throw new RuntimeException('Canonical V8 planning schema required.');
+            throw new RuntimeException('Canonical planning schema required.');
         }
         return $checked;
     }

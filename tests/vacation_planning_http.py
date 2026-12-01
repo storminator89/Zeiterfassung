@@ -284,9 +284,47 @@ def verify_contract_account():
     print('PASS V9 administration, employee isolation, idempotent and stale writes, revision history and opening-month preview')
 
 
+def verify_contract_balance():
+    admin, outsider, employee = [Browser().login(NAMES[i]) for i in [0, 2, 3]]
+    path = '/contract_account.php'
+    preview = '/contract_time_preview.php'
+    person = option(admin.get(path), NAMES[3])
+    target = path+'?user_id='+person
+    page = admin.get(target)
+    terms = {'user_id': person, 'revision': field(page, 'revision'), 'command_id': field(page, 'command_id'),
+             'employed_from': '2026-01-01', 'employed_through': '2026-02-02', 'opening_on': '2026-01-30',
+             'opening': '+02:00', 'reason': 'Synthetische Monatsübernahme'}
+    admin.post(path, terms)
+    outsider.get(target, status=403)
+    employee.get(path)
+    february = {'use_opening': '1', 'month': '2026-02'}
+    result, _ = employee.post(preview, february)
+    assert '−06:00' in result and '−14:00' in result
+    page = admin.get(target).split('name="action" value="adjust_balance"', 1)[1]
+    reason = 'Synthetische Saldoanpassung '+secrets.token_hex(4)
+    adjustment = {'action': 'adjust_balance', 'user_id': person, 'revision': field(page, 'revision'),
+                  'command_id': field(page, 'command_id'), 'effective_on': '2026-01-31', 'delta': '+01:15', 'reason': reason}
+    employee.post(path, adjustment, status=403)
+    admin.post(path, {**adjustment, '_token': 'invalid'}, status=403)
+    admin.post(path, {**adjustment, 'effective_on': '2026-01-29'}, status=400)
+    admin.post(path, adjustment)
+    admin.post(path, adjustment)
+    result, _ = employee.post(preview, february)
+    assert '−04:45' in result and '−12:45' in result
+    assert employee.get(path).count(reason) == 1
+    assert reason not in outsider.get(path)
+    admin.post(path, {**adjustment, 'command_id': secrets.token_hex(16), 'delta': '-01:15',
+                      'reason': 'Synthetische Gegenbuchung'})
+    result, _ = employee.post(preview, february)
+    assert '−14:00' in result
+    print('PASS V10 dated adjustment, exact replay, foreign-scope denial, automatic carry and counter-entry')
+
+
 if __name__ == '__main__':
-    assert sys.argv[1:] in [['seed'], ['verify'], ['preview'], ['contract']]
-    if sys.argv[1] == 'contract':
+    assert sys.argv[1:] in [['seed'], ['verify'], ['preview'], ['contract'], ['balance']]
+    if sys.argv[1] == 'balance':
+        verify_contract_balance()
+    elif sys.argv[1] == 'contract':
         verify_contract_account()
     elif sys.argv[1] == 'preview':
         verify_contract_preview(Browser().login(NAMES[1]), Browser().login(NAMES[2]))

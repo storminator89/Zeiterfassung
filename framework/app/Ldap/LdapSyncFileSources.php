@@ -48,8 +48,11 @@ final readonly class LdapSyncFileSources implements JsonSerializable
             $metadata['vacation_workflow_schema_signature'] = $database->vacationWorkflowSchemaSignature();
         }
 
-        if ($database->isContractAccountV9()) {
+        if ($database->supportsContractAccount()) {
             $metadata['vacation_planning_schema_signature'] = $database->vacationPlanningSchemaSignature();
+        }
+        if ($database->isContractBalanceV10()) {
+            $metadata['contract_account_schema_signature'] = $database->contractAccountSchemaSignature();
         }
 
         return hash('sha256', json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

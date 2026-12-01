@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Chrono\ChronoReads;
 use App\Chrono\ContractPreviewInput;
 use App\Chrono\OwnContractTimePreviewReads;
+use App\LegacyDatabase\RuntimeDatabase;
 use App\View\ExistingUi\AttendancePage;
 use App\View\ExistingUi\Copy;
 use App\View\ExistingUi\Interactions;
@@ -33,17 +34,24 @@ final class LocalWebContractTimePreviewController extends Controller
         $month = (new DateTimeImmutable('now', new DateTimeZone('Europe/Berlin')))->format('Y-m');
         $form = ['month' => $month, 'employed_from' => '', 'employed_through' => '', 'opening' => ''];
         $criteria = $error = null;
+        $selectedAccountMonth = null;
+        $balanceEnabled = app()->bound(RuntimeDatabase::class) && app(RuntimeDatabase::class)->isContractBalanceV10();
         $useOpening = false;
+        $showManual = false;
         $status = 200;
         if ($request->isMethod('POST')) {
             $input = $request->request->all();
             unset($input['_token']);
+            $showManual = ($input['use_opening'] ?? null) !== '1';
             foreach ($form as $key => $default) {
                 $value = $input[$key] ?? null;
                 $form[$key] = is_string($value) && strlen($value) <= 64 ? $value : $default;
             }
             try {
                 if ($input === ['use_opening' => '1'] && app('router')->has('chrono.contract-account')) {
+                    $useOpening = true;
+                } elseif ($balanceEnabled && count($input) === 2 && ($input['use_opening'] ?? null) === '1') {
+                    $selectedAccountMonth = ContractPreviewInput::month($input['month'] ?? null);
                     $useOpening = true;
                 } elseif (array_diff_key($input, $form) !== []) {
                     throw new InvalidArgumentException('Unexpected preview field.');
@@ -57,7 +65,7 @@ final class LocalWebContractTimePreviewController extends Controller
         }
         $headers = ['Cache-Control' => 'no-store'];
         try {
-            $snapshot = $this->reads->ownContractTimePreview($criteria, $useOpening);
+            $snapshot = $this->reads->ownContractTimePreview($criteria, $useOpening, $selectedAccountMonth);
         } catch (AuthenticationException|AuthorizationException $failure) {
             throw $failure;
         } catch (Throwable $failure) {
@@ -74,6 +82,9 @@ final class LocalWebContractTimePreviewController extends Controller
                 $snapshot['role'], $snapshot['status'], interactions: $this->interactions, activePage: 'dashboard.php'),
             'form' => $form, 'copy' => $copy, 'preview' => $snapshot['preview'], 'previewError' => $error,
             'previewMonth' => $snapshot['month'], 'openingOn' => $snapshot['opening_on'],
+            'balanceEnabled' => $snapshot['balance_enabled'],
+            'accountMonth' => $useOpening ? ($snapshot['month'] ?? $selectedAccountMonth ?? $month) : $month,
+            'showManual' => $showManual,
         ], $status, $headers);
     }
 }

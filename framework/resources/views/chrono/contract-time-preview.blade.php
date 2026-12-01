@@ -24,6 +24,19 @@
             @if ($previewError !== null)
                 <p class="alert alert-warning" role="alert">{{ $previewError }}</p>
             @endif
+            @if ($balanceEnabled)
+                <form method="post" action="contract_time_preview.php" class="row g-3 align-items-end mb-4">
+                    @csrf
+                    <input type="hidden" name="use_opening" value="1">
+                    <div class="col-sm-6 col-lg-3">
+                        <label class="form-label" for="account-month">{{ $copy['month'] }}</label>
+                        <input class="form-control" type="month" id="account-month" name="month" value="{{ $accountMonth }}" placeholder="YYYY-MM" required>
+                    </div>
+                    <div class="col-auto"><button class="btn btn-primary" type="submit">{{ $copy['calculate_saved'] }}</button></div>
+                </form>
+                <details @if ($showManual) open @endif>
+                    <summary class="mb-3">{{ $copy['manual_preview'] }}</summary>
+            @endif
             <form method="post" action="contract_time_preview.php" class="row g-3">
                 @csrf
                 <div class="col-sm-6 col-lg-3">
@@ -46,6 +59,7 @@
                 </div>
                 <div class="col-12"><button class="btn btn-primary" type="submit">{{ $copy['calculate'] }}</button></div>
             </form>
+            @if ($balanceEnabled)</details>@endif
         </div>
     </section>
     @if ($preview !== null)
@@ -55,8 +69,22 @@
                 @if ($openingOn !== null)
                     <p>{{ $copy['opening_on'] }} <time datetime="{{ $openingOn }}">{{ $openingOn }}</time></p>
                 @endif
-                @if ($preview['assessed'] === 0)
+                @if ($preview['carry_blocked_on'] !== null)
+                    @php($blockingMonth = substr($preview['carry_blocked_on'], 0, 7))
+                    <p role="status">{{ $copy['carry_blocked'] }} <time datetime="{{ $preview['carry_blocked_on'] }}">{{ $preview['carry_blocked_on'] }}</time></p>
+                    <form method="post" action="contract_time_preview.php" class="mb-3">
+                        @csrf
+                        <input type="hidden" name="use_opening" value="1">
+                        <button class="btn btn-outline-secondary" type="submit" name="month" value="{{ $blockingMonth }}">{{ $copy['show_blocked_month'] }}</button>
+                    </form>
+                @endif
+                @if ($preview['outside_account'])
+                    <p class="mb-0">{{ $copy['outside_account'] }}</p>
+                @elseif ($preview['assessed'] === 0)
                     <p class="mb-0">{{ $copy['no_elapsed'] }}</p>
+                    @if ($preview['automatic'] && $preview['opening'] !== null)
+                        <p class="mt-2 mb-0">{{ $copy['carry_in'] }} <strong>{{ $duration($preview['opening']) }}</strong></p>
+                    @endif
                 @elseif ($preview['unresolved'] > 0)
                     <p role="status">{{ $copy['blocked'] }}</p>
                     <div class="d-flex flex-wrap gap-3">
@@ -67,7 +95,7 @@
                     <dl class="row g-3 mb-0">
                         @foreach (['opening' => $preview['opening'], ...$preview['totals'], 'balance' => $preview['balance']] as $key => $value)
                             <div class="col-6 col-md">
-                                <dt>{{ $copy[$key] }}</dt>
+                                <dt>{{ $copy[$key === 'opening' && $preview['automatic'] ? 'carry_in' : $key] }}</dt>
                                 <dd class="h2 mb-0">{{ $duration($value) }}</dd>
                             </div>
                         @endforeach
@@ -76,16 +104,17 @@
             </div>
         </section>
         @if ($preview['days'] !== [])
+            @php($minuteColumns = $preview['automatic'] ? ['target', 'work', 'credit', 'balance_adjustment', 'delta'] : ['target', 'work', 'credit', 'delta'])
             <section class="card" aria-labelledby="preview-days">
                 <div class="card-header"><h2 class="card-title" id="preview-days">{{ $copy['days'] }}</h2></div>
                 <div class="table-responsive">
                     <table class="table table-vcenter mb-0" aria-labelledby="preview-days">
-                        <thead><tr>@foreach (['date', 'target', 'work', 'credit', 'delta', 'state'] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
+                        <thead><tr>@foreach (['date', ...$minuteColumns, 'state'] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
                         <tbody>
                             @foreach ($preview['days'] as $day)
                                 <tr>
                                     <th scope="row"><time datetime="{{ $day['date'] }}">{{ $day['date'] }}</time></th>
-                                    @foreach (['target', 'work', 'credit', 'delta'] as $key)<td>{{ $duration($day[$key]) }}</td>@endforeach
+                                    @foreach ($minuteColumns as $key)<td>{{ $duration($day[$key]) }}</td>@endforeach
                                     <td>
                                         @if ($day['issues'] === [])
                                             {{ $copy[$day['state']] }}

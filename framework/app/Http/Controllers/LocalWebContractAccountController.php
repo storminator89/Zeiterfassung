@@ -8,6 +8,7 @@ use App\Chrono\ChronoReads;
 use App\Chrono\ContractAccountTerms;
 use App\Chrono\OwnContractTimePreviewReads;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\RuntimeDatabase;
 use App\View\ExistingUi\AttendancePage;
 use App\View\ExistingUi\Copy;
 use App\View\ExistingUi\Interactions;
@@ -30,6 +31,7 @@ final class LocalWebContractAccountController extends Controller
         private Factory $auth,
         private AccountLifecycleWebIdentity $identity,
         private Interactions $interactions,
+        private RuntimeDatabase $runtime,
     ) {}
 
     public function index(Request $request): Response
@@ -40,8 +42,9 @@ final class LocalWebContractAccountController extends Controller
             $target = $request->query('user_id');
             $target = $target === null ? null : ContractAccountTerms::identifier($target);
             $number = ContractAccountTerms::identifier($request->query('page', '1'));
-            if ($number > 1000000) { throw new InvalidArgumentException; }
-            $snapshot = $this->reads->contractAccountPage($target, $number);
+            $ledgerNumber = ContractAccountTerms::identifier($request->query('ledger_page', '1'));
+            if (max($number, $ledgerNumber) > 1000000) { throw new InvalidArgumentException; }
+            $snapshot = $this->reads->contractAccountPage($target, $number, $ledgerNumber);
         } catch (AuthenticationException|AuthorizationException $failure) {
             throw $failure;
         } catch (AttendanceError $failure) {
@@ -55,7 +58,8 @@ final class LocalWebContractAccountController extends Controller
         return response()->view('chrono.contract-account', [
             'page' => new AttendancePage(new Copy($language), $snapshot['id'], $snapshot['username'],
                 $snapshot['role'], $snapshot['status'], interactions: $this->interactions),
-            'copy' => $copy, 'account' => $snapshot, 'historyPage' => $number,
+            'copy' => $copy, 'account' => $snapshot, 'historyPage' => $number, 'ledgerPage' => $ledgerNumber,
+            'todayMonth' => (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')))->format('Y-m'),
         ], 200, self::HEADERS);
     }
 
@@ -69,16 +73,26 @@ final class LocalWebContractAccountController extends Controller
         [, $copy] = $this->copy($request);
         $input = $request->request->all();
         unset($input['_token']);
+        $adjust = ($input['action'] ?? null) === 'adjust_balance' && $this->runtime->isContractBalanceV10();
         try {
             $user = ContractAccountTerms::identifier($input['user_id'] ?? null);
-            app(AttendanceWriter::class)->changeContractAccount($authority, $input);
+            $writer = app(AttendanceWriter::class);
+            if ($adjust) {
+                unset($input['action']);
+                $writer->postContractBalanceEntry($authority, $input);
+            } else {
+                $writer->changeContractAccount($authority, $input);
+            }
             return new RedirectResponse('contract_account.php?user_id='.$user, 303, self::HEADERS);
         } catch (AuthenticationException|AuthorizationException $failure) {
             throw $failure;
         } catch (AttendanceError $failure) {
-            return $this->failure($copy[$failure->status === 409 ? 'terms_conflict' : 'terms_missing'], $failure->status);
+            $message = match ($failure->status) {
+                409 => 'terms_conflict', 422 => 'balance_entries_outside', default => 'terms_missing',
+            };
+            return $this->failure($copy[$message], $failure->status);
         } catch (InvalidArgumentException) {
-            return $this->failure($copy['invalid_terms'], 400);
+            return $this->failure($copy[$adjust ? 'invalid_balance_entry' : 'invalid_terms'], 400);
         } catch (Throwable $failure) {
             report($failure);
             return $this->failure($copy['terms_unconfirmed'], 503);

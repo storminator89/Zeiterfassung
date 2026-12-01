@@ -73,6 +73,16 @@ final class RuntimeDatabase
         return $this->admission->isContractAccountV9();
     }
 
+    public function supportsContractAccount(): bool
+    {
+        return $this->admission->supportsContractAccount();
+    }
+
+    public function isContractBalanceV10(): bool
+    {
+        return $this->admission->isContractBalanceV10();
+    }
+
     /** Pure validated-manifest capability; the physical source is independently admitted on every open. */
     public function hasGenerationBoundAccountAuthority(): bool
     {
