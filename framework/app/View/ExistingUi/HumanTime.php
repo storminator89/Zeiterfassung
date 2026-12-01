@@ -2,6 +2,7 @@
 namespace App\View\ExistingUi;
 
 use DateTimeImmutable;
+use DateTimeInterface;
 use DateTimeZone;
 
 /** Display only. Original values, accounting and diagnostic flags remain unchanged. */
@@ -24,7 +25,27 @@ final class HumanTime
     }
     public static function full(mixed $value): string
     {
-        return self::parse($value)?->format('d.m.Y, H:i') ?? (is_string($value) ? $value : '—');
+        return self::parse($value)?->format('d.m.Y, H:i') ?? self::day($value);
+    }
+
+    public static function day(mixed $value): string
+    {
+        if ($value instanceof DateTimeInterface) {
+            return $value->format('d.m.Y');
+        }
+        if (is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $parts)
+            && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            return $parts[3].'.'.$parts[2].'.'.$parts[1];
+        }
+        return is_string($value) ? $value : '—';
+    }
+
+    public static function month(mixed $value): string
+    {
+        if (is_string($value) && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/D', $value, $parts)) {
+            return $parts[2].'.'.$parts[1];
+        }
+        return is_string($value) ? $value : '—';
     }
     public static function clock(mixed $value, mixed $start = null): string
     {

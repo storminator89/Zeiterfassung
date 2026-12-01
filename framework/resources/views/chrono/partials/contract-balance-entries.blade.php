@@ -32,7 +32,7 @@
                 <tbody>
                     @foreach ($account['ledger']['entries'] as $entry)
                         <tr>
-                            <th scope="row"><time datetime="{{ $entry['effective_on'] }}">{{ $entry['effective_on'] }}</time></th>
+                            <th scope="row"><time datetime="{{ $entry['effective_on'] }}">{{ \App\View\ExistingUi\HumanTime::day($entry['effective_on']) }}</time></th>
                             <td>{{ $entry['delta_minutes'] > 0 ? '+' : '' }}{{ $duration($entry['delta_minutes']) }}</td>
                             <td><time datetime="{{ gmdate('c', $entry['occurred_at']) }}">{{ $dateTime($entry['occurred_at']) }}</time></td>
                             <td>{{ $entry['reason'] }}</td>

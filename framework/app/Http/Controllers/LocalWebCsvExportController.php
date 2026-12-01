@@ -22,7 +22,7 @@ final class LocalWebCsvExportController extends Controller
         try {
             $period = CsvExportPeriod::fromQueryString((string) $request->server->get('QUERY_STRING', ''));
         } catch (InvalidArgumentException) {
-            return new Response('Ungültiger CSV-Zeitraum. Bitte Von/Bis als gültige Berliner Daten (JJJJ-MM-TT) wählen; Von darf nicht nach Bis liegen.', 400, [
+            return new Response('Ungültiger CSV-Zeitraum. Bitte ein gültiges Start- und Enddatum wählen. Das Startdatum darf nicht nach dem Enddatum liegen.', 400, [
                 'Content-Type' => 'text/plain; charset=UTF-8',
             ]);
         }

@@ -52,7 +52,7 @@
                     <header class="chrono-vacation-request-heading">
                         <div class="text-break">
                             <h3>{{ $grant['team'] }} · {{ $grant['reviewer'] ?? '#'.$grant['reviewer_id'] }}</h3>
-                            <p><time datetime="{{ $grant['start_date'] }}">{{ $grant['start_date'] }}</time> – <time datetime="{{ $grant['end_date'] }}">{{ $grant['end_date'] }}</time></p>
+                            <p><time datetime="{{ $grant['start_date'] }}">{{ \App\View\ExistingUi\HumanTime::day($grant['start_date']) }}</time> – <time datetime="{{ $grant['end_date'] }}">{{ \App\View\ExistingUi\HumanTime::day($grant['end_date']) }}</time></p>
                         </div>
                         <span class="chrono-vacation-state">{{ $copy[$grant['state']] }}</span>
                     </header>

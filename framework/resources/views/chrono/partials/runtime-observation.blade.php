@@ -15,7 +15,7 @@
             @else
                 @php($storage = $observation->measurements['storage'])
                 @php($contact = $observation->measurements['terminal_contact'])
-                <p class="text-sm opacity-70 mb-3">{{ $observation->text('checked_at') }}: <time>{{ $observation->checkedAt }}</time></p>
+                <p class="text-sm opacity-70 mb-3">{{ $observation->text('checked_at') }}: <time>{{ \App\View\ExistingUi\HumanTime::full($observation->checkedAt) }}</time></p>
                 <h3 class="font-semibold">{{ $observation->text('storage_title') }}</h3>
                 <p @if ($storage['state'] !== 'sufficient') class="alert alert-warning my-3" @endif>{{ $observation->text($storage['state']) }}</p>
                 <dl class="mb-4">

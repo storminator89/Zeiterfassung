@@ -9,6 +9,9 @@
         const timeOptions = {timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit'};
         const time = value => new Date(value).toLocaleTimeString('de-DE', timeOptions);
         const modalTime = value => new Date(value).toLocaleTimeString('de-DE', timeOptions);
+        const dayHeader = new Intl.DateTimeFormat('de-DE', {
+            timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric',
+        });
         const modal = document.getElementById('scheduleModal');
         modal.querySelectorAll('[data-calendar-close]').forEach(close => close.addEventListener('click', () => modal.close()));
 
@@ -17,6 +20,7 @@
             initialDate: options.weekStart,
             timeZone: 'Europe/Berlin',
             locale: options.language,
+            dayHeaderContent: ({date}) => dayHeader.format(date),
             colorScheme: options.theme === 'dark' ? 'dark' : 'light',
             firstDay: 1,
             weekends: true,

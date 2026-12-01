@@ -172,10 +172,31 @@
         });
         table.append(head, body); node.append(table);
     }
-    const modelColumns = () => [['id', 'model_id'], ['validFrom', 'valid_from'], ...['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map((day, i) => [day, row => row.weekday_minutes?.[i]])];
+    const berlinTime = new Intl.DateTimeFormat('de-DE', {
+        timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    const displayDay = value => typeof value === 'string'
+        ? value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3.$2.$1')
+        : value;
+    function displayTime(value) {
+        if (typeof value === 'number' && Number.isSafeInteger(value)) {
+            const date = new Date(value * 1000);
+            return Number.isFinite(date.getTime()) ? berlinTime.format(date) : value;
+        }
+        if (typeof value !== 'string') return value;
+        const parts = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(Z|[+-]\d{2}:?\d{2})?$/.exec(value);
+        if (!parts) return displayDay(value);
+        if (parts[3]) {
+            const date = new Date(parts[1] + 'T' + parts[2] + parts[3]);
+            return Number.isFinite(date.getTime()) ? berlinTime.format(date) : value;
+        }
+        return displayDay(parts[1]) + ', ' + parts[2];
+    }
+    const modelColumns = () => [['id', 'model_id'], ['validFrom', row => displayDay(row.valid_from)], ...['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map((day, i) => [day, row => row.weekday_minutes?.[i]])];
     function renderPages() {
-        rowTable('entries-result', pages.entries?.data, [['id','id'],['startTime','startzeit'],['endTime','endzeit'],['pause','pause'],['description','beschreibung'],['location','standort'],['kind','absence_kind'],['minutes','planned_minutes']]);
-        rowTable('corrections-result', pages.corrections?.data, [['request','request_id'],['record','record_id'],['status',row => t(row.status)],['created','created_at_epoch'],['reviewed','reviewed_at_epoch']]);
+        rowTable('entries-result', pages.entries?.data, [['id','id'],['startTime',row => displayTime(row.startzeit)],['endTime',row => displayTime(row.endzeit)],['pause','pause'],['description','beschreibung'],['location','standort'],['kind','absence_kind'],['minutes','planned_minutes']]);
+        rowTable('corrections-result', pages.corrections?.data, [['request','request_id'],['record','record_id'],['status',row => t(row.status)],['created',row => displayTime(row.created_at_epoch)],['reviewed',row => displayTime(row.reviewed_at_epoch)]]);
         rowTable('effective-result', pages.effective?.data ? [pages.effective.data] : [], modelColumns());
         rowTable('models-result', pages.models?.data, modelColumns());
         ['entries','corrections','models'].forEach(kind => {

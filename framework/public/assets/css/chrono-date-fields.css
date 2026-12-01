@@ -1,0 +1,56 @@
+.chrono-date-field {
+    position:relative;
+    display:flex;
+    width:100%;
+    min-width:0;
+}
+
+.chrono-date-field > .chrono-date-native {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    opacity:0;
+    pointer-events:none;
+}
+
+.chrono-date-text {
+    min-width:0;
+    width:100%;
+    font-variant-numeric:tabular-nums;
+}
+
+.chrono-date-field-picker > .chrono-date-text {
+    padding-inline-end:2.5rem;
+}
+
+.chrono-date-picker {
+    position:absolute;
+    inset-block:1px;
+    inset-inline-end:1px;
+    width:2.3rem;
+    display:grid;
+    place-items:center;
+    border:0;
+    border-radius:var(--space-2xs,4px);
+    background:transparent;
+    color:var(--color-muted,GrayText);
+}
+
+.chrono-date-picker::before {
+    content:"";
+    width:1rem;
+    height:.95rem;
+    border:1.5px solid currentColor;
+    border-block-start-width:4px;
+    border-radius:3px;
+}
+
+.chrono-date-picker:hover:not(:disabled) {
+    background:var(--color-paper-2,Canvas);
+    color:var(--color-accent,LinkText);
+}
+
+.chrono-date-picker:disabled {
+    opacity:.55;
+}

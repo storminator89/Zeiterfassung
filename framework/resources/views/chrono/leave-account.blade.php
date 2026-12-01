@@ -11,7 +11,7 @@
     @if ($leave !== null)
     <section class="card mb-4"><div class="card-body">
         @if ($leave['effective'])
-        <p>{{ $copy['active'] }} <time datetime="{{ $leave['effective'] }}">{{ $leave['effective'] }}</time></p>
+        <p>{{ $copy['active'] }} <time datetime="{{ $leave['effective'] }}">{{ \App\View\ExistingUi\HumanTime::day($leave['effective']) }}</time></p>
         @else
         <p class="alert alert-info">{{ $copy['inactive'] }}</p>
         @endif
@@ -66,7 +66,7 @@
             <summary>{{ $copy['imported_days'] }}</summary>
             <div class="table-responsive"><table class="table table-vcenter chrono-data-table">
                 <thead><tr>@foreach (['person','date','kind'] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
-                <tbody>@foreach ($leave['preview']['items'] as $item)<tr><td>{{ $people[$item['user_id']] ?? '#'.$item['user_id'] }}</td><td>{{ $item['day'] }}</td><td>{{ $copy[$item['phase']==='reservation'?'reserved':'approved'] }}</td></tr>@endforeach</tbody>
+                <tbody>@foreach ($leave['preview']['items'] as $item)<tr><td>{{ $people[$item['user_id']] ?? '#'.$item['user_id'] }}</td><td>{{ \App\View\ExistingUi\HumanTime::day($item['day']) }}</td><td>{{ $copy[$item['phase']==='reservation'?'reserved':'approved'] }}</td></tr>@endforeach</tbody>
             </table></div>
         </details>
         @endif

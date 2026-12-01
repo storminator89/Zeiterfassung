@@ -120,6 +120,7 @@
             raw.addEventListener('input', function () {
                 if (applying) return;
                 local.value = '';
+                local.dispatchEvent(new Event('chrono-date-sync'));
                 refresh();
             });
             apply.addEventListener('click', function () {
@@ -164,7 +165,13 @@
 
     function syncCancel() {
         helper.hidden = cancel.checked || fieldset.disabled;
-        if (cancel.checked) { helper.open = false; groups.forEach(function (group) { group.local.value = ''; }); }
+        if (cancel.checked) {
+            helper.open = false;
+            groups.forEach(function (group) {
+                group.local.value = '';
+                group.local.dispatchEvent(new Event('chrono-date-sync'));
+            });
+        }
         groups.forEach(function (group) { group.refresh(); });
     }
     cancel.addEventListener('change', syncCancel);

@@ -13,12 +13,6 @@
     if (isset($holidayInventory['year']) && is_int($holidayInventory['year']) && $holidayInventory['year'] >= 1 && $holidayInventory['year'] <= 9999) {
         $dashboardTabQuery['holiday_year'] = (string) $holidayInventory['year'];
     }
-    $dashboardDay = static function ($value): string {
-        if (is_string($value) && preg_match('/\A([0-9]{4})-([0-9]{2})-([0-9]{2})\z/D', $value, $parts) && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
-            return $parts[3].'.'.$parts[2].'.'.$parts[1];
-        }
-        return is_string($value) ? $value : '—';
-    };
 @endphp
 {{-- Pinned official FullCalendar Standard assets, local to the public webroot. --}}
 <link rel="stylesheet" href="vendor/fullcalendar/7.1.3/skeleton.css" />
@@ -38,7 +32,7 @@
                     <h2 class="chrono-metric-label"><x-chrono-icon name="clock" size="18" /> {{ $contractPreviewCopy['booked_balance'] ?? 'Saldo' }}</h2>
                     <x-chrono-help label="Berechnung des Saldos"><p>{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p>
                     @if (isset($dashboard->statistics['recorded_as_of_day']) && array_key_exists('recorded_as_of_overtime', $dashboard->statistics))
-                    <p data-report-period="all" data-report-presentation="{{ $dashboard->presentation('all') }}">{{ sprintf($page->copy->text('DASHBOARD_RECORDED_AS_OF'), $dashboard->statistics['recorded_as_of_day'], $dashboard->value('recorded_as_of_overtime', 'all')) }}</p>
+                    <p data-report-period="all" data-report-presentation="{{ $dashboard->presentation('all') }}">{{ sprintf($page->copy->text('DASHBOARD_RECORDED_AS_OF'), \App\View\ExistingUi\HumanTime::day($dashboard->statistics['recorded_as_of_day']), $dashboard->value('recorded_as_of_overtime', 'all')) }}</p>
                     @endif
                     <p data-report-period="year" data-report-presentation="{{ $dashboard->presentation('year') }}">{{ sprintf($page->copy->text('DASHBOARD_OVER_HOURS_YEAR'), $dashboard->value('year_overtime', 'year')) }}</p>
                     <p>Regelarbeitszeit: {{ $dashboard->statistics['regular_hours'] }}. Wochen mit Buchungen: {{ $dashboard->value('weeks_count', 'all') }}.</p>
@@ -88,7 +82,7 @@
         <div id="dashboard-analysis" data-dashboard-pane="analysis" @if ($dashboardTab !== 'analysis') hidden @endif>
             <section class="card">
                 <div class="table-responsive"><table class="table table-vcenter mb-0 chrono-data-table chrono-analysis-table">
-                    <thead><tr><th>Zeitraum <x-chrono-help label="Was wird angerechnet?"><p>Arbeitszeit und Gutschrift im Verhältnis zum Soll.</p><p>{{ $page->copy->text('DASHBOARD_WEEKLY_PRODUCTIVITY_INFO') }}</p><p>{{ $page->copy->text('DASHBOARD_PRODUCTIVITY_SCORE_INFO') }}</p></x-chrono-help></th><th>Woche <span class="d-block fw-normal text-secondary">{{ $dashboardDay($dashboard->statistics['week_from']) }} bis {{ $dashboardDay($dashboard->statistics['week_to']) }}</span></th><th>Monat <span class="d-block fw-normal text-secondary">{{ $dashboardDay($dashboard->statistics['month_from']) }} bis {{ $dashboardDay($dashboard->statistics['month_to']) }}</span></th></tr></thead>
+                    <thead><tr><th>Zeitraum <x-chrono-help label="Was wird angerechnet?"><p>Arbeitszeit und Gutschrift im Verhältnis zum Soll.</p><p>{{ $page->copy->text('DASHBOARD_WEEKLY_PRODUCTIVITY_INFO') }}</p><p>{{ $page->copy->text('DASHBOARD_PRODUCTIVITY_SCORE_INFO') }}</p></x-chrono-help></th><th>Woche <span class="d-block fw-normal text-secondary">{{ \App\View\ExistingUi\HumanTime::day($dashboard->statistics['week_from']) }} bis {{ \App\View\ExistingUi\HumanTime::day($dashboard->statistics['week_to']) }}</span></th><th>Monat <span class="d-block fw-normal text-secondary">{{ \App\View\ExistingUi\HumanTime::day($dashboard->statistics['month_from']) }} bis {{ \App\View\ExistingUi\HumanTime::day($dashboard->statistics['month_to']) }}</span></th></tr></thead>
                     <tbody>
                         <tr class="chrono-row-primary"><th scope="row">Angerechnet</th><td class="chrono-table-value" data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}">{{ $dashboard->value('week_hours', 'week') }}</td><td class="chrono-table-value" data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}">{{ $dashboard->value('month_hours', 'month') }}</td></tr>
                         <tr><th scope="row" class="fw-normal">Davon Arbeit</th><td data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}"><span data-report-component="work">{{ $dashboard->value('week_work_hours', 'week') }}</span></td><td data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}"><span data-report-component="work">{{ $dashboard->value('month_work_hours', 'month') }}</span></td></tr>
@@ -129,7 +123,7 @@
                 @if (($holidayInventory['unassigned_year_rows'] ?? 0) > 0)<div class="text-warning mb-3" role="status">{{ $holidayInventory['unassigned_year_rows'] }} Einträge ohne gültiges Jahr. <x-chrono-help><p>{{ sprintf($page->copy->text('HOLIDAY_INVENTORY_UNASSIGNED_ROWS'), $holidayInventory['unassigned_year_rows']) }}</p></x-chrono-help></div>@endif
                 @if ($holidayInventory['rows'] === [])<div class="d-flex align-items-center gap-3 text-secondary"><x-chrono-icon name="calendar-off" size="28" /><p class="mb-0">Für dieses Jahr sind keine Feiertage gespeichert.</p></div>@else
                 <div class="table-responsive"><table class="table table-vcenter mb-0 chrono-data-table" aria-label="{{ $page->copy->text('HOLIDAY_INVENTORY_TITLE') }}"><thead><tr><th>Datum</th><th>Feiertag</th></tr></thead><tbody>
-                    @foreach ($holidayInventory['rows'] as $holiday)<tr><td>{{ $dashboardDay($holiday['datum']) }}</td><td>{{ $holiday['name'] }}</td></tr>@endforeach
+                    @foreach ($holidayInventory['rows'] as $holiday)<tr><td>{{ \App\View\ExistingUi\HumanTime::day($holiday['datum']) }}</td><td>{{ $holiday['name'] }}</td></tr>@endforeach
                 </tbody></table></div>
                 @endif
                 @if (array_key_exists('stored_years', $holidayInventory))
