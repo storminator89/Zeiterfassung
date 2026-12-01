@@ -357,8 +357,9 @@ SQLite-`date(startzeit)`-UTC-Grenze ist damit nicht mehr der aktuelle
 API-Vertrag. Leere/NULL-/vom bestehenden Parser unlesbare Startwerte ergeben
 bei Datumsfilterung SQL-NULL und werden ausgeschlossen; ungefiltert bleiben
 rohe Zeilen erhalten. Keine Datenreparatur oder erweiterte Parserzusage.
-Geprüft wird bei Querydaten weiterhin nur `YYYY-MM-DD` per Regex, nicht
-Kalendergültigkeit, Reihenfolge oder Intervallüberlappung.
+Die Datumsfilter erwarten den exakten Text `YYYY-MM-DD`. Zusätzliche Zeichen,
+darunter ein abschließender Zeilenumbruch, führen zu HTTP 400. Die Prüfung
+beschränkt sich auf das Format.
 
 `limit` und `offset` werden nun durch denselben strengen Parser in nativer
 API und inaktivem Framework-Kandidaten geprüft. `limit`: Standard **100**,
