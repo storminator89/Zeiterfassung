@@ -476,7 +476,7 @@ final readonly class FreshWebConfiguration
             'assets/css/terminal_ui.css' => 'e39c5831d2def1150020189d78d335ebc4173cd075f6c65c944e09d5c91bdeb2',
             'assets/css/vacation_ui.css' => '08e14a53e42c3759ed04ac64c91de1a6c540cdd53ada1b9081102ac5d2875b5b',
             'assets/css/supervisor_ui.css' => '2aa7dee7471b3aae875ab241b9d7f31e3099c12f1bb88486c862e694a2111e2a',
-            'assets/css/app_ui.css' => '34b5d02360cfb2ade02c3eaf833c62feb1050db6c431bb426eb596afd6fd1a4f',
+            'assets/css/app_ui.css' => '95987a85304d653b33d09fc1fb08f2b6e9a2b1c7dcd7671645842115842664fe',
             'assets/css/chrono-date-fields.css' => 'bfc0803f107613d360fb9f3427f6ec95b786acc586a41715b60ade644c236820',
             'assets/js/chrono-date-fields.js' => 'ef208ae9aa66bfd9004e47bd7455b117ab8d3d9d4d7600562feb949480f44eb7',
             'assets/js/main.js' => '11bb9d367475614eefd30fba8c93055f74ef78d875f02d8ef96110c20340775e',
