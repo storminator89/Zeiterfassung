@@ -80,7 +80,7 @@
                         <summary>{{ $coverageCopy['title'] }} · {{ $coverage['team'] }}</summary>
                         <div class="table-responsive"><table class="table table-vcenter">
                             <thead><tr>@foreach (['date','remaining','after','minimum'] as $key)<th scope="col">{{ $coverageCopy[$key] }}</th>@endforeach</tr></thead>
-                            <tbody>@foreach ($coverage['days'] as $day)<tr><td>{{ $day['date'] }}</td><td>{{ $day['remaining'] ?? '–' }}</td><td>{{ $day['remaining_after'] ?? '–' }}</td><td>{{ $day['minimum'] ?? '–' }}</td></tr>@endforeach</tbody>
+                            <tbody>@foreach ($coverage['days'] as $day)<tr><td>{{ \App\View\ExistingUi\HumanTime::day($day['date']) }}</td><td>{{ $day['remaining'] ?? '–' }}</td><td>{{ $day['remaining_after'] ?? '–' }}</td><td>{{ $day['minimum'] ?? '–' }}</td></tr>@endforeach</tbody>
                         </table></div>
                     </details>
                     @endif

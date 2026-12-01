@@ -103,10 +103,10 @@
     <section class="card bg-base-100 shadow-xl mt-6" aria-labelledby="ownOpenReviewTitle">
         <div class="card-body p-4 sm:p-6">
             <h2 id="ownOpenReviewTitle" class="card-title">{{ $page->copy->text('OWN_OPEN_REVIEW_TITLE') }}</h2>
-            <p class="text-sm">{{ sprintf($page->copy->text('OWN_OPEN_REVIEW_COUNT'), $ownOpenReview['count'], $ownOpenReview['cutoff_day']) }}</p>
+            <p class="text-sm">{{ sprintf($page->copy->text('OWN_OPEN_REVIEW_COUNT'), $ownOpenReview['count'], \App\View\ExistingUi\HumanTime::day($ownOpenReview['cutoff_day'])) }}</p>
             <x-chrono-help><p class="text-sm opacity-70">{{ $page->copy->text('OWN_OPEN_REVIEW_NOTE') }}</p></x-chrono-help>
             <p class="text-sm opacity-70">{{ $page->copy->text('OWN_OPEN_REVIEW_ACTION') }}</p>
-            <x-chrono-help><p class="text-xs opacity-70">{{ $page->copy->text('OWN_OPEN_REVIEW_SNAPSHOT') }} <time datetime="{{ $ownOpenReview['loaded_at'] }}">{{ $ownOpenReview['loaded_at'] }}</time></p></x-chrono-help>
+            <x-chrono-help><p class="text-xs opacity-70">{{ $page->copy->text('OWN_OPEN_REVIEW_SNAPSHOT') }} <time datetime="{{ $ownOpenReview['loaded_at'] }}">{{ \App\View\ExistingUi\HumanTime::full($ownOpenReview['loaded_at']) }}</time></p></x-chrono-help>
             <ul class="space-y-2 my-3">
             @foreach ($ownOpenReview['rows'] as $row)
                 <li class="text-sm">{{ $row['start_label'] ?? $page->copy->text('OWN_OPEN_REVIEW_UNKNOWN_START') }} · #{{ $row['record_id'] }}

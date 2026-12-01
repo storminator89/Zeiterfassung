@@ -1,7 +1,7 @@
 <x-mcp::app :title="$title">
     <x-slot:head>
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-        <style>
+        <style>{!! file_get_contents(public_path('assets/css/chrono-date-fields.css')) !!}
             :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; background: var(--color-background-primary, Canvas); color: var(--color-text-primary, CanvasText); }
             * { box-sizing: border-box; }
             body { margin: 0; padding: 20px; }
@@ -30,7 +30,7 @@
             th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--color-border-primary, GrayText); overflow-wrap: anywhere; }
             .pagination { justify-content: flex-end; padding-top: 14px; }
             .toolbar { margin-bottom: 16px; }
-            label { display: inline-flex; gap: 8px; align-items: center; }
+            label, .date-filter { display: inline-flex; gap: 8px; align-items: center; }
             dialog { color: inherit; background: var(--color-background-primary, Canvas); border: 1px solid GrayText; border-radius: 12px; padding: 24px; max-width: min(92vw, 600px); }
             dialog::backdrop { background: #0008; }
             dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
@@ -84,8 +84,8 @@
         <section id="panel-entries" class="card" role="tabpanel" aria-labelledby="tab-entries" tabindex="0" hidden>
             <h2 data-i18n="entries">Stored entries</h2>
             <form id="entries-filter" class="toolbar">
-                <label><span data-i18n="from">From</span><input type="date" id="entries-from"></label>
-                <label><span data-i18n="through">Through</span><input type="date" id="entries-through"></label>
+                <div class="date-filter"><label for="entries-from" data-i18n="from">From</label><input type="date" id="entries-from"></div>
+                <div class="date-filter"><label for="entries-through" data-i18n="through">Through</label><input type="date" id="entries-through"></div>
                 <button type="submit" data-i18n="load" disabled>Load</button>
             </form>
             <p class="muted" data-i18n="storedOnly">Stored values only. No balances or entitlements are calculated.</p>
@@ -104,7 +104,7 @@
         <section id="panel-models" class="card" role="tabpanel" aria-labelledby="tab-models" tabindex="0" hidden>
             <h2 data-i18n="models">Work models</h2>
             <form id="models-filter" class="toolbar">
-                <label><span data-i18n="date">Date</span><input type="date" id="model-date"></label>
+                <div class="date-filter"><label for="model-date" data-i18n="date">Date</label><input type="date" id="model-date"></div>
                 <button type="submit" data-i18n="load" disabled>Load</button>
             </form>
             <p class="muted" data-i18n="modelNote">Stored weekly minutes, Monday to Sunday. Holiday adjustments and legacy fallback are not applied.</p>
@@ -121,5 +121,6 @@
         <div class="actions"><button id="confirm-action" class="primary" data-i18n="confirm">Confirm</button><button id="cancel-action" data-i18n="cancel">Cancel</button></div>
     </dialog>
 
+    <script>{!! file_get_contents(public_path('assets/js/chrono-date-fields.js')) !!}</script>
     @include('mcp.chrono-app-script')
 </x-mcp::app>

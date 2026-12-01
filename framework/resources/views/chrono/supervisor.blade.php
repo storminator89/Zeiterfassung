@@ -10,7 +10,7 @@
 
             @if (in_array($page->role, ['supervisor', 'admin'], true) && isset($supervisor->report['team_status']))
                 <section class="card mb-4" aria-labelledby="teamStatusTitle">
-                    <div class="card-header"><h2 id="teamStatusTitle" class="card-title">{{ $supervisor->text('TEAM_STATUS_TITLE') }}</h2><x-chrono-help><p class="text-sm opacity-70">{{ $supervisor->text('TEAM_STATUS_SNAPSHOT_NOTE') }} <time datetime="{{ $supervisor->report['team_status']['loaded_at'] }}">{{ $supervisor->report['team_status']['loaded_at'] }}</time></p></x-chrono-help></div><div class="card-body">
+                    <div class="card-header"><h2 id="teamStatusTitle" class="card-title">{{ $supervisor->text('TEAM_STATUS_TITLE') }}</h2><x-chrono-help><p class="text-sm opacity-70">{{ $supervisor->text('TEAM_STATUS_SNAPSHOT_NOTE') }} <time datetime="{{ $supervisor->report['team_status']['loaded_at'] }}">{{ \App\View\ExistingUi\HumanTime::full($supervisor->report['team_status']['loaded_at']) }}</time></p></x-chrono-help></div><div class="card-body">
 
                         <ul class="chrono-team-presence" aria-label="{{ $supervisor->text('TEAM_STATUS_TITLE') }}">
                             @forelse ($supervisor->report['team_status']['people'] as $person)
@@ -231,7 +231,7 @@
                         @if ($absenceWeek['incomplete'] || $absenceWeek['truncated'])<p class="alert alert-warning mb-4" role="status">{{ $supervisor->text('TEAM_ABSENCE_INCOMPLETE') }}</p>@endif
                         <div class="overflow-x-auto"><table class="table chrono-data-table chrono-sticky-table w-full">
                             <caption class="text-sm text-left mb-2">{{ $supervisor->text('TEAM_ABSENCE_LEGEND') }}</caption>
-                            <thead><tr><th scope="col">{{ $supervisor->language === 'de' ? 'Person' : $supervisor->text('TABLE_HEADER_USERNAME') }}</th>@foreach ($absenceWeek['days'] as $day)<th scope="col"><time datetime="{{ $day }}">{{ (new \DateTimeImmutable($day))->format('d.m.') }}</time></th>@endforeach</tr></thead>
+                            <thead><tr><th scope="col">{{ $supervisor->language === 'de' ? 'Person' : $supervisor->text('TABLE_HEADER_USERNAME') }}</th>@foreach ($absenceWeek['days'] as $day)<th scope="col"><time datetime="{{ $day }}">{{ (new \DateTimeImmutable($day))->format('d.m.Y') }}</time></th>@endforeach</tr></thead>
                             <tbody>@forelse ($absenceWeek['people'] as $person)<tr><th scope="row">{{ $person['username'] }}</th>@foreach ($person['days'] as $absent)<td>{{ $absent ? $supervisor->text('TEAM_ABSENCE_MARKER') : '—' }}</td>@endforeach</tr>@empty<tr><td colspan="8">{{ $supervisor->text('TEAM_STATUS_EMPTY') }}</td></tr>@endforelse</tbody>
                         </table></div>
                         @if ($absenceWeek['pages'] > 1)<p class="text-sm my-3">{{ $supervisor->text('TEAM_ABSENCE_PAGE') }} {{ $absenceWeek['page'] }} / {{ $absenceWeek['pages'] }}</p>

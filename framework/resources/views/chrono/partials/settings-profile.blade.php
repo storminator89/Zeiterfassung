@@ -23,7 +23,7 @@
                 @if ($page->interactions->workModels)<a href="work_models.php">{{ $profileGerman ? 'Arbeitszeitmodelle' : $profile->text('models_link') }}</a>@endif
                 <x-chrono-help><p>{{ $profile->text('assignment_note') }}</p><p>{{ $profile->text('model_note') }}</p>
                     <p>{{ $profile->text('as_of') }} {{ $profile->date }} (Europe/Berlin)</p>
-                    @if ($profile->model !== null)<p>{{ $profile->text('model_from') }} {{ $profile->model['valid_from'] }}. {{ $profile->text('weekly_minutes') }}.</p>@else<p>{{ $profile->text('no_model') }}</p>@endif
+                    @if ($profile->model !== null)<p>{{ $profile->text('model_from') }} {{ \App\View\ExistingUi\HumanTime::day($profile->model['valid_from']) }}. {{ $profile->text('weekly_minutes') }}.</p>@else<p>{{ $profile->text('no_model') }}</p>@endif
                 </x-chrono-help>
             </div>
         @endif

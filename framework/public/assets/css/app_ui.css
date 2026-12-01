@@ -1236,3 +1236,11 @@
         display:none;
     }
 }
+
+.chrono-local-ui .chrono-dashboard .chrono-calendar-frame {
+    overflow-x:auto;
+}
+
+.chrono-local-ui .chrono-dashboard .calendar-container {
+    min-inline-size:40rem;
+}

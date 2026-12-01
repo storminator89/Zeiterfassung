@@ -2,7 +2,19 @@
     const el=id=>document.getElementById(id), token=document.querySelector('meta[name=kiosk-token]').content;
     let timer, generation=0, busyFor=null, identifyRequest=null, interactionToken=null, durable=false;
     const requestId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-    const clock=()=>{el('clock').textContent=new Date().toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});el('date').textContent=new Date().toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long'});};clock();setInterval(clock,1000);
+    const timeFormat = new Intl.DateTimeFormat('de-DE', {
+        timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit',
+    });
+    const dateFormat = new Intl.DateTimeFormat('de-DE', {
+        timeZone: 'Europe/Berlin', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric',
+    });
+    function clock() {
+        const now = new Date();
+        el('clock').textContent = timeFormat.format(now);
+        el('date').textContent = dateFormat.format(now);
+    }
+    clock();
+    setInterval(clock, 1000);
     async function call(path,data){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Kiosk-CSRF':token},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw Error(typeof result.message==='string'?result.message:'Nicht bestätigt. Bitte erneut anmelden.');return result;}
     function message(text,error=false){el('message').textContent=text;el('message').classList.toggle('error',error);}
     function clearPerson(){generation++;clearTimeout(timer);busyFor=null;identifyRequest=null;interactionToken=null;durable=false;el('name').textContent='';el('state').textContent='';el('person').hidden=true;el('login').hidden=false;el('identify').reset();el('confirm').checked=false;el('card').focus();}

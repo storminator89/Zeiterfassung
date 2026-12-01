@@ -244,6 +244,8 @@ def verify_contract_preview(alice, bob):
     alice_page, alice_url = alice.post(path, form)
     bob_page, _ = bob.post(path, form, csrf_path=path)
     assert alice_url == BASE + path and 'Solltag ohne Buchung' in alice_page
+    assert '<time datetime="2026-01">01.2026</time>' in alice_page
+    assert '<time datetime="2026-01-19">19.01.2026</time>' in alice_page
     assert '−08:15' in alice_page and '−10:15' in bob_page
     assert 'value="-02:15"' not in alice.get(path)
     print('PASS signed-in own preview with separate work models, invalid-input and CSRF rejection, no-store and no persisted inputs')

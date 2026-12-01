@@ -1,6 +1,6 @@
 <section id="own-absence-year" class="card mb-4">
     <div class="card-header"><h2 class="card-title"><x-chrono-icon name="calendar-check" size="20" /> {{ $absenceYearCopy['title'] }}</h2></div><div class="card-body">
-    <x-chrono-help label="Berechnung der Abwesenheiten"><p>{{ $absenceYearCopy['note'] }}</p><p>{{ $absenceYearCopy['limit'] }}</p>@if ($absenceYearData !== null)<p>{{ $absenceYearCopy['loaded_at'].': '.$absenceYearData['loaded_at'] }}</p>@endif</x-chrono-help>
+    <x-chrono-help label="Berechnung der Abwesenheiten"><p>{{ $absenceYearCopy['note'] }}</p><p>{{ $absenceYearCopy['limit'] }}</p>@if ($absenceYearData !== null)<p>{{ $absenceYearCopy['loaded_at'].': '.\App\View\ExistingUi\HumanTime::full($absenceYearData['loaded_at']) }}</p>@endif</x-chrono-help>
     @if ($absenceYearState === 'idle')
         <a class="btn btn-outline-secondary mt-3" href="{{ chrono_own_absence_year_link($absenceYearCurrent, 1, $absenceYearContext) }}">{{ $absenceYearCopy['load'] }}</a>
     @else

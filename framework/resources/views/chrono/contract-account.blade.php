@@ -10,7 +10,7 @@
         return ($minutes < 0 ? '-' : '').sprintf('%02d:%02d', intdiv($absolute, 60), $absolute % 60);
     };
     $dateTime = static fn (int $epoch): string => (new DateTimeImmutable('@'.$epoch))
-        ->setTimezone(new DateTimeZone('Europe/Berlin'))->format('Y-m-d H:i T');
+        ->setTimezone(new DateTimeZone('Europe/Berlin'))->format('d.m.Y, H:i T');
     $url = static fn (int $termsPage, int $entriesPage): string => 'contract_account.php?'.http_build_query([
         'user_id' => $account['subject']['id'], 'page' => $termsPage, 'ledger_page' => $entriesPage,
     ]);
@@ -44,7 +44,7 @@
             @if (!$admin && $terms !== null)
                 <dl class="row mb-3">
                     @foreach (['employed_from' => 'from', 'employed_through' => 'through', 'opening_on' => 'opening_on', 'opening_minutes' => 'opening'] as $key => $label)
-                        <div class="col-6 col-lg-3"><dt>{{ $copy[$label] }}</dt><dd>{{ $key === 'opening_minutes' ? $duration($terms[$key]) : ($terms[$key] ?? '—') }}</dd></div>
+                        <div class="col-6 col-lg-3"><dt>{{ $copy[$label] }}</dt><dd>{{ $key === 'opening_minutes' ? $duration($terms[$key]) : \App\View\ExistingUi\HumanTime::day($terms[$key] ?? null) }}</dd></div>
                     @endforeach
                 </dl>
             @elseif (!$admin)
@@ -96,8 +96,8 @@
                         @foreach ($account['history']['entries'] as $entry)
                             <tr>
                                 <th scope="row"><time datetime="{{ gmdate('c', $entry['occurred_at']) }}">{{ $dateTime($entry['occurred_at']) }}</time></th>
-                                <td>{{ $entry['employed_from'] }}</td><td>{{ $entry['employed_through'] ?? '—' }}</td>
-                                <td>{{ $entry['opening_on'] }}</td><td>{{ $duration($entry['opening_minutes']) }}</td>
+                                <td>{{ \App\View\ExistingUi\HumanTime::day($entry['employed_from']) }}</td><td>{{ \App\View\ExistingUi\HumanTime::day($entry['employed_through']) }}</td>
+                                <td>{{ \App\View\ExistingUi\HumanTime::day($entry['opening_on']) }}</td><td>{{ $duration($entry['opening_minutes']) }}</td>
                                 <td>{{ $entry['reason'] }}</td>
                                 @if ($admin)<td>{{ $names[$entry['actor_id']] ?? $entry['actor_id'] }}</td>@endif
                             </tr>

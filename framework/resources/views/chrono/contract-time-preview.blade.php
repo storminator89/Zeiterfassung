@@ -10,9 +10,6 @@
         $sign = $minutes < 0 ? '−' : ($signed && $minutes > 0 ? '+' : '');
         return $sign.sprintf('%02d:%02d', intdiv($absolute, 60), $absolute % 60);
     };
-    $dateLabel = static fn (string $date): string => $page->copy->language === 'de'
-        ? substr($date, 8, 2).'.'.substr($date, 5, 2).'.'.substr($date, 0, 4)
-        : $date;
 @endphp
 <main class="container chrono-page">
     <header class="chrono-page-intro chrono-page-banner chrono-banner-time chrono-contract-intro">
@@ -36,7 +33,7 @@
                     <input type="hidden" name="use_opening" value="1">
                     <div class="col-7 col-sm-auto">
                         <label class="form-label" for="account-month">{{ $copy['month'] }}</label>
-                        <input class="form-control" type="month" id="account-month" name="month" value="{{ $accountMonth }}" placeholder="YYYY-MM" required>
+                        <input class="form-control" type="month" id="account-month" name="month" value="{{ $accountMonth }}" required>
                     </div>
                     <div class="col-auto"><button class="btn btn-primary" type="submit">{{ $copy['calculate'] }}</button></div>
                 </form>
@@ -47,7 +44,7 @@
                 @csrf
                 <div class="col-sm-6 col-lg">
                     <label class="form-label" for="preview-month">{{ $copy['month'] }}</label>
-                    <input class="form-control" type="month" id="preview-month" name="month" value="{{ $form['month'] }}" placeholder="YYYY-MM" required>
+                    <input class="form-control" type="month" id="preview-month" name="month" value="{{ $form['month'] }}" required>
                 </div>
                 <div class="col-sm-6 col-lg">
                     <label class="form-label" for="preview-from">{{ $copy['from'] }}</label>
@@ -71,9 +68,9 @@
         <section class="card mb-3" aria-labelledby="preview-totals">
             <div class="chrono-metric chrono-result-heading {{ $preview['balance'] !== null ? 'chrono-metric-featured' : '' }}">
                 <div>
-                    <h2 class="chrono-result-title" id="preview-totals">{{ $copy['result'] }} <time datetime="{{ $previewMonth }}">{{ $previewMonth }}</time></h2>
+                    <h2 class="chrono-result-title" id="preview-totals">{{ $copy['result'] }} <time datetime="{{ $previewMonth }}">{{ \App\View\ExistingUi\HumanTime::month($previewMonth) }}</time></h2>
                     @if ($openingOn !== null)
-                        <span class="chrono-result-date">{{ $copy['opening_on'] }} <time datetime="{{ $openingOn }}">{{ $dateLabel($openingOn) }}</time></span>
+                        <span class="chrono-result-date">{{ $copy['opening_on'] }} <time datetime="{{ $openingOn }}">{{ \App\View\ExistingUi\HumanTime::day($openingOn) }}</time></span>
                     @endif
                 </div>
                 <dl class="mb-0 chrono-result-balance">
@@ -87,7 +84,7 @@
                     <form method="post" action="contract_time_preview.php" class="alert alert-warning mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                         @csrf
                         <input type="hidden" name="use_opening" value="1">
-                        <span role="status"><strong>{{ $copy['carry_blocked'] }}</strong> · <time datetime="{{ $preview['carry_blocked_on'] }}">{{ $dateLabel($preview['carry_blocked_on']) }}</time></span>
+                        <span role="status"><strong>{{ $copy['carry_blocked'] }}</strong> · <time datetime="{{ $preview['carry_blocked_on'] }}">{{ \App\View\ExistingUi\HumanTime::day($preview['carry_blocked_on']) }}</time></span>
                         <button class="btn btn-outline-secondary btn-sm" type="submit" name="month" value="{{ $blockingMonth }}">{{ $copy['show_blocked_month'] }}</button>
                     </form>
                 @endif
@@ -127,7 +124,7 @@
                         <tbody>
                             @foreach ($preview['days'] as $day)
                                 <tr @class(['chrono-row-warning' => $day['issues'] !== [] || $day['state'] === 'missing', 'chrono-row-muted' => $day['state'] === 'planned' && $day['issues'] === []])>
-                                    <th scope="row" class="text-nowrap"><time datetime="{{ $day['date'] }}">{{ $dateLabel($day['date']) }}</time></th>
+                                    <th scope="row" class="text-nowrap"><time datetime="{{ $day['date'] }}">{{ \App\View\ExistingUi\HumanTime::day($day['date']) }}</time></th>
                                     @foreach ($minuteColumns as $key)
                                         <td @class(['text-end text-nowrap', 'chrono-table-primary chrono-table-value' => $key === 'delta', 'chrono-value-positive' => $key === 'delta' && $day[$key] > 0, 'chrono-value-negative' => $key === 'delta' && $day[$key] < 0])>{{ $duration($day[$key], signed: in_array($key, ['balance_adjustment', 'delta'], true)) }}</td>
                                     @endforeach

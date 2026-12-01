@@ -18,6 +18,8 @@
     <meta name="theme-color" content="#662af4">
     <link rel="stylesheet" href="assets/vendor/tabler/1.7.1/tabler.min.css">
     <link rel="stylesheet" href="assets/css/app_ui.css?v={{ substr(hash_file('sha256', public_path('assets/css/app_ui.css')),0,12) }}">
+    <link rel="stylesheet" href="assets/css/chrono-date-fields.css?v={{ substr(hash_file('sha256', public_path('assets/css/chrono-date-fields.css')),0,12) }}">
+    <script src="assets/js/chrono-date-fields.js?v={{ substr(hash_file('sha256', public_path('assets/js/chrono-date-fields.js')),0,12) }}" defer></script>
     @if ($page->interactions->home)<script src="assets/js/main.js?v={{ substr(hash_file('sha256', public_path('assets/js/main.js')),0,12) }}" defer></script>@endif
     @if ($page->interactions->attendance)<script src="assets/js/chrono-local-web.js?v={{ substr(hash_file('sha256', public_path('assets/js/chrono-local-web.js')),0,12) }}" data-attendance-src="assets/js/attendance.js?v={{ substr(hash_file('sha256', public_path('assets/js/attendance.js')),0,12) }}" defer></script>@endif
     @if ($navPage === 'supervisor.php')<script src="assets/vendor/chartjs/4.6.1/chart.umd.min.js" defer></script>@endif

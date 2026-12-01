@@ -33,7 +33,7 @@
                     <strong>{{ $coverageLabels['shortfall'] }}</strong>
                     <div class="d-flex flex-wrap gap-2">
                         @foreach ($understaffedDays as $day)
-                            <a href="#coverage-{{ $day['date'] }}"><time datetime="{{ $day['date'] }}">{{ (new \DateTimeImmutable($day['date']))->format('d.m.') }}</time></a>
+                            <a href="#coverage-{{ $day['date'] }}"><time datetime="{{ $day['date'] }}">{{ (new \DateTimeImmutable($day['date']))->format('d.m.Y') }}</time></a>
                         @endforeach
                     </div>
                 </div>
@@ -55,7 +55,7 @@
                         @foreach ($coverage['days'] as $day)
                             @php($dayLabel = new \DateTimeImmutable($day['date']))
                             <tr id="coverage-{{ $day['date'] }}" @class(['chrono-row-warning' => $day['shortfall'] || !$day['complete']])>
-                                <th scope="row"><time datetime="{{ $day['date'] }}">{{ $coverageLabels['weekdays'][(int) $dayLabel->format('N')] }}, {{ $dayLabel->format('d.m.') }}</time></th>
+                                <th scope="row"><time datetime="{{ $day['date'] }}">{{ $coverageLabels['weekdays'][(int) $dayLabel->format('N')] }}, {{ $dayLabel->format('d.m.Y') }}</time></th>
                                 <td class="chrono-table-primary"><strong class="chrono-table-value">{{ $day['remaining'] ?? '—' }}</strong>
                                     @if ($day['shortfall'])<span class="chrono-table-tag">{{ $coverageLabels['shortfall'] }}</span>@endif
                                     @if (!$day['complete'])<span class="chrono-table-tag">{{ $coverageLabels['incomplete'] }}</span>@endif
