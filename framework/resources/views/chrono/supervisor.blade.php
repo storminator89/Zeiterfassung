@@ -20,7 +20,7 @@
                                         'absent' => 'TEAM_STATUS_ABSENT', default => 'TEAM_STATUS_UNKNOWN',
                                     };
                                 @endphp
-                                <li><span>{{ $person['username'] }}</span><span class="badge bg-secondary-lt">{{ $supervisor->text($stateLabel) }}</span></li>
+                                <li><span>{{ $person['username'] }}</span><span class="chrono-presence-label" data-presence="{{ $person['state'] }}">{{ $supervisor->text($stateLabel) }}</span></li>
                             @empty
                                 <li class="text-secondary">{{ $supervisor->text('TEAM_STATUS_EMPTY') }}</li>
                             @endforelse
@@ -45,9 +45,9 @@
                 @elseif ($supervisor->period !== null)<p class="text-sm opacity-70 mb-4">{{ $supervisor->text('SUPERVISOR_PERIOD_NOT_APPLIED') }}</p>@endif
                 @if ($supervisor->period !== null || $supervisor->periodInvalid)<p class="mb-4"><a class="link" href="{{ $supervisor->periodResetUrl() }}">{{ $supervisor->text('SUPERVISOR_PERIOD_CLEAR') }}</a></p>@endif
                 @if ($supervisor->report['absence_conflicts'] !== [])
-                <div class="alert alert-warning mb-4" role="alert"><span><strong>Klärung offen.</strong> Arbeitszeit und ganztägige Abwesenheit überschneiden sich im freigegebenen Berichtsumfang. Diese Auswertung enthält deshalb keine abschließenden Summen. Bitte die betroffenen Originaleinträge in der <a class="link" href="history.php">Historie</a> prüfen und die Korrektur durch die betroffene Person mit anschließender Vier-Augen-Freigabe klären. Die <a class="link" href="index.php">eigene Arbeitszeitliste</a> und <a class="link" href="adjustments.php">Korrekturanträge</a> bleiben verfügbar; es wurden keine Zeiten gelöscht oder gekürzt.</span></div>
+                <div class="alert alert-warning mb-4 d-flex flex-wrap gap-2" role="alert"><strong>Klärung offen.</strong><span>Arbeitszeit und ganztägige Abwesenheit überschneiden sich.</span><a class="alert-link" href="history.php">Verlauf</a><a class="alert-link" href="adjustments.php">Korrekturen</a></div>
                 @else
-                <div class="alert alert-warning mb-4" role="alert"><span><strong>Datenqualität: {{ count($supervisor->report['invalid_records']) }} ungültige Zeiteinträge.</strong> Diese Auswertung enthält deshalb keine abschließenden Summen. Bitte die Originaleinträge in der <a class="link" href="history.php">Historie</a> prüfen und durch die betroffene Person mit anschließender Vier-Augen-Freigabe klären. Die <a class="link" href="index.php">eigene Arbeitszeitliste</a> und <a class="link" href="adjustments.php">Korrekturanträge</a> bleiben verfügbar; es wurden keine Zeiten gelöscht oder gekürzt.</span></div>
+                <div class="alert alert-warning mb-4 d-flex flex-wrap gap-2" role="alert"><strong>{{ count($supervisor->report['invalid_records']) }} ungültige Zeiteinträge.</strong><span>Auswertung offen.</span><a class="alert-link" href="history.php">Verlauf</a><a class="alert-link" href="adjustments.php">Korrekturen</a></div>
                 @endif
             @else
                 <!-- Time Records Table Section -->
@@ -83,13 +83,13 @@
                             </form>
 
                             <div class="overflow-x-auto">
-                                <table class="table w-full">
+                                <table class="table chrono-data-table w-full">
                                     <thead>
                                         <tr>
                                             <th class="w-8"></th> <!-- Expand/Collapse Icon -->
                                             <th>{{ $supervisor->language === 'de' ? 'Person' : $supervisor->text('TABLE_HEADER_USERNAME') }}</th>
                                             <th>{{ $supervisor->text('TABLE_HEADER_DATE') }}</th>
-                                            <th>{{ $supervisor->language === 'de' ? 'Arbeitszeit' : $supervisor->text('TABLE_HEADER_TOTAL_DURATION') }}</th>
+                                            <th class="chrono-table-primary">{{ $supervisor->language === 'de' ? 'Arbeitszeit' : $supervisor->text('TABLE_HEADER_TOTAL_DURATION') }}</th>
                                             <th>{{ $supervisor->language === 'de' ? 'Pause' : $supervisor->text('TABLE_HEADER_TOTAL_BREAK') }}</th>
                                             <th>{{ $supervisor->text('TABLE_HEADER_LOCATION') }}</th>
                                             <th>{{ $supervisor->language === 'de' ? 'Saldo' : $supervisor->text('TABLE_HEADER_OVERTIME') }}</th>
@@ -101,7 +101,7 @@
                                                 <td><button type="button" class="btn btn-outline-secondary btn-sm chrono-team-expand" aria-expanded="false" aria-controls="{{ $group['detail_id'] }}" aria-label="Buchungen von {{ $group['username'] }} am {{ $group['date_formatted'] }}"><i class="fas fa-chevron-right transition-transform duration-200" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></i></button></td>
                                                 <td>{{ $group['username'] }}</td>
                                                 <td>{{ $group['date_formatted'] }}</td>
-                                                <td>{{ $group['duration_formatted'] }}</td>
+                                                <td class="chrono-table-primary chrono-table-value">{{ $group['duration_formatted'] }}</td>
                                                 <td>{{ $group['total_break'] }} min</td>
                                                 <td>{{ $supervisor->groupLocation($group) }}</td>
                                                 <td class="{{ $group['overtime_minutes'] >= 0 ? 'text-success' : 'text-error' }}">{{ $group['overtime_formatted'] }}</td>
@@ -187,10 +187,10 @@
                             </div>
                             <x-chrono-help label="Berechnung der Zeitkonten"><p>{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p></x-chrono-help>
                         </div>
-                        <div class="table-responsive"><table class="table table-vcenter mb-0"><thead><tr><th>Person</th><th>Saldo</th><th>Std. / Tag</th><th class="text-end">Aktionen</th></tr></thead>
+                        <div class="table-responsive"><table class="table table-vcenter mb-0 chrono-data-table"><thead><tr><th>Person</th><th class="chrono-table-primary text-end">Saldo</th><th class="text-end">Std. / Tag</th><th class="text-end">Aktionen</th></tr></thead>
                             <tbody id="overtimeCards">
                             @forelse ($supervisor->report['overtime'] as $userId => $data)
-                                <tr class="stats-card" data-overtime-minutes="{{ $data['overtime_minutes'] }}"><td class="chrono-team-person">{{ $data['username'] }}</td><td class="{{ substr($data['ueberstunden'], 0, 1) === '-' ? 'text-error' : 'text-success' }}">{{ $data['ueberstunden'] }}</td><td>{{ $supervisor->report['details'][$userId]['regelarbeitszeit'] ?? '—' }}</td><td class="text-end"><button type="button" class="btn btn-outline-secondary btn-sm" onclick="showDetails('{{ $userId }}')">Details</button></td></tr>
+                                <tr class="stats-card" data-overtime-minutes="{{ $data['overtime_minutes'] }}"><td class="chrono-team-person">{{ $data['username'] }}</td><td @class(['chrono-table-primary chrono-table-value text-end', 'chrono-value-negative' => $data['overtime_minutes'] < 0, 'chrono-value-positive' => $data['overtime_minutes'] > 0])>{{ $data['ueberstunden'] }}</td><td class="text-end">{{ $supervisor->report['details'][$userId]['regelarbeitszeit'] ?? '—' }}</td><td class="text-end"><button type="button" class="btn btn-outline-secondary btn-sm" onclick="showDetails('{{ $userId }}')">Details</button></td></tr>
                             @empty
                                 <tr><td colspan="4" class="text-secondary">{{ $supervisor->text('NO_ENTRIES_FOUND') }}</td></tr>
                             @endforelse
@@ -229,7 +229,7 @@
                             <a class="btn btn-outline-secondary" href="{{ $supervisor->absenceWeekUrl($absenceWeek['next']) }}">{{ $supervisor->text('TEAM_ABSENCE_NEXT') }}</a>
                         </nav>
                         @if ($absenceWeek['incomplete'] || $absenceWeek['truncated'])<p class="alert alert-warning mb-4" role="status">{{ $supervisor->text('TEAM_ABSENCE_INCOMPLETE') }}</p>@endif
-                        <div class="overflow-x-auto"><table class="table table-zebra w-full">
+                        <div class="overflow-x-auto"><table class="table chrono-data-table chrono-sticky-table w-full">
                             <caption class="text-sm text-left mb-2">{{ $supervisor->text('TEAM_ABSENCE_LEGEND') }}</caption>
                             <thead><tr><th scope="col">{{ $supervisor->language === 'de' ? 'Person' : $supervisor->text('TABLE_HEADER_USERNAME') }}</th>@foreach ($absenceWeek['days'] as $day)<th scope="col"><time datetime="{{ $day }}">{{ (new \DateTimeImmutable($day))->format('d.m.') }}</time></th>@endforeach</tr></thead>
                             <tbody>@forelse ($absenceWeek['people'] as $person)<tr><th scope="row">{{ $person['username'] }}</th>@foreach ($person['days'] as $absent)<td>{{ $absent ? $supervisor->text('TEAM_ABSENCE_MARKER') : '—' }}</td>@endforeach</tr>@empty<tr><td colspan="8">{{ $supervisor->text('TEAM_STATUS_EMPTY') }}</td></tr>@endforelse</tbody>

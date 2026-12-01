@@ -80,7 +80,7 @@ $minutes = $weekMinutes[$i] ?? null;
             <div><dt class="text-sm opacity-70">Begründung</dt><dd>{{ $workModels->effectiveModel['reason'] }}</dd></div>
         </dl></details>
         @elseif ($workModels->selectedModel)
-        <div class="table-responsive"><table class="table">
+        <div class="table-responsive"><table class="table chrono-data-table">
             <thead><tr><th>Ansicht</th><th>Version</th><th>Person</th><th>Gültig ab</th>@foreach (\App\View\ExistingUi\WorkModelsPage::DAYS as $day)<th>{{ substr($day, 0, 2) }}</th>@endforeach<th>Begründung</th></tr></thead>
             <tbody>
             @foreach (['Ausgewählt' => $workModels->selectedModel, 'Aktuell' => $workModels->effectiveModel] as $label => $m)
@@ -133,7 +133,7 @@ $minutes = $weekMinutes[$i] ?? null;
         <x-chrono-help><p class="text-sm opacity-70 mb-4">{{ $workModels->total }} Modellversionen, Seite {{ $workModels->page }} von {{ $workModels->pages }}, {{ $workModels->pageSize }} je Seite innerhalb Ihrer bisherigen Sichtrechte. Neue Versionen können die Seiten verschieben.</p></x-chrono-help>
         @if ($workModels->models === [])<p role="status">Keine sichtbaren Modellversionen.</p>@else
         <div class="table-responsive">
-            <table class="table">
+            <table class="table chrono-data-table">
                 <thead><tr><th>Version</th><th>Person</th><th>Gültig ab</th>@foreach (\App\View\ExistingUi\WorkModelsPage::DAYS as $day)<th>{{ substr($day, 0, 2) }}</th>@endforeach<th>Begründung</th></tr></thead>
                 <tbody>
                     @foreach ($workModels->models as $m)

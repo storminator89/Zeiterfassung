@@ -39,7 +39,7 @@
                         <td class="px-6 py-4 w-32">
                             <div class="flex items-center justify-center gap-2">
                                 <x-chrono-icon name="clock" size="18" />
-                                <span class="font-medium">{{ $group['total_duration'] }}</span>
+                                <span class="chrono-table-value">{{ $group['total_duration'] }}</span>
                             </div>
                         </td>
                         <td class="px-6 py-4 w-32">

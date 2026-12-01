@@ -80,7 +80,7 @@
         </details>
         @endif
         @if ($terminalDevices->devices)
-        <div class="table-responsive"><table class="table chrono-terminal-table">
+        <div class="table-responsive"><table class="table chrono-terminal-table chrono-data-table">
             <thead><tr><th>Gerät</th><th>Freigabe</th><th>Kontakt</th><th>Letzter Kontakt</th>@if ($terminalDevices->deviceRevocationsEnabled)<th class="chrono-terminal-action-heading"><span class="visually-hidden">Aktionen</span></th>@endif</tr></thead>
             <tbody>
             @foreach ($terminalDevices->devices as $device)
@@ -131,7 +131,7 @@
         </details>
         @endif
         @if ($terminalDevices->credentials)
-        <div class="table-responsive"><table class="table chrono-terminal-table">
+        <div class="table-responsive"><table class="table chrono-terminal-table chrono-data-table">
             <thead><tr><th>Person</th><th>Standort</th><th>Zugang</th>@if ($terminalDevices->credentialRevocationsEnabled)<th class="chrono-terminal-action-heading"><span class="visually-hidden">Aktionen</span></th>@endif</tr></thead>
             <tbody>
             @foreach ($terminalDevices->credentials as $credential)

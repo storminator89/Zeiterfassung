@@ -16,7 +16,7 @@
             @if ($absenceYearData['state'] !== 'current')<div role="status" class="text-warning mt-3">Summen noch nicht abschließend. <x-chrono-help><p>{{ $absenceYearCopy['quality'] }}</p></x-chrono-help></div>@endif
             @if ($absenceYearData['unknown_date_records'] > 0)<div class="text-warning mt-3">{{ $absenceYearData['unknown_date_records'] }} Buchungen ohne eindeutiges Datum. <x-chrono-help><p>{{ $absenceYearCopy['unknown_note'] }}</p></x-chrono-help></div>@endif
             @if ($absenceYearData['total_records'] > 0)
-            <div class="overflow-x-auto mt-3"><table class="table table-vcenter"><thead><tr>@foreach (['kind', 'phase', 'records', 'days', 'minutes'] as $key)<th>{{ $absenceYearCopy[$key] }}</th>@endforeach</tr></thead><tbody>
+            <div class="overflow-x-auto mt-3"><table class="table table-vcenter chrono-data-table"><thead><tr>@foreach (['kind', 'phase', 'records', 'days', 'minutes'] as $key)<th>{{ $absenceYearCopy[$key] }}</th>@endforeach</tr></thead><tbody>
                 @foreach ($absenceYearData['summary'] as $kind => $phases)@foreach ($phases as $phase => $values)
                     @if ($values['records'] > 0)
                     <tr><td>{{ $absenceYearCopy[$kind] }}</td><td>{{ $absenceYearCopy[$phase] }}</td><td>{{ $values['records'] }}</td><td>{{ $values['positive_days'] ?? $absenceYearCopy[$absenceYearData['state']] }}</td><td>{{ $values['minutes'] ?? $absenceYearCopy[$absenceYearData['state']] }}</td></tr>
@@ -27,7 +27,7 @@
             @if ($absenceYearData['total_records'] > 0)<h3 class="card-title mt-4">{{ $absenceYearCopy['details'] }}</h3>@endif
             @if ($absenceYearData['rows'] === [])<div class="d-flex align-items-center gap-3 text-secondary mt-2"><x-chrono-icon name="calendar-off" size="28" /><p class="mb-0">{{ $absenceYearCopy['empty'] }}</p></div>
             @else
-                <div class="overflow-x-auto mt-2"><table class="table table-vcenter"><thead><tr>@foreach (['record', 'date', 'kind', 'phase', 'minutes', 'state'] as $key)<th>{{ $absenceYearCopy[$key] }}</th>@endforeach</tr></thead><tbody>
+                <div class="overflow-x-auto mt-2"><table class="table table-vcenter chrono-data-table"><thead><tr>@foreach (['record', 'date', 'kind', 'phase', 'minutes', 'state'] as $key)<th>{{ $absenceYearCopy[$key] }}</th>@endforeach</tr></thead><tbody>
                     @foreach ($absenceYearData['rows'] as $row)
                         <tr><td>@if ($row['id'] !== null)<a class="link" href="{{ 'adjustments.php?record_id='.rawurlencode($row['id']) }}" aria-label="{{ $absenceYearCopy['review'].' #'.$row['id'] }}">#{{ $row['id'] }}</a>@else — @endif</td><td>{{ $row['day'] !== null ? (new \DateTimeImmutable($row['day']))->format('d.m.Y') : $absenceYearCopy['unknown'] }}</td><td>{{ $absenceYearCopy[$row['kind']] }}</td><td>{{ $absenceYearCopy[$row['phase']] }}</td><td>{{ $row['minutes'] ?? $absenceYearCopy['incomplete'] }}</td><td>{{ $absenceYearCopy[$row['state']] }}</td></tr>
                     @endforeach

@@ -15,16 +15,14 @@
         : $date;
 @endphp
 <main class="container chrono-page">
-    <header class="chrono-page-intro flex-wrap">
+    <header class="chrono-page-intro chrono-contract-intro">
         <h1 class="page-title"><x-chrono-icon name="clock" size="24" /> {{ $copy['title'] }}</h1>
-        <div class="d-flex align-items-center gap-2">
-            @if (app('router')->has('chrono.contract-account'))
-                <a href="contract_account.php" class="btn btn-outline-secondary">
-                    <x-chrono-icon name="briefcase" size="18" /> {{ $copy['terms_title'] }}
-                </a>
-            @endif
-            <x-chrono-page-art name="time" />
-        </div>
+        @if (app('router')->has('chrono.contract-account'))
+            <a href="contract_account.php" class="btn btn-outline-secondary">
+                <x-chrono-icon name="briefcase" size="18" /> {{ $copy['terms_title'] }}
+            </a>
+        @endif
+        <x-chrono-page-art name="time" />
     </header>
 
     @if ($previewError !== null)
@@ -71,17 +69,17 @@
 
     @if ($preview !== null)
         <section class="card mb-3" aria-labelledby="preview-totals">
-            <div class="card-header d-flex justify-content-between align-items-center gap-3">
+            <div class="chrono-metric chrono-result-heading {{ $preview['balance'] !== null ? 'chrono-metric-featured' : '' }}">
                 <div>
-                    <h2 class="card-title mb-1" id="preview-totals">{{ $copy['result'] }} <time datetime="{{ $previewMonth }}">{{ $previewMonth }}</time></h2>
+                    <h2 class="chrono-result-title" id="preview-totals">{{ $copy['result'] }} <time datetime="{{ $previewMonth }}">{{ $previewMonth }}</time></h2>
                     @if ($openingOn !== null)
-                        <span class="text-secondary">{{ $copy['opening_on'] }} <time datetime="{{ $openingOn }}">{{ $dateLabel($openingOn) }}</time></span>
+                        <span class="chrono-result-date">{{ $copy['opening_on'] }} <time datetime="{{ $openingOn }}">{{ $dateLabel($openingOn) }}</time></span>
                     @endif
                 </div>
-                <div class="text-end">
-                    <div class="text-secondary">{{ $copy['balance'] }}</div>
-                    <strong class="h1 mb-0 text-nowrap">{{ $duration($preview['balance'], signed: true) }}</strong>
-                </div>
+                <dl class="mb-0 chrono-result-balance">
+                    <dt class="chrono-metric-label">{{ $copy['balance'] }}</dt>
+                    <dd class="chrono-metric-value">{{ $duration($preview['balance'], signed: true) }}</dd>
+                </dl>
             </div>
             <div class="card-body py-3">
                 @if ($preview['carry_blocked_on'] !== null)
@@ -107,11 +105,11 @@
                         @if (app('router')->has('chrono.vacation'))<a href="vacation.php" class="alert-link">{{ $copy['vacation'] }}</a>@endif
                     </div>
                 @else
-                    <dl class="row row-cols-2 row-cols-sm-3 row-cols-lg-5 g-3 mb-0">
+                    <dl class="chrono-metric-grid chrono-summary-metrics mb-0">
                         @foreach (['opening' => $preview['opening'], ...$preview['totals']] as $key => $value)
-                            <div>
-                                <dt class="text-secondary fw-normal">{{ $copy[$key === 'opening' && $preview['automatic'] ? 'carry_in' : $key] }}</dt>
-                                <dd class="h2 mb-0 text-nowrap">{{ $duration($value, signed: in_array($key, ['opening', 'balance_adjustment'], true)) }}</dd>
+                            <div class="chrono-metric">
+                                <dt class="chrono-metric-label">{{ $copy[$key === 'opening' && $preview['automatic'] ? 'carry_in' : $key] }}</dt>
+                                <dd class="chrono-metric-value">{{ $duration($value, signed: in_array($key, ['opening', 'balance_adjustment'], true)) }}</dd>
                             </div>
                         @endforeach
                     </dl>
@@ -120,24 +118,24 @@
         </section>
 
         @if ($preview['days'] !== [])
-            @php($minuteColumns = $preview['automatic'] ? ['target', 'work', 'credit', 'balance_adjustment', 'delta'] : ['target', 'work', 'credit', 'delta'])
+            @php($minuteColumns = $preview['automatic'] ? ['delta', 'target', 'work', 'credit', 'balance_adjustment'] : ['delta', 'target', 'work', 'credit'])
             <section class="card" aria-labelledby="preview-days">
                 <div class="card-header"><h2 class="card-title" id="preview-days">{{ $copy['days'] }}</h2></div>
                 <div class="table-responsive">
-                    <table class="table table-vcenter mb-0" aria-labelledby="preview-days">
-                        <thead><tr>@foreach (['date', ...$minuteColumns, 'state'] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
+                    <table class="table table-vcenter mb-0 chrono-data-table chrono-sticky-table" aria-labelledby="preview-days">
+                        <thead><tr>@foreach (['date', ...$minuteColumns, 'state'] as $key)<th scope="col" @class(['chrono-table-primary' => $key === 'delta', 'text-end' => in_array($key, $minuteColumns, true)])>{{ $copy[$key] }}</th>@endforeach</tr></thead>
                         <tbody>
                             @foreach ($preview['days'] as $day)
-                                <tr>
+                                <tr @class(['chrono-row-warning' => $day['issues'] !== [] || $day['state'] === 'missing', 'chrono-row-muted' => $day['state'] === 'planned' && $day['issues'] === []])>
                                     <th scope="row" class="text-nowrap"><time datetime="{{ $day['date'] }}">{{ $dateLabel($day['date']) }}</time></th>
                                     @foreach ($minuteColumns as $key)
-                                        <td class="text-nowrap">{{ $duration($day[$key], signed: in_array($key, ['balance_adjustment', 'delta'], true)) }}</td>
+                                        <td @class(['text-end text-nowrap', 'chrono-table-primary chrono-table-value' => $key === 'delta', 'chrono-value-positive' => $key === 'delta' && $day[$key] > 0, 'chrono-value-negative' => $key === 'delta' && $day[$key] < 0])>{{ $duration($day[$key], signed: in_array($key, ['balance_adjustment', 'delta'], true)) }}</td>
                                     @endforeach
                                     <td>
                                         @if ($day['issues'] !== [])
-                                            @foreach ($day['issues'] as $issue)<span class="badge bg-warning-lt text-body mb-1">{{ $copy[$issue] }}</span>@endforeach
+                                            @foreach ($day['issues'] as $issue)<span class="chrono-table-tag mb-1">{{ $copy[$issue] }}</span>@endforeach
                                         @elseif ($day['state'] === 'missing')
-                                            <span class="badge bg-warning-lt text-body">{{ $copy['missing'] }}</span>
+                                            <span class="chrono-table-tag">{{ $copy['missing'] }}</span>
                                         @elseif ($day['state'] === 'planned')
                                             <span class="badge bg-secondary-lt">{{ $copy['planned'] }}</span>
                                         @endif

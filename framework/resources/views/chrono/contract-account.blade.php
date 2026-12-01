@@ -90,7 +90,7 @@
         <section class="card mb-4">
             <div class="card-header"><h2 class="card-title">{{ $copy['terms_history'] }}</h2></div>
             <div class="table-responsive">
-                <table class="table table-vcenter mb-0">
+                <table class="table table-vcenter mb-0 chrono-data-table">
                     <thead><tr>@foreach (['recorded_at', 'from', 'through', 'opening_on', 'opening', 'reason', ...($admin ? ['editor'] : [])] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
                     <tbody>
                         @foreach ($account['history']['entries'] as $entry)

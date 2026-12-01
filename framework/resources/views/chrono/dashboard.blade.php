@@ -26,28 +26,34 @@
 <link rel="stylesheet" href="vendor/fullcalendar/7.1.3/themes/classic/palette.css" />
     <div class="container mx-auto px-4 py-8 chrono-dashboard">
         <header class="page-header mb-4"><div class="row align-items-center"><div class="col"><h1 class="page-title"><x-chrono-icon name="chart-bar" size="24" /> Übersicht</h1></div><div class="col-auto"><x-chrono-page-art name="time" /></div><div class="col-auto"><x-chrono-help label="Berechnung der Auswertung"><p>{{ $page->copy->text('DASHBOARD_PERIOD_BASIS') }}</p></x-chrono-help></div></div></header>
-        <div class="row row-cards mb-4" @if($dashboardTab !== 'calendar') hidden @endif>
-            <div class="col-sm-4"><section class="card"><div class="card-body">
-                <div class="text-secondary mb-2 chrono-stat-label"><x-chrono-icon name="calendar-stats" size="20" /> Diese Woche</div>
-                <div data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}" class="h1 mb-0">{{ $dashboard->value('week_hours', 'week') }}</div>
-            </div></section></div>
-            <div class="col-sm-4"><section class="card"><div class="card-body">
-                <div class="text-secondary mb-2 chrono-stat-label"><x-chrono-icon name="calendar" size="20" /> Diesen Monat</div>
-                <div data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}" class="h1 mb-0">{{ $dashboard->value('month_hours', 'month') }}</div>
-            </div></section></div>
-            <div class="col-sm-4"><section class="card"><div class="card-body">
-                <div class="d-flex align-items-center gap-2 text-secondary mb-2"><x-chrono-icon name="clock" size="20" /> {{ $contractPreviewCopy['booked_balance'] ?? 'Saldo' }} <x-chrono-help label="Berechnung des Saldos"><p>{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p>
+        <div class="chrono-metric-grid chrono-dashboard-metrics mb-4" @if($dashboardTab !== 'calendar') hidden @endif>
+            <section @class(['chrono-metric', 'chrono-metric-featured' => $dashboard->presentation('all') === 'current'])>
+                <div class="chrono-metric-heading">
+                    <h2 class="chrono-metric-label"><x-chrono-icon name="clock" size="18" /> {{ $contractPreviewCopy['booked_balance'] ?? 'Saldo' }}</h2>
+                    <x-chrono-help label="Berechnung des Saldos"><p>{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p>
                     @if (isset($dashboard->statistics['recorded_as_of_day']) && array_key_exists('recorded_as_of_overtime', $dashboard->statistics))
                     <p data-report-period="all" data-report-presentation="{{ $dashboard->presentation('all') }}">{{ sprintf($page->copy->text('DASHBOARD_RECORDED_AS_OF'), $dashboard->statistics['recorded_as_of_day'], $dashboard->value('recorded_as_of_overtime', 'all')) }}</p>
                     @endif
                     <p data-report-period="year" data-report-presentation="{{ $dashboard->presentation('year') }}">{{ sprintf($page->copy->text('DASHBOARD_OVER_HOURS_YEAR'), $dashboard->value('year_overtime', 'year')) }}</p>
                     <p>Regelarbeitszeit: {{ $dashboard->statistics['regular_hours'] }}. Wochen mit Buchungen: {{ $dashboard->value('weeks_count', 'all') }}.</p>
-                </x-chrono-help></div>
-                <div data-report-period="all" data-report-presentation="{{ $dashboard->presentation('all') }}" class="h1 mb-0">{{ $dashboard->value('total_overtime', 'all') }}</div>
-            </div></section></div>
+                    </x-chrono-help>
+                </div>
+                <div data-report-period="all" data-report-presentation="{{ $dashboard->presentation('all') }}" class="chrono-metric-value">{{ $dashboard->value('total_overtime', 'all') }}</div>
+                @if ($contractPreviewCopy !== null && $dashboardTab === 'calendar')
+                    <a class="chrono-metric-link" href="contract_time_preview.php">{{ $contractPreviewCopy['title'] }} <x-chrono-icon name="arrow-right" size="16" /></a>
+                @endif
+            </section>
+            <section class="chrono-metric">
+                <h2 class="chrono-metric-label"><x-chrono-icon name="calendar-stats" size="18" /> Diese Woche</h2>
+                <div data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}" class="chrono-metric-value">{{ $dashboard->value('week_hours', 'week') }}</div>
+            </section>
+            <section class="chrono-metric">
+                <h2 class="chrono-metric-label"><x-chrono-icon name="calendar" size="18" /> Diesen Monat</h2>
+                <div data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}" class="chrono-metric-value">{{ $dashboard->value('month_hours', 'month') }}</div>
+            </section>
         </div>
 
-        @if ($contractPreviewCopy !== null)
+        @if ($contractPreviewCopy !== null && $dashboardTab !== 'calendar')
             <p class="mb-3"><a class="btn btn-outline-primary" href="contract_time_preview.php">{{ $contractPreviewCopy['title'] }}</a></p>
         @endif
         <nav class="nav nav-tabs chrono-dashboard-tabs mb-4" aria-label="Ansicht der Übersicht">
@@ -75,16 +81,21 @@
         </div>
         <div id="dashboard-analysis" data-dashboard-pane="analysis" @if ($dashboardTab !== 'analysis') hidden @endif>
             <section class="card">
-                <div class="table-responsive"><table class="table table-vcenter mb-0 chrono-analysis-table">
+                <div class="table-responsive"><table class="table table-vcenter mb-0 chrono-data-table chrono-analysis-table">
                     <thead><tr><th>Zeitraum <x-chrono-help label="Was wird angerechnet?"><p>Arbeitszeit und Gutschrift im Verhältnis zum Soll.</p><p>{{ $page->copy->text('DASHBOARD_WEEKLY_PRODUCTIVITY_INFO') }}</p><p>{{ $page->copy->text('DASHBOARD_PRODUCTIVITY_SCORE_INFO') }}</p></x-chrono-help></th><th>Woche <span class="d-block fw-normal text-secondary">{{ $dashboardDay($dashboard->statistics['week_from']) }} bis {{ $dashboardDay($dashboard->statistics['week_to']) }}</span></th><th>Monat <span class="d-block fw-normal text-secondary">{{ $dashboardDay($dashboard->statistics['month_from']) }} bis {{ $dashboardDay($dashboard->statistics['month_to']) }}</span></th></tr></thead>
                     <tbody>
-                        <tr><th scope="row">Angerechnet</th><td data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}">{{ $dashboard->value('week_hours', 'week') }}</td><td data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}">{{ $dashboard->value('month_hours', 'month') }}</td></tr>
+                        <tr class="chrono-row-primary"><th scope="row">Angerechnet</th><td class="chrono-table-value" data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}">{{ $dashboard->value('week_hours', 'week') }}</td><td class="chrono-table-value" data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}">{{ $dashboard->value('month_hours', 'month') }}</td></tr>
                         <tr><th scope="row" class="fw-normal">Davon Arbeit</th><td data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}"><span data-report-component="work">{{ $dashboard->value('week_work_hours', 'week') }}</span></td><td data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}"><span data-report-component="work">{{ $dashboard->value('month_work_hours', 'month') }}</span></td></tr>
                         <tr><th scope="row" class="fw-normal">Davon Abwesenheit</th><td data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}"><span data-report-component="absence">{{ $dashboard->value('week_absence_hours', 'week') }}</span></td><td data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}"><span data-report-component="absence">{{ $dashboard->value('month_absence_hours', 'month') }}</span></td></tr>
                         <tr><th scope="row" class="fw-normal">Anteil am Soll</th><td data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}">{{ $dashboard->value('weekly_productivity', 'week') }}</td><td data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}">{{ $dashboard->value('monthly_productivity', 'month') }}</td></tr>
                     </tbody>
                 </table></div>
-                <dl class="row g-3 card-body mb-0"><div class="col-sm-6 col-lg-3"><dt class="text-secondary fw-normal">Soll im gesamten Monat</dt><dd data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}">{{ $dashboard->value('planned_month', 'month') }}</dd></div><div class="col-sm-6 col-lg-3"><dt class="text-secondary fw-normal">Rest zur gesamten Woche</dt><dd data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}">{{ $dashboard->value('remaining_week', 'week') }}</dd></div><div class="col-sm-6 col-lg-3"><dt class="text-secondary fw-normal">Tagesdurchschnitt im Monat</dt><dd data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}">{{ $dashboard->value('average_daily_hours', 'month') }}</dd></div><div class="col-sm-6 col-lg-3"><dt class="text-secondary fw-normal">Buchungstage im Monat</dt><dd data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}">{{ $dashboard->value('worked_days', 'month') }}</dd></div></dl>
+                <dl class="chrono-metric-grid chrono-analysis-metrics card-body mb-0">
+                    <div class="chrono-metric"><dt class="chrono-metric-label">Monatssoll</dt><dd class="chrono-metric-value" data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}">{{ $dashboard->value('planned_month', 'month') }}</dd></div>
+                    <div class="chrono-metric"><dt class="chrono-metric-label">Rest zur gesamten Woche</dt><dd class="chrono-metric-value" data-report-period="week" data-report-presentation="{{ $dashboard->presentation('week') }}">{{ $dashboard->value('remaining_week', 'week') }}</dd></div>
+                    <div class="chrono-metric"><dt class="chrono-metric-label">Ø pro Tag im Monat</dt><dd class="chrono-metric-value" data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}">{{ $dashboard->value('average_daily_hours', 'month') }}</dd></div>
+                    <div class="chrono-metric"><dt class="chrono-metric-label">Buchungstage im Monat</dt><dd class="chrono-metric-value" data-report-period="month" data-report-presentation="{{ $dashboard->presentation('month') }}">{{ $dashboard->value('worked_days', 'month') }}</dd></div>
+                </dl>
             </section>
         </div>
         <div id="dashboard-absences" data-dashboard-pane="absences" @if ($dashboardTab !== 'absences') hidden @endif>
@@ -111,7 +122,7 @@
                 @if ($holidayInventory['truncated'] || $holidayInventory['invalid_dates'])<div class="text-warning mb-3" role="status">Feiertagsdaten bitte prüfen. <x-chrono-help><p>{{ $page->copy->text('HOLIDAY_INVENTORY_DATA_ISSUE') }}</p></x-chrono-help></div>@endif
                 @if (($holidayInventory['unassigned_year_rows'] ?? 0) > 0)<div class="text-warning mb-3" role="status">{{ $holidayInventory['unassigned_year_rows'] }} Einträge ohne gültiges Jahr. <x-chrono-help><p>{{ sprintf($page->copy->text('HOLIDAY_INVENTORY_UNASSIGNED_ROWS'), $holidayInventory['unassigned_year_rows']) }}</p></x-chrono-help></div>@endif
                 @if ($holidayInventory['rows'] === [])<div class="d-flex align-items-center gap-3 text-secondary"><x-chrono-icon name="calendar-off" size="28" /><p class="mb-0">Für dieses Jahr sind keine Feiertage gespeichert.</p></div>@else
-                <div class="table-responsive"><table class="table table-vcenter mb-0" aria-label="{{ $page->copy->text('HOLIDAY_INVENTORY_TITLE') }}"><thead><tr><th>Datum</th><th>Feiertag</th></tr></thead><tbody>
+                <div class="table-responsive"><table class="table table-vcenter mb-0 chrono-data-table" aria-label="{{ $page->copy->text('HOLIDAY_INVENTORY_TITLE') }}"><thead><tr><th>Datum</th><th>Feiertag</th></tr></thead><tbody>
                     @foreach ($holidayInventory['rows'] as $holiday)<tr><td>{{ $dashboardDay($holiday['datum']) }}</td><td>{{ $holiday['name'] }}</td></tr>@endforeach
                 </tbody></table></div>
                 @endif

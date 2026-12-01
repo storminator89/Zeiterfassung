@@ -27,7 +27,7 @@
         <p class="card-body mb-0">{{ $copy['balance_entries_empty'] }}</p>
     @else
         <div class="table-responsive">
-            <table class="table table-vcenter mb-0" aria-labelledby="balance-history">
+            <table class="table table-vcenter mb-0 chrono-data-table" aria-labelledby="balance-history">
                 <thead><tr>@foreach (['effective_on', 'balance_adjustment', 'recorded_at', 'reason', ...($admin ? ['editor'] : [])] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
                 <tbody>
                     @foreach ($account['ledger']['entries'] as $entry)

@@ -25,6 +25,20 @@
                 </form>
             </div>
         </section>
+        @php($understaffedDays = array_filter($coverage['days'], static fn ($day) => $day['shortfall']))
+        @if ($understaffedDays !== [])
+            <div class="chrono-coverage-warning mb-3">
+                <strong class="chrono-coverage-warning-count">{{ count($understaffedDays) }}</strong>
+                <div>
+                    <strong>{{ $coverageLabels['shortfall'] }}</strong>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach ($understaffedDays as $day)
+                            <a href="#coverage-{{ $day['date'] }}"><time datetime="{{ $day['date'] }}">{{ (new \DateTimeImmutable($day['date']))->format('d.m.') }}</time></a>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        @endif
         <section class="card mb-4" aria-labelledby="coverage-week-heading">
             <div class="card-body">
                 <div class="d-flex align-items-center gap-2 mb-3"><h2 id="coverage-week-heading" class="card-title mb-0">{{ $coverageLabels['week'] }}</h2><x-chrono-help><p>{{ $coverageLabels['note'] }}</p></x-chrono-help></div>
@@ -35,21 +49,21 @@
                 </nav>
             </div>
             <div class="table-responsive">
-                <table class="table table-vcenter card-table">
-                    <thead><tr>@foreach (['date','scheduled','confirmed','pending','remaining','minimum'] as $field)<th scope="col">{{ $coverageLabels[$field] }}</th>@endforeach</tr></thead>
+                <table class="table table-vcenter mb-0 chrono-data-table chrono-sticky-table" aria-labelledby="coverage-week-heading">
+                    <thead><tr>@foreach (['date','remaining','minimum','scheduled','confirmed','pending'] as $field)<th scope="col" @class(['chrono-table-primary' => $field === 'remaining', 'text-end' => !in_array($field, ['date', 'remaining'], true)])>{{ $coverageLabels[$field] }}</th>@endforeach</tr></thead>
                     <tbody>
                         @foreach ($coverage['days'] as $day)
                             @php($dayLabel = new \DateTimeImmutable($day['date']))
-                            <tr>
+                            <tr id="coverage-{{ $day['date'] }}" @class(['chrono-row-warning' => $day['shortfall'] || !$day['complete']])>
                                 <th scope="row"><time datetime="{{ $day['date'] }}">{{ $coverageLabels['weekdays'][(int) $dayLabel->format('N')] }}, {{ $dayLabel->format('d.m.') }}</time></th>
-                                <td>{{ $day['scheduled'] }}</td>
-                                <td>{{ $day['confirmed_absent'] ?? '—' }}</td>
-                                <td>{{ $day['pending'] }}</td>
-                                <td>{{ $day['remaining'] ?? '—' }}
-                                    @if ($day['shortfall'])<span class="badge bg-warning-lt text-body">{{ $coverageLabels['shortfall'] }}</span>@endif
-                                    @if (!$day['complete'])<span class="badge bg-warning-lt text-body">{{ $coverageLabels['incomplete'] }}</span>@endif
+                                <td class="chrono-table-primary"><strong class="chrono-table-value">{{ $day['remaining'] ?? '—' }}</strong>
+                                    @if ($day['shortfall'])<span class="chrono-table-tag">{{ $coverageLabels['shortfall'] }}</span>@endif
+                                    @if (!$day['complete'])<span class="chrono-table-tag">{{ $coverageLabels['incomplete'] }}</span>@endif
                                 </td>
-                                <td>{{ $day['minimum'] ?? '—' }}</td>
+                                <td class="text-end">{{ $day['minimum'] ?? '—' }}</td>
+                                <td class="text-end">{{ $day['scheduled'] }}</td>
+                                <td class="text-end">{{ $day['confirmed_absent'] ?? '—' }}</td>
+                                <td @class(['text-end', 'fw-bold' => $day['pending'] > 0])>{{ $day['pending'] }}</td>
                             </tr>
                         @endforeach
                     </tbody>
