@@ -2,6 +2,7 @@
 
 use App\Accounts\AccountLifecycleAuthority;
 use App\Api\ExistingApiKeyAdmission;
+use App\Chrono\ContractAccountTerms;
 use App\Ldap\LdapSyncFileSources;
 use App\LegacyDatabase\AuditContext;
 use App\LegacyDatabase\AuditFunctions;
@@ -31,9 +32,9 @@ function check(bool $ok, string $test): void
     echo "PASS $test\n";
 }
 
-function artisan(string $root, string $instance, string $backup, array $extras = []): array
+function artisan(string $root, string $instance, string $backup, array $extras = [], string $command = 'chrono:vacation-planning-v8'): array
 {
-    $process = proc_open([PHP_BINARY, $root.'/framework/artisan', 'chrono:vacation-planning-v8',
+    $process = proc_open([PHP_BINARY, $root.'/framework/artisan', $command,
         '--instance='.$instance, '--backup='.$backup, '--no-interaction', ...$extras],
         [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root.'/framework',
         ['APP_ENV' => 'production', 'APP_DEBUG' => 'false', 'FRAMEWORK_FRESH_WEB_ENABLED' => 'false',
@@ -179,6 +180,63 @@ try {
     $pdo = $read = $runtime = null;
     [$status, $result] = artisan($root, $instance, $backup, ['--offline']);
     check($status === 0 && $result['changed'] === false, 'Completed stopped upgrade accepts a no-change replay');
+
+    $v8Backup = $parent.'/v8-cold-backup.sqlite';
+    copy($dbPath, $v8Backup);
+    $v8Hash = hash_file('sha256', $v8Backup);
+    $contractInspector = new VacationPlanningV8Upgrade($mapping, contractAccount: true);
+    $v8 = $files->openReadOnly($dbPath);
+    $v8Source = $contractInspector->preservedSource($v8);
+    $v8 = null;
+    $contractCommand = 'chrono:contract-account-v9';
+    $stage = $instance.'/contract-v9-new-runtime-admission.json';
+    file_put_contents($stage, "unexpected\n");
+    [$status] = artisan($root, $instance, $v8Backup, ['--offline'], $contractCommand);
+    check($status !== 0 && file_exists($instance.'/contract-v9-upgrade.json') && manifest($instance)->isVacationPlanningV8(),
+        'Interrupted V9 metadata handoff retains the V8 manifest and private fence');
+    try {
+        (new RuntimeDatabase($new, $files))->readConnection($new->configuration(), 'chrono');
+        $blocked = false;
+    } catch (Throwable) { $blocked = true; }
+    check($blocked, 'Pending V9 handoff refuses reads and writes');
+    unlink($stage);
+    [$status, $result] = artisan($root, $instance, $v8Backup, ['--offline', '--resume'], $contractCommand);
+    $v9 = manifest($instance);
+    check($status === 0 && $result['changed'] === true && $v9->isContractAccountV9()
+        && $v9->vacationPlanningSchemaSignature() === $new->schemaSignature && hash_file('sha256', $v8Backup) === $v8Hash,
+        'V9 resume retains byte-identical V8 backup and exact predecessor signature');
+    $runtime = new RuntimeDatabase($v9, $files);
+    $read = $runtime->readConnection($v9->configuration(), 'chrono');
+    check($contractInspector->preservedSource($read->getPdo()) === $v8Source, 'Every existing V8 row survives V9 admission');
+    $read->disconnect();
+    [$status, $result] = artisan($root, $instance, $v8Backup, ['--offline'], $contractCommand);
+    check($status === 0 && $result['changed'] === false, 'V9 completion accepts a no-change replay');
+
+    $input = ['user_id' => (string)$owner->id, 'revision' => '0', 'employed_from' => '2025-01-01',
+        'employed_through' => '', 'opening_on' => '2026-01-19', 'opening' => '-02:15',
+        'reason' => 'Synthetic payroll opening', 'command_id' => str_repeat('5', 32)];
+    $writer = $runtime->writer($context, new AuditFunctions(static fn () => $context));
+    try {
+        $writer->changeContractAccount($owner, $input);
+        $blocked = false;
+    } catch (\Illuminate\Auth\Access\AuthorizationException) { $blocked = true; }
+    check($blocked, 'An employee cannot edit contract account terms');
+    $writer->changeContractAccount($admin, $input);
+    $writer->changeContractAccount($admin, $input);
+    try {
+        $writer->changeContractAccount($admin, ['command_id' => str_repeat('6', 32)] + $input);
+        $blocked = false;
+    } catch (AttendanceError $error) { $blocked = $error->status === 409; }
+    check($blocked, 'An overlapping stale update cannot overwrite the first revision');
+    $writer->changeContractAccount($admin, ['revision' => '1', 'opening' => '01:30',
+        'command_id' => str_repeat('7', 32), 'reason' => 'Synthetic payroll correction'] + $input);
+    $read = $runtime->readConnection($v9->configuration(), 'chrono');
+    $history = $read->transaction(fn () => ContractAccountTerms::history($read->getPdo(), $owner->id, 1));
+    check(array_column($history['entries'], 'opening_minutes') === [90, -135], 'Exact retry is idempotent and a correction retains the original minutes');
+    $read->disconnect();
+    $newRequest = $writer->vacationWorkflow($owner, ['action' => 'request', 'command_id' => str_repeat('8',32),
+        'reason' => 'Synthetic V9 vacation request', 'start_date' => '2030-01-08', 'end_date' => '2030-01-08']);
+    check($newRequest['state'] === 'pending', 'An existing vacation writer remains usable on V9');
 } finally {
     removeFixture($parent);
 }

@@ -3,6 +3,7 @@
 namespace App\LegacyDatabase;
 
 use App\Api\ExistingApiKeyAdmission;
+use App\Chrono\ContractAccountSchema;
 use App\FreshWeb\FreshWebLdapSyncProfile;
 use App\Ldap\LdapSyncFileSources;
 use App\Terminal\ExistingTerminalRootAdmission;
@@ -18,7 +19,12 @@ use Throwable;
 final class VacationWorkflowCohortUpgrade
 {
     public function __construct(private readonly OfflineFiles $files,private readonly array $mapping,
-        private readonly array $forbiddenRoots,private readonly bool $planning = false) {}
+        private readonly array $forbiddenRoots,private readonly int $targetVersion = 7)
+    {
+        if (!in_array($targetVersion, [7, 8, 9], true)) {
+            throw new RuntimeException('Unknown offline upgrade target.');
+        }
+    }
 
     /**
      * Explicitly stopped/drained caller only. Resume is an operator action, not an automatic retry.
@@ -29,10 +35,13 @@ final class VacationWorkflowCohortUpgrade
         #[\SensitiveParameter] array $channels=['api'=>null,'terminal'=>null,'ldap_sync'=>null]): array
     {
         if (!$stopped) { throw new RuntimeException('Stop and drain every cohort consumer before this explicit offline operation.'); }
-        $cohort=new VacationWorkflowUpgradeFiles($directory,$this->files,$this->planning);
+        $cohort=new VacationWorkflowUpgradeFiles($directory,$this->files,$this->targetVersion);
         return $cohort->locked(function () use($cohort,$directory,$backup,$resume,$channels):array {
-            if ($this->planning && ($cohort->exists(VacationWorkflowUpgradeFiles::STATE) || $cohort->exists('device-rebind.pending'))) {
+            if ($this->targetVersion >= 8 && ($cohort->exists(VacationWorkflowUpgradeFiles::STATE) || $cohort->exists('device-rebind.pending'))) {
                 throw new RuntimeException('A prior vacation or device recovery is still pending.');
+            }
+            if ($this->targetVersion === 9 && $cohort->exists('vacation-v8-upgrade.json')) {
+                throw new RuntimeException('The V8 upgrade is still pending.');
             }
             $upgrade=$this->upgrade();
             if ($cohort->exists($cohort->receiptName()) && !$cohort->exists($cohort->stateName())) {
@@ -62,7 +71,9 @@ final class VacationWorkflowCohortUpgrade
             $this->requireMetadataValues($cohort,$plan);
             $snapshot=$this->files->snapshot($plan['old_manifest']['path']);
             $configuration=$this->files->readWriteConfiguration($plan['old_manifest']['path'],$snapshot);
-            $configuration['name']=($this->planning ? 'chrono_offline_vacation_v8' : 'chrono_offline_vacation_v7');
+            $configuration['name'] = match ($this->targetVersion) {
+                7 => 'chrono_offline_vacation_v7', 8 => 'chrono_offline_vacation_v8', 9 => 'chrono_offline_contract_v9',
+            };
             $pdo=$connection=null;
             try {
                 $pdo=(new SQLiteConnector)->connect($configuration);
@@ -83,7 +94,7 @@ final class VacationWorkflowCohortUpgrade
                             || ($database['name']==='temp' && $database['file']!=='')) { throw new RuntimeException; }
                     }
                     if ($opened->query('SELECT COUNT(*) FROM sqlite_temp_schema')->fetchColumn()!==0) { throw new RuntimeException; }
-                    $this->requireConnectionSettings($opened,$opened->query('SELECT MAX(version) FROM app_migrations')->fetchColumn()===($this->planning ? 8 : 7)
+                    $this->requireConnectionSettings($opened,$opened->query('SELECT MAX(version) FROM app_migrations')->fetchColumn()===$this->targetVersion
                         ?$plan['new_manifest']:$plan['old_manifest'],true);
                     if (!hash_equals($cohort->read($cohort->stateName()),$pending)) { throw new RuntimeException; }
                     $this->requireMetadataValues($cohort,$plan);
@@ -188,7 +199,7 @@ final class VacationWorkflowCohortUpgrade
             $bytes=$cohort->read('api-management-key.claim');
             $metadata['api-management-key.claim']=['old'=>$bytes,'new'=>$this->rebind('api-management-key.claim',$bytes,$old,$new)];
         }
-        if ($this->planning) {
+        if ($this->targetVersion >= 8) {
             $hasDevice = $cohort->keyExists('terminal-devices.key');
             $hasCard = $cohort->keyExists('terminal-cards.key');
             if ($hasDevice !== $hasCard) { throw new RuntimeException('Partial terminal key configuration.'); }
@@ -296,17 +307,40 @@ final class VacationWorkflowCohortUpgrade
 
     private function upgrade(): VacationWorkflowV7Upgrade|VacationPlanningV8Upgrade
     {
-        return $this->planning ? new VacationPlanningV8Upgrade($this->mapping) : new VacationWorkflowV7Upgrade($this->mapping);
+        return $this->targetVersion >= 8 ? new VacationPlanningV8Upgrade($this->mapping, $this->targetVersion === 9) : new VacationWorkflowV7Upgrade($this->mapping);
     }
 
-    private function oldProfile(): string { return $this->planning ? VacationSchema::PROFILE : 'account-lifecycle-v5'; }
-    private function newProfile(): string { return $this->planning ? PlanningSchema::PROFILE : VacationSchema::PROFILE; }
-    private function newTables(): array { return $this->planning ? PlanningSchema::tables() : VacationSchema::tables(); }
-    private function statementCount(): int { return count($this->planning ? PlanningSchema::createStatements() : VacationSchema::createStatements()); }
+    private function oldProfile(): string
+    {
+        return match ($this->targetVersion) {
+            7 => 'account-lifecycle-v5', 8 => VacationSchema::PROFILE, 9 => PlanningSchema::PROFILE,
+        };
+    }
+
+    private function newProfile(): string
+    {
+        return match ($this->targetVersion) {
+            7 => VacationSchema::PROFILE, 8 => PlanningSchema::PROFILE, 9 => ContractAccountSchema::PROFILE,
+        };
+    }
+
+    private function newTables(): array
+    {
+        return match ($this->targetVersion) {
+            7 => VacationSchema::tables(), 8 => PlanningSchema::tables(), 9 => ContractAccountSchema::tables(),
+        };
+    }
+
+    private function statementCount(): int
+    {
+        return count(match ($this->targetVersion) {
+            7 => VacationSchema::createStatements(), 8 => PlanningSchema::createStatements(), 9 => ContractAccountSchema::createStatements(),
+        });
+    }
     private function optionalMetadata(): array
     {
         $files=['framework-api-key.env','api-management-key.claim','ldap-settings-root-admission.json'];
-        if ($this->planning) { $files[]='terminal.env'; }
+        if ($this->targetVersion >= 8) { $files[]='terminal.env'; }
         return $files;
     }
 

@@ -61,7 +61,7 @@ final class LocalWebReviewDelegationController extends Controller
 
     private function administrator(): array
     {
-        if (!$this->runtime->isVacationPlanningV8() || !$this->identity->requiresGeneration()) {
+        if (!$this->runtime->supportsVacationPlanning() || !$this->identity->requiresGeneration()) {
             throw new LogicException('Delegation requires the admitted planning profile.');
         }
         $user = $this->auth->guard('web')->user();

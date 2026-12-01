@@ -16,24 +16,30 @@ final class VacationWorkflowUpgradeFiles
     private mixed $operator = null;
     private ?array $operatorIdentity = null;
 
-    public function __construct(public readonly string $directory, private readonly OfflineFiles $files, private readonly bool $planning = false)
+    public function __construct(public readonly string $directory, private readonly OfflineFiles $files,
+        private readonly int $targetVersion = 7)
     {
         if (PHP_SAPI !== 'cli' || !function_exists('posix_geteuid') || !function_exists('fsync')
             || preg_match('/\Achrono-fresh-[a-f0-9]{24}\z/',basename($directory))!==1) {
             throw new RuntimeException('A stopped canonical private cohort is required.');
         }
         $this->directoryIdentity=$this->requireDirectory($directory);
-        if ($planning) { $this->parentIdentity = $this->requireDirectory(dirname($directory)); }
+        if ($targetVersion >= 8) { $this->parentIdentity = $this->requireDirectory(dirname($directory)); }
         // Existing file admission also enforces both application-webroot boundaries.
         $this->files->validate($directory.'/application.sqlite');
     }
 
-    public function stateName(): string { return $this->planning ? 'vacation-v8-upgrade.json' : self::STATE; }
-    public function receiptName(): string { return $this->planning ? 'vacation-v8-upgrade-complete.json' : self::RECEIPT; }
+    public function stateName(): string { return $this->prefix().'upgrade.json'; }
+    public function receiptName(): string { return $this->prefix().'upgrade-complete.json'; }
     public function channelsName(): string { return $this->prefix().'channel-admissions.json'; }
     public function stageName(string $name): string { return $this->prefix().'new-'.$name; }
 
-    private function prefix(): string { return $this->planning ? 'vacation-v8-' : 'vacation-v7-'; }
+    private function prefix(): string
+    {
+        return match ($this->targetVersion) {
+            7 => 'vacation-v7-', 8 => 'vacation-v8-', 9 => 'contract-v9-',
+        };
+    }
 
     /** One existing fixed operator lock, never a new/guessed lock path. */
     public function locked(Closure $operation): mixed
@@ -156,7 +162,7 @@ final class VacationWorkflowUpgradeFiles
     /** Existence/identity only; key bytes never enter this metadata handoff. */
     public function keyExists(string $name): bool
     {
-        if (!in_array($name,['jwt.key','encryption.key','framework-app-key.env',...($this->planning ? ['terminal-devices.key','terminal-cards.key'] : [])],true)) {
+        if (!in_array($name,['jwt.key','encryption.key','framework-app-key.env',...($this->targetVersion >= 8 ? ['terminal-devices.key','terminal-cards.key'] : [])],true)) {
             throw new RuntimeException('Only fixed existing key identities are supported.');
         }
         $this->unchanged();$path=$this->directory.'/'.$name;clearstatcache(true,$path);
@@ -173,7 +179,7 @@ final class VacationWorkflowUpgradeFiles
     private function unchanged(): void
     {
         if ($this->requireDirectory($this->directory)!==$this->directoryIdentity
-            || ($this->planning && $this->requireDirectory(dirname($this->directory))!==$this->parentIdentity)
+            || ($this->targetVersion >= 8 && $this->requireDirectory(dirname($this->directory))!==$this->parentIdentity)
             || ($this->operator!==null && $this->identity($this->path('setup-operator.lock'),$this->operator)!==$this->operatorIdentity)) {
             throw new RuntimeException('The stopped upgrade cohort changed.');
         }
@@ -182,20 +188,21 @@ final class VacationWorkflowUpgradeFiles
     private function metadataNames(): array
     {
         $names = ['runtime-admission.json','framework-api-key.env','api-management-key.claim','ldap-settings-root-admission.json'];
-        if ($this->planning) { $names[] = 'terminal.env'; }
+        if ($this->targetVersion >= 8) { $names[] = 'terminal.env'; }
         return $names;
     }
 
     private function path(string $name): string
     {
         // Closed metadata inventory. No credential file is read by this class.
-        if ($this->planning && in_array($name, ['terminal.env', $this->stageName('terminal.env')], true)) {
+        if ($this->targetVersion >= 8 && in_array($name, ['terminal.env', $this->stageName('terminal.env')], true)) {
             $filename = $name === 'terminal.env' ? $name : $this->prefix().'new-'.basename($this->directory).'-terminal.env';
             return dirname($this->directory).'/'.$filename;
         }
         $fixed = ['setup-operator.lock','setup-closed', $this->stateName(), $this->receiptName(), $this->channelsName(),
             ...$this->metadataNames(), ...array_map($this->stageName(...),$this->metadataNames())];
-        if ($this->planning) { $fixed = [...$fixed, self::STATE, 'device-rebind.pending']; }
+        if ($this->targetVersion >= 8) { $fixed = [...$fixed, self::STATE, 'device-rebind.pending']; }
+        if ($this->targetVersion === 9) { $fixed[] = 'vacation-v8-upgrade.json'; }
         if (!in_array($name,$fixed,true)) {
             throw new RuntimeException('Only a fixed cohort filename is supported.');
         }

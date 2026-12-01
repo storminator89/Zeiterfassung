@@ -70,8 +70,12 @@ final readonly class ExistingApiKeyAdmission implements JsonSerializable
             $metadata['intake_policy_schema_signature'] = $database->intakePolicySchemaSignature;
             $metadata['account_lifecycle_schema_signature'] = $database->accountLifecycleSchemaSignature();
         }
-        if ($database->isVacationPlanningV8()) {
+        if ($database->supportsVacationPlanning()) {
             $metadata['vacation_workflow_schema_signature'] = $database->vacationWorkflowSchemaSignature();
+        }
+
+        if ($database->isContractAccountV9()) {
+            $metadata['vacation_planning_schema_signature'] = $database->vacationPlanningSchemaSignature();
         }
 
         return hash('sha256', json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

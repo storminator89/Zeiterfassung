@@ -41,4 +41,12 @@ final readonly class ContractPreviewInput
         }
         return new DateTimeImmutable($value, new DateTimeZone('Europe/Berlin'));
     }
+
+    public static function fromOpeningTerms(array $terms): self
+    {
+        $openingOn = self::date($terms['opening_on']);
+        return new self($openingOn->format('Y-m'), $openingOn,
+            $terms['employed_through'] === null ? null : self::date($terms['employed_through']),
+            $terms['opening_minutes']);
+    }
 }

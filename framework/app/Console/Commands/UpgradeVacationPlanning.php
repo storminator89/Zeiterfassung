@@ -14,8 +14,8 @@ final class UpgradeVacationPlanning extends UpgradeVacationWorkflow
 
     protected $description = 'Enable vacation planning in a stopped V7 cohort while preserving existing records and credential roots.';
 
-    protected function enablesPlanning(): bool
+    protected function targetVersion(): int
     {
-        return true;
+        return 8;
     }
 }

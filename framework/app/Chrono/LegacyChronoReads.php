@@ -1074,20 +1074,53 @@ final class LegacyChronoReads implements ChronoReads, OwnApiTimeEntryKindReads, 
         ];
     }
 
-    public function ownContractTimePreview(?ContractPreviewInput $input): array
+    public function ownContractTimePreview(?ContractPreviewInput $input, bool $useOpening = false): array
     {
-        return $this->snapshot(static function (PDO $pdo, LegacyUser $actor) use ($input): array {
+        return $this->snapshot(static function (PDO $pdo, LegacyUser $actor) use ($input, $useOpening): array {
             $id = (int) $actor->getKey();
-            $status = attendance_status($pdo, $id);
-            return [
-                'id' => $id, 'username' => $actor->username, 'role' => $actor->role,
-                'status' => [
-                    'success' => true,
-                    'expected_record' => $status['record_id'] === null ? null : (string) $status['record_id'],
-                ] + $status,
+            $terms = $useOpening ? ContractAccountTerms::current($pdo, $id) : null;
+            $input = $terms === null ? $input : ContractPreviewInput::fromOpeningTerms($terms);
+            return self::contractPageActor($pdo, $actor) + [
+                'month' => $input?->month,
+                'opening_on' => $terms['opening_on'] ?? null,
                 'preview' => $input === null ? null : ContractTimePreview::fromSnapshot($pdo, $id, $input, new \DateTimeImmutable('now')),
             ];
         });
+    }
+
+    public function contractAccountPage(?int $target, int $historyPage): array
+    {
+        return $this->snapshot(static function (PDO $pdo, LegacyUser $actor) use ($target, $historyPage): array {
+            $id = (int) $actor->getKey();
+            $admin = $actor->role === 'admin';
+            $user = $target ?? $id;
+            if (!$admin && $user !== $id) {
+                throw new AuthorizationException;
+            }
+            $subject = att_one($pdo, 'SELECT id,username FROM users WHERE id=?', [$user]);
+            if ($subject === null) {
+                throw new \AttendanceError('Konto nicht verfügbar.', 404);
+            }
+            return self::contractPageActor($pdo, $actor) + [
+                'subject' => $subject,
+                'users' => $admin ? $pdo->query('SELECT id,username FROM users ORDER BY username,id')->fetchAll(PDO::FETCH_ASSOC) : [],
+                'terms' => ContractAccountTerms::current($pdo, $user),
+                'history' => ContractAccountTerms::history($pdo, $user, $historyPage),
+            ];
+        });
+    }
+
+    private static function contractPageActor(PDO $pdo, LegacyUser $actor): array
+    {
+        $id = (int) $actor->getKey();
+        $status = attendance_status($pdo, $id);
+        return [
+            'id' => $id, 'username' => $actor->username, 'role' => $actor->role,
+            'status' => [
+                'success' => true,
+                'expected_record' => $status['record_id'] === null ? null : (string) $status['record_id'],
+            ] + $status,
+        ];
     }
 
     private function snapshot(Closure $read, bool $requireKnownRole = true): array

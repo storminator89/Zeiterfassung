@@ -21,7 +21,7 @@ class UpgradeVacationWorkflow extends Command
         {--channel-metadata= : Optional private canonical JSON of currently configured api, terminal and ldap_sync metadata}';
     protected $description='Upgrade the existing closed standard V5 cohort to the vacation workflow, preserving accounts, keys and bookings.';
 
-    protected function enablesPlanning(): bool { return false; }
+    protected function targetVersion(): int { return 7; }
 
     public function handle():int
     {
@@ -57,10 +57,11 @@ class UpgradeVacationWorkflow extends Command
                 } finally { fclose($handle); }
             }
             $mapping=json_decode(file_get_contents(dirname(base_path()).'/docs/framework/schema-map.json'),true,512,JSON_THROW_ON_ERROR);
-            $result=(new VacationWorkflowCohortUpgrade($files,$mapping,$roots,$this->enablesPlanning()))->run($instance,$backup,true,$this->option('resume')===true,$channels);
+            $result=(new VacationWorkflowCohortUpgrade($files,$mapping,$roots,$this->targetVersion()))
+                ->run($instance,$backup,true,$this->option('resume')===true,$channels);
             $this->line(json_encode($result,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));return self::SUCCESS;
         } catch (Throwable) {
-            $this->error('Vacation upgrade not confirmed. Keep every consumer stopped; retain the private database, original backup and upgrade record. Inspect before an explicit forward resume; no automatic retry, restore or key reset.');
+            $this->error('Schema upgrade not confirmed. Keep every consumer stopped and retain the private database, original backup and upgrade record. Inspect before an explicit forward resume.');
             return self::FAILURE;
         }
     }

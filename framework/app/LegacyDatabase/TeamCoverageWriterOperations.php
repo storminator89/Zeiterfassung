@@ -11,7 +11,7 @@ trait TeamCoverageWriterOperations
 {
     public function changeTeamCoverage(AccountLifecycleAuthority $authority, array $input): void
     {
-        if ($this->vacationAdmission?->isVacationPlanningV8() !== true) {
+        if ($this->vacationAdmission?->supportsVacationPlanning() !== true) {
             throw new LogicException('Team coverage requires the explicit planning profile.');
         }
         $this->executeLocked(function () use ($authority, $input): void {

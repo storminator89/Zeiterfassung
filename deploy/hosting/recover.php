@@ -103,13 +103,14 @@ try {
     privateFile($appKeyPath);
     check(preg_match('/\AFRAMEWORK_APP_KEY=base64:[A-Za-z0-9+\/]{43}=\n\z/', file_get_contents($appKeyPath)) === 1);
     foreach (['application.sqlite-wal','application.sqlite-shm','application.sqlite-journal','device-rebind.pending',
-        'vacation-v7-upgrade.json','vacation-v8-upgrade.json','ldap-settings-root-admission.json','framework-ldap-key.env','setup-profile.json',
+        'vacation-v7-upgrade.json','vacation-v8-upgrade.json','contract-v9-upgrade.json',
+        'ldap-settings-root-admission.json','framework-ldap-key.env','setup-profile.json',
         'operator-setup-token.txt','local-first-user-setup.json'] as $name) {
         check(!file_exists($directory.'/'.$name) && !is_link($directory.'/'.$name));
     }
     $manifest = configJson(file_get_contents($manifestPath));
     $old = RuntimeAdmission::fromConfiguration($manifest);
-    check($old->path === $databasePath && in_array($old->schemaProfile, ['vacation-requests-v7', 'vacation-planning-v8'], true));
+    check($old->path === $databasePath && $old->isVacationWorkflowProfile());
     check($restore || ($old->device === $db['dev'] && $old->inode === $db['ino']));
     $manifest['device'] = $db['dev'];
     $manifest['inode'] = $db['ino'];

@@ -292,19 +292,19 @@ class Deployment:
                 and tree_entries(payload) == manifest['entries'], 'Backup contents have changed or are incomplete.')
         return backup, manifest
 
-    def upgrade_planning(self, backup_id, resume):
+    def upgrade(self, backup_id, resume, command):
         self.verify_image()
         self.stopped()
         backup, manifest = self.verified_backup(backup_id)
         instance = self.instance_at()
-        require(manifest['instance'] == instance, 'Planning upgrade requires the backup of this instance.')
+        require(manifest['instance'] == instance, 'Upgrade requires the backup of this instance.')
         mount = '/run/chrono-hosting-backup'
         options = ['--resume'] if resume else []
         self.compose(['run', '--rm', '-v', str(backup)+':'+mount+':ro', 'operator',
-                      'chrono:vacation-planning-v8', '--offline', f'--instance={MOUNT}/{instance}',
+                      command, '--offline', f'--instance={MOUNT}/{instance}',
                       f'--backup={mount}/payload/{instance}/application.sqlite', *options], operator=True)
         self.check_database(self.parent, instance)
-        print('Vacation planning database verified. Start the HTTPS service explicitly.')
+        print('Upgraded database verified. Start the HTTPS service explicitly.')
 
     def restore(self, backup_id):
         self.verify_image()
@@ -486,14 +486,18 @@ def main():
     parser.add_argument('--inventory', required=True)
     commands = parser.add_subparsers(dest='operation', required=True)
     commands.add_parser('status')
-    for name in ('prepare', 'first-admin', 'start', 'stop', 'backup', 'restore', 'upgrade-planning'):
+    upgrades = {
+        'upgrade-planning': 'chrono:vacation-planning-v8',
+        'upgrade-contract': 'chrono:contract-account-v9',
+    }
+    for name in ('prepare', 'first-admin', 'start', 'stop', 'backup', 'restore', *upgrades):
         command = commands.add_parser(name)
         command.add_argument('company')
-        if name in ('restore', 'upgrade-planning'):
+        if name == 'restore' or name in upgrades:
             command.add_argument('backup_id')
-        if name == 'upgrade-planning':
+        if name in upgrades:
             command.add_argument('--resume', action='store_true', help='Resume the same interrupted upgrade after inspecting the private fence.')
-        if name in ('backup', 'restore', 'upgrade-planning'):
+        if name in ('backup', 'restore') or name in upgrades:
             command.add_argument('--stopped', required=True, action='store_true',
                                  help='Confirm that all runtime consumers are independently stopped and drained.')
     args = parser.parse_args()
@@ -511,8 +515,8 @@ def main():
         with operator_lock(lock):
             if args.operation == 'restore':
                 deployment.restore(args.backup_id)
-            elif args.operation == 'upgrade-planning':
-                deployment.upgrade_planning(args.backup_id, args.resume)
+            elif args.operation in upgrades:
+                deployment.upgrade(args.backup_id, args.resume, upgrades[args.operation])
             else:
                 getattr(deployment, args.operation.replace('-', '_'))()
         return 0

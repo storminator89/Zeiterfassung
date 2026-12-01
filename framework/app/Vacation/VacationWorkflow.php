@@ -151,9 +151,12 @@ final class VacationWorkflow
         require_once dirname(__DIR__, 3).'/lib/attendance.php';
         require_once dirname(__DIR__, 3).'/lib/practice.php';
         if ($db->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'sqlite'
-            || $db->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION || !$db->inTransaction()
-            || $db->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) !== ($planning ? PlanningSchema::VERSIONS : VacationSchema::VERSIONS)) {
+            || $db->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION || !$db->inTransaction()) {
             throw new LogicException('An admitted caller-owned vacation transaction is required.');
+        }
+        $versions = $db->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);
+        if (!($planning ? PlanningSchema::supportsVersions($versions) : $versions === VacationSchema::VERSIONS)) {
+            throw new LogicException('The expected vacation profile is required.');
         }
     }
 
