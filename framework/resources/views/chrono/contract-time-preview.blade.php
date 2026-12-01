@@ -18,6 +18,9 @@
     <section class="card mb-4">
         <div class="card-body">
             <p>{{ $copy['scope'] }}</p>
+            @if (app('router')->has('chrono.contract-account'))
+                <p><a href="contract_account.php">{{ $copy['terms_title'] }}</a></p>
+            @endif
             @if ($previewError !== null)
                 <p class="alert alert-warning" role="alert">{{ $previewError }}</p>
             @endif
@@ -48,7 +51,10 @@
     @if ($preview !== null)
         <section class="card mb-4" aria-labelledby="preview-totals">
             <div class="card-body">
-                <h2 class="card-title" id="preview-totals">{{ $copy['result'] }} · {{ $form['month'] }}</h2>
+                <h2 class="card-title" id="preview-totals">{{ $copy['result'] }} · {{ $previewMonth }}</h2>
+                @if ($openingOn !== null)
+                    <p>{{ $copy['opening_on'] }} <time datetime="{{ $openingOn }}">{{ $openingOn }}</time></p>
+                @endif
                 @if ($preview['assessed'] === 0)
                     <p class="mb-0">{{ $copy['no_elapsed'] }}</p>
                 @elseif ($preview['unresolved'] > 0)

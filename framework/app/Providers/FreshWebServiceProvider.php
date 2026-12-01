@@ -58,7 +58,7 @@ final class FreshWebServiceProvider extends ServiceProvider
             foreach ($router->getRoutes() as $route) {
                 if (in_array($route->uri(), ['/', 'index.php', 'login.php', 'register.php', 'setup.php', 'attendance.php',
                     'adjustments.php', 'get_time_records.php', 'get_latest_record.php', 'save.php', 'delete.php', 'import.php', 'work_models.php', 'history.php', 'supervisor.php',
-                    'dashboard.php', 'contract_time_preview.php', 'export_csv.php', 'settings.php', 'admin.php', 'get_user.php', 'logout.php'], true)) {
+                    'dashboard.php', 'contract_time_preview.php', 'contract_account.php', 'export_csv.php', 'settings.php', 'admin.php', 'get_user.php', 'logout.php'], true)) {
                     throw new LogicException('Fresh web must not replace another web route profile.');
                 }
             }

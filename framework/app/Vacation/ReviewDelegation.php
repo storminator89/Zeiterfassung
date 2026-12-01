@@ -211,7 +211,7 @@ SQL, [$departmentId, $team['name'], $reviewerId, $reviewer['auth_generation'], $
 
     private static function hasPlanningSchema(PDO $db): bool
     {
-        return $db->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN) === PlanningSchema::VERSIONS;
+        return PlanningSchema::supportsVersions($db->query('SELECT version FROM app_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN));
     }
 
     private static function assertAdministrator(PDO $db, AccountLifecycleAuthority $authority): void

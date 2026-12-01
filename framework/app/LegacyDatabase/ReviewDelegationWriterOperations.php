@@ -11,7 +11,7 @@ trait ReviewDelegationWriterOperations
 {
     public function saveVacationReviewDelegation(AccountLifecycleAuthority $actor, array $input): array
     {
-        if ($this->vacationAdmission === null || !$this->vacationAdmission->isVacationPlanningV8()) {
+        if ($this->vacationAdmission === null || !$this->vacationAdmission->supportsVacationPlanning()) {
             throw new LogicException('Vacation delegation requires the complete planning profile.');
         }
         return $this->executeLocked(function () use ($actor, $input): array {

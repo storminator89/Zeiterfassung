@@ -63,6 +63,16 @@ final class RuntimeDatabase
         return $this->admission->isVacationPlanningV8();
     }
 
+    public function supportsVacationPlanning(): bool
+    {
+        return $this->admission->supportsVacationPlanning();
+    }
+
+    public function isContractAccountV9(): bool
+    {
+        return $this->admission->isContractAccountV9();
+    }
+
     /** Pure validated-manifest capability; the physical source is independently admitted on every open. */
     public function hasGenerationBoundAccountAuthority(): bool
     {

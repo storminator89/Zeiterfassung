@@ -249,9 +249,46 @@ def verify_contract_preview(alice, bob):
     print('PASS signed-in own preview with separate work models, invalid-input and CSRF rejection, no-store and no persisted inputs')
 
 
+def verify_contract_account():
+    admin, alice, bob = [Browser().login(name) for name in NAMES[:3]]
+    path = '/contract_account.php'
+    assert Browser().send(path)[2].endswith('/login.php')
+    employee = option(admin.get(path), NAMES[1])
+    target = path+'?user_id='+employee
+    page = admin.get(target)
+    original_reason = 'Synthetischer Anfangswert '+secrets.token_hex(4)
+    updated_reason = 'Synthetische Korrektur '+secrets.token_hex(4)
+    initial = {'user_id': employee, 'revision': field(page, 'revision'), 'command_id': field(page, 'command_id'),
+               'employed_from': '2026-01-01', 'employed_through': '2026-01-19',
+               'opening_on': '2026-01-19', 'opening': '-02:15', 'reason': original_reason}
+    alice.get(path)
+    alice.post(path, initial, status=403)
+    bob.get(target, status=403)
+    admin.post(path, {**initial, '_token': 'invalid'}, status=403)
+    admin.post(path, {**initial, 'opening_on': '2026-01-20'}, status=400)
+    admin.post(path, initial)
+    admin.post(path, initial)
+    admin.post(path, {**initial, 'command_id': secrets.token_hex(16)}, status=409)
+    stored = alice.get(path)
+    assert stored.count(original_reason) == 1 and 'name="command_id"' not in stored
+    result, _ = alice.post('/contract_time_preview.php', {'use_opening': '1'})
+    assert '−08:15' in result and 'datetime="2026-01-18"' not in result
+    page = admin.get(target)
+    admin.post(path, {**initial, 'revision': field(page, 'revision'), 'command_id': field(page, 'command_id'),
+                      'opening': '01:15', 'reason': updated_reason})
+    stored = alice.get(path)
+    assert original_reason in stored and updated_reason in stored
+    result, _ = alice.post('/contract_time_preview.php', {'use_opening': '1'})
+    assert '−04:45' in result
+    assert 'Besetzung' in admin.get('/coverage.php') and admin.get('/vacation.php')
+    print('PASS V9 administration, employee isolation, idempotent and stale writes, revision history and opening-month preview')
+
+
 if __name__ == '__main__':
-    assert sys.argv[1:] in [['seed'], ['verify'], ['preview']]
-    if sys.argv[1] == 'preview':
+    assert sys.argv[1:] in [['seed'], ['verify'], ['preview'], ['contract']]
+    if sys.argv[1] == 'contract':
+        verify_contract_account()
+    elif sys.argv[1] == 'preview':
         verify_contract_preview(Browser().login(NAMES[1]), Browser().login(NAMES[2]))
     else:
         (seed if sys.argv[1] == 'seed' else verify)()

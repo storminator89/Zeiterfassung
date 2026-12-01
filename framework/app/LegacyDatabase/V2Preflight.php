@@ -3,6 +3,7 @@
 namespace App\LegacyDatabase;
 
 use App\Accounts\IntakePolicy;
+use App\Chrono\ContractAccountSchema;
 use App\Vacation\PlanningSchema;
 use App\Vacation\VacationSchema;
 use PDO;
@@ -90,6 +91,16 @@ final class V2Preflight
     public function inspectVacationPlanningV8(PDO $target, PDO $reference): array
     {
         return $this->inspectVacationProfile($target, $reference, PlanningSchema::VERSIONS, PlanningSchema::tables());
+    }
+
+    public function inspectContractAccountV9(PDO $target, PDO $reference): array
+    {
+        $checked = $this->inspectVacationProfile($target, $reference, ContractAccountSchema::VERSIONS,
+            [...PlanningSchema::tables(), ...ContractAccountSchema::tables()]);
+        if ($target->query('SELECT user_id FROM contract_account_terms GROUP BY user_id HAVING COUNT(*)<>MAX(revision) LIMIT 1')->fetchColumn() !== false) {
+            throw new RuntimeException('Complete contract account revisions required.');
+        }
+        return $checked;
     }
 
     private function inspectVacationProfile(PDO $target, PDO $reference, array $versions, array $planningTables): array
@@ -220,6 +231,7 @@ final class V2Preflight
                 [1, 2, 3, 4] => 'Only a complete intake-policy-v4 database is supported.',
                 VacationSchema::VERSIONS => 'Only a complete vacation-requests-v7 database is supported.',
                 PlanningSchema::VERSIONS => 'Only a complete vacation-planning-v8 database is supported.',
+                ContractAccountSchema::VERSIONS => 'Only a complete contract-account-v9 database is supported.',
                 default => 'Only a complete account-lifecycle-v5 database is supported.',
             });
         }
@@ -233,7 +245,7 @@ final class V2Preflight
             $to = $relationship['to_table'];
             $key = $relationship['to_column'];
             if ($column === 'record_id' && in_array($table, ['work_sessions', 'time_adjustments'], true)) {
-                if ($versions === VacationSchema::VERSIONS || $versions === PlanningSchema::VERSIONS) {
+                if (in_array($versions, [VacationSchema::VERSIONS, PlanningSchema::VERSIONS, ContractAccountSchema::VERSIONS], true)) {
                     $this->vacationProjectionReferences($target, $table);
                 } else {
                     $this->projectionReferences($target, $table);

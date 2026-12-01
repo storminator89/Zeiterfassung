@@ -111,7 +111,7 @@ final class LocalWebTeamCoverageController extends Controller
     /** @return array{LegacyUser,AccountLifecycleAuthority} */
     private function principal(): array
     {
-        if (!$this->runtime->isVacationPlanningV8()) { abort(404); }
+        if (!$this->runtime->supportsVacationPlanning()) { abort(404); }
         $actor = $this->auth->guard('web')->user();
         if (!$actor instanceof LegacyUser || ($authority = $this->identity->capture($actor)) === null) {
             throw new AuthenticationException;

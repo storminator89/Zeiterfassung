@@ -44,7 +44,7 @@ final readonly class VacationWeb
             $arguments=[$authority->id];
             $where=$scope==='own'?'r.user_id=?':'r.user_id<>?';
             if ($scope==='review' && $actor['role']!=='admin') {
-                if ($this->runtime->isVacationPlanningV8()) {
+                if ($this->runtime->supportsVacationPlanning()) {
                     [$predicate,$bindings]=ReviewDelegation::reviewPredicate($authority->id);
                     $where.=' AND (u.supervisor_id=? OR '.$predicate.')';
                     array_push($arguments,$authority->id,...$bindings);
@@ -68,11 +68,11 @@ final readonly class VacationWeb
             $approval=null;
             if ($preview!==null) {
                 if ($scope!=='review') { throw new InvalidArgumentException('Die Gutschriftvorschau gehört zur Fremdprüfung.'); }
-                $approval=VacationWorkflow::approvalPreviewLocked($pdo,$authority,$preview,$this->runtime->isVacationPlanningV8());
+                $approval=VacationWorkflow::approvalPreviewLocked($pdo,$authority,$preview,$this->runtime->supportsVacationPlanning());
             }
             return ['scope'=>$scope,'state'=>$state,'page'=>$selected,'pages'=>$pages,'total'=>$total,'rows'=>$rows,
                 'can_review'=>in_array($actor['role'],['admin','supervisor'],true),'approval'=>$approval,
-                'approval_request_id'=>$preview,'loaded_at'=>time(),'planning_enabled'=>$this->runtime->isVacationPlanningV8()];
+                'approval_request_id'=>$preview,'loaded_at'=>time(),'planning_enabled'=>$this->runtime->supportsVacationPlanning()];
         },1);
     }
 
@@ -111,7 +111,7 @@ final readonly class VacationWeb
 
     private function requirePlanning(): void
     {
-        if (!$this->runtime->isVacationPlanningV8()) { throw new LogicException('Vacation planning requires its explicit runtime profile.'); }
+        if (!$this->runtime->supportsVacationPlanning()) { throw new LogicException('Vacation planning requires its explicit runtime profile.'); }
     }
 
     private function snapshot(Closure $operation): array

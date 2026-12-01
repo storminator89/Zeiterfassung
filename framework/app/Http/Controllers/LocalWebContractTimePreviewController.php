@@ -33,6 +33,7 @@ final class LocalWebContractTimePreviewController extends Controller
         $month = (new DateTimeImmutable('now', new DateTimeZone('Europe/Berlin')))->format('Y-m');
         $form = ['month' => $month, 'employed_from' => '', 'employed_through' => '', 'opening' => ''];
         $criteria = $error = null;
+        $useOpening = false;
         $status = 200;
         if ($request->isMethod('POST')) {
             $input = $request->request->all();
@@ -42,10 +43,13 @@ final class LocalWebContractTimePreviewController extends Controller
                 $form[$key] = is_string($value) && strlen($value) <= 64 ? $value : $default;
             }
             try {
-                if (array_diff_key($input, $form) !== []) {
+                if ($input === ['use_opening' => '1'] && app('router')->has('chrono.contract-account')) {
+                    $useOpening = true;
+                } elseif (array_diff_key($input, $form) !== []) {
                     throw new InvalidArgumentException('Unexpected preview field.');
+                } else {
+                    $criteria = ContractPreviewInput::from($input);
                 }
-                $criteria = ContractPreviewInput::from($input);
             } catch (InvalidArgumentException) {
                 $error = $copy['invalid'];
                 $status = 400;
@@ -53,18 +57,23 @@ final class LocalWebContractTimePreviewController extends Controller
         }
         $headers = ['Cache-Control' => 'no-store'];
         try {
-            $snapshot = $this->reads->ownContractTimePreview($criteria);
+            $snapshot = $this->reads->ownContractTimePreview($criteria, $useOpening);
         } catch (AuthenticationException|AuthorizationException $failure) {
             throw $failure;
         } catch (Throwable $failure) {
             report($failure);
             return response($copy['unavailable'], 503, $headers + ['Content-Type' => 'text/plain; charset=UTF-8']);
         }
+        if ($useOpening && $snapshot['opening_on'] === null) {
+            $error = $copy['terms_missing'];
+            $status = 409;
+        }
 
         return response()->view('chrono.contract-time-preview', [
             'page' => new AttendancePage(new Copy($language), $snapshot['id'], $snapshot['username'],
                 $snapshot['role'], $snapshot['status'], interactions: $this->interactions, activePage: 'dashboard.php'),
             'form' => $form, 'copy' => $copy, 'preview' => $snapshot['preview'], 'previewError' => $error,
+            'previewMonth' => $snapshot['month'], 'openingOn' => $snapshot['opening_on'],
         ], $status, $headers);
     }
 }

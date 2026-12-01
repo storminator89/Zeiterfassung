@@ -13,7 +13,7 @@ trait LeaveAccountWriterOperations
 {
     public function changeLeaveAccount(AccountLifecycleAuthority $actor,array $input): void
     {
-        if (!$this->vacationAdmission?->isVacationPlanningV8()) {
+        if (!$this->vacationAdmission?->supportsVacationPlanning()) {
             throw new LogicException('Vacation planning requires its explicit runtime profile.');
         }
         $this->executeLocked(function () use ($actor,$input): array {

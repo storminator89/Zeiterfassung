@@ -2,6 +2,7 @@
 
 namespace App\LegacyDatabase;
 
+use App\Chrono\ContractAccountSchema;
 use App\Vacation\PlanningSchema;
 use Illuminate\Database\ConnectionResolver;
 use Illuminate\Database\Connectors\SQLiteConnector;
@@ -17,9 +18,10 @@ final readonly class VacationPlanningV8References
         private V2Preflight $preflight,
         private PDO $reference,
         private array $signatures,
+        private bool $contractAccount,
     ) {}
 
-    public static function build(array $mapping): self
+    public static function build(array $mapping, bool $contractAccount = false): self
     {
         $preflight = new V2Preflight($mapping);
         $pdo = (new SQLiteConnector)->connect(['database' => ':memory:', 'busy_timeout' => 5000]);
@@ -48,21 +50,29 @@ final readonly class VacationPlanningV8References
 
         $signatures['schema_signature'] = $preflight->inspectVacationPlanningV8($pdo, $pdo)['schema_signature'];
         RuntimeAdmission::vacationPlanningV8LedgerRows(...array_values($signatures));
+        if ($contractAccount) {
+            $signatures['vacation_planning_schema_signature'] = $signatures['schema_signature'];
+            unset($signatures['schema_signature']);
+            foreach (ContractAccountSchema::createStatements() as $sql) { $pdo->exec($sql); }
+            $pdo->exec('INSERT INTO app_migrations(version) VALUES(9)');
+            $signatures['schema_signature'] = $preflight->inspectContractAccountV9($pdo, $pdo)['schema_signature'];
+            RuntimeAdmission::contractAccountV9LedgerRows(...array_values($signatures));
+        }
 
-        return new self($preflight, $pdo, $signatures);
+        return new self($preflight, $pdo, $signatures, $contractAccount);
     }
 
     /** Caller owns the complete manifest, identity check, and transaction scope. */
     public static function requireAdmitted(PDO $pdo, RuntimeAdmission $admission): void
     {
-        if (!$admission->isVacationPlanningV8()
+        if (!$admission->supportsVacationPlanning()
             || $pdo->query('PRAGMA schema_version')->fetchColumn() !== $admission->schemaVersion
             || $pdo->query('SELECT id,migration,batch FROM framework_migrations ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) !== $admission->expectedLedgerRows()) {
             throw new RuntimeException('Exact vacation planning profile admission required.');
         }
         VacationWorkflowV7References::requireSourceConnection($pdo, $admission);
         $mapping = json_decode(file_get_contents(dirname(__DIR__, 3).'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
-        $reference = self::build($mapping);
+        $reference = self::build($mapping, $admission->isContractAccountV9());
         if ($reference->signatures() !== $admission->vacationSchemaSignatures()) {
             throw new RuntimeException('Canonical V8 planning lineage required.');
         }
@@ -81,7 +91,8 @@ final readonly class VacationPlanningV8References
 
     public function inspect(PDO $target): array
     {
-        $checked = $this->preflight->inspectVacationPlanningV8($target, $this->reference);
+        $checked = $this->contractAccount ? $this->preflight->inspectContractAccountV9($target, $this->reference)
+            : $this->preflight->inspectVacationPlanningV8($target, $this->reference);
         if ($checked['schema_signature'] !== $this->signatures['schema_signature']) {
             throw new RuntimeException('Canonical V8 planning schema required.');
         }

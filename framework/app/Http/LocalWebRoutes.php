@@ -11,6 +11,7 @@ use App\Http\Controllers\LocalWebStoredValuesExportController;
 use App\Http\Controllers\LocalWebDatabaseSnapshotController;
 use App\Http\Controllers\LocalWebDashboardController;
 use App\Http\Controllers\LocalWebContractTimePreviewController;
+use App\Http\Controllers\LocalWebContractAccountController;
 use App\Http\Controllers\LocalWebHomeController;
 use App\Http\Controllers\LocalWebLatestRecordController;
 use App\Http\Controllers\LocalWebLegacyMutationDeniedController;
@@ -58,7 +59,8 @@ final class LocalWebRoutes
     public static function register(Application $app, bool $includeHistory = false, bool $includeSupervisor = false, bool $includeDashboard = false, bool $includeCsv = false, bool $includeSettings = false, bool $includeAdminPauseSettings = false, bool $includeTerminalDevices = false, bool $includeDatabaseSnapshot = false, bool $includeRegistration = false, bool $includeSetup = false, bool $includeLdapSync = false, bool $useSharedLoginBudget = false, bool $includeTerminalSites = false, bool $includeTerminalCredentialRevocations = false, bool $includeCorrectionWithdrawals = false, bool $includeTerminalDeviceRevocations = false, bool $includeLdapSessionRevocations = false, bool $includeTerminalModuleSettings = false, bool $includeTerminalDevicePairings = false, bool $includeTerminalCredentialCreation = false): void
     {
         $vacationEnabled=$app->bound(RuntimeDatabase::class) && $app->make(RuntimeDatabase::class)->isVacationWorkflowV7();
-        $planningEnabled = $vacationEnabled && $app->make(RuntimeDatabase::class)->isVacationPlanningV8();
+        $planningEnabled = $vacationEnabled && $app->make(RuntimeDatabase::class)->supportsVacationPlanning();
+        $contractEnabled = $planningEnabled && $app->make(RuntimeDatabase::class)->isContractAccountV9();
         if ($vacationEnabled) {
             if (!$app->bound(AttendanceWriter::class)) { throw new LogicException('Vacation routes require their admitted writer.'); }
             $app->scoped(VacationWeb::class,fn($app)=>new VacationWeb($app->make('auth'),$app->make('db'),
@@ -174,6 +176,7 @@ final class LocalWebRoutes
         // " 1 " must not become either a confirmation or a cancellation flag.
         $nativeFormPath = fn (Request $request): bool => in_array($request->path(), ['/', 'index.php', 'attendance.php', 'adjustments.php', 'get_time_records.php', 'save.php', 'vacation.php', 'work_models.php', 'get_latest_record.php', 'delete.php', 'import.php'], true)
             || ($includeDashboard && $request->path() === 'contract_time_preview.php')
+            || ($contractEnabled && $request->path() === 'contract_account.php')
             || ($planningEnabled && in_array($request->path(), ['vacation_delegations.php', 'coverage.php'], true))
             || ($includeSettings && $request->path() === 'settings.php')
             || ($includeAdminPauseSettings && $request->path() === 'admin.php')
@@ -183,7 +186,7 @@ final class LocalWebRoutes
         TrimStrings::skipWhen($nativeFormPath);
         ConvertEmptyStringsToNull::skipWhen($nativeFormPath);
 
-        $app->make(ExceptionHandler::class)->renderable(function (AuthenticationException $error, Request $request) use ($planningEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings) {
+        $app->make(ExceptionHandler::class)->renderable(function (AuthenticationException $error, Request $request) use ($contractEnabled, $planningEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings) {
             if ($request->path() === 'get_latest_record.php') {
                 // Explicit unauthorized transport, not the native accidental200.
                 return new Response('Nicht angemeldet.', 401,
@@ -209,6 +212,7 @@ final class LocalWebRoutes
             }
             if (($includeSettings && $request->path() === 'settings.php')
                 || ($includeDashboard && $request->path() === 'contract_time_preview.php')
+                || ($contractEnabled && $request->path() === 'contract_account.php')
                 || ($planningEnabled && in_array($request->path(), ['vacation_delegations.php', 'coverage.php'], true))
                 || ($includeAdminPauseSettings && $request->path() === 'admin.php')) {
                 return $request->isMethod('POST')
@@ -244,7 +248,7 @@ final class LocalWebRoutes
         $router->group(['middleware' => [
             EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class,
             ShareErrorsFromSession::class, LegacyFormCsrf::class, SubstituteBindings::class,
-        ]], function () use ($router, $vacationEnabled, $planningEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeRegistration, $includeSetup, $includeLdapSync, $useSharedLoginBudget, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
+        ]], function () use ($router, $vacationEnabled, $planningEnabled, $contractEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeRegistration, $includeSetup, $includeLdapSync, $useSharedLoginBudget, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
             $router->get('login.php', [LocalWebSessionController::class, 'create'])->name('login');
             $login = $router->post('login.php', [LocalWebSessionController::class, 'store']);
             if (! $useSharedLoginBudget) {
@@ -258,7 +262,7 @@ final class LocalWebRoutes
                 $router->get('register.php', [LocalWebRegistrationController::class, 'create']);
                 $router->post('register.php', [LocalWebRegistrationController::class, 'store'])->middleware('throttle:chrono-web-register');
             }
-            $router->group(['middleware' => [RefreshLocalAccount::class, 'auth:web', 'auth.session']], function () use ($router, $vacationEnabled, $planningEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeLdapSync, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
+            $router->group(['middleware' => [RefreshLocalAccount::class, 'auth:web', 'auth.session']], function () use ($router, $vacationEnabled, $planningEnabled, $contractEnabled, $includeHistory, $includeSupervisor, $includeDashboard, $includeCsv, $includeSettings, $includeAdminPauseSettings, $includeTerminalDevices, $includeDatabaseSnapshot, $includeLdapSync, $includeTerminalSites, $includeTerminalCredentialRevocations, $includeTerminalDeviceRevocations, $includeTerminalModuleSettings, $includeTerminalDevicePairings): void {
                 foreach (['/', 'index.php', 'attendance.php'] as $path) {
                     $router->get($path, [LocalWebAttendanceController::class, 'page']);
                     $router->post($path, [LocalWebAttendanceController::class, 'transition']);
@@ -299,6 +303,10 @@ final class LocalWebRoutes
                     $router->get('dashboard.php', [LocalWebDashboardController::class, 'index']);
                     $router->match(['GET', 'POST'], 'contract_time_preview.php', LocalWebContractTimePreviewController::class)
                         ->name('chrono.contract-preview');
+                }
+                if ($contractEnabled) {
+                    $router->get('contract_account.php', [LocalWebContractAccountController::class, 'index'])->name('chrono.contract-account');
+                    $router->post('contract_account.php', [LocalWebContractAccountController::class, 'store']);
                 }
                 if ($includeCsv) {
                     $router->get('export_csv.php', [LocalWebCsvExportController::class, 'index'])->name('chrono.export-csv');

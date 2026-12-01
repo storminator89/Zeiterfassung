@@ -82,7 +82,7 @@ final class SharedLoginBudgetServiceProvider extends ServiceProvider
         if ($config->get('chrono_login_budget.enabled') !== true
             || $config->get('chrono_fresh_web.enabled') !== true || ! $app->bound(FreshWebConfiguration::class)
             || $config->get('chrono_runtime.read_enabled') !== true || $config->get('chrono_runtime.write_enabled') !== true
-            || $config->get('chrono_runtime.admission') !== $manifest || ! in_array($admission->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5', 'vacation-requests-v7', 'vacation-planning-v8'], true)
+            || $config->get('chrono_runtime.admission') !== $manifest || ! in_array($admission->schemaProfile, ['intake-policy-v4', 'account-lifecycle-v5', 'vacation-requests-v7', 'vacation-planning-v8', 'contract-account-v9'], true)
             || ! $app->bound(RuntimeDatabase::class) || ! $app->bound(AttendanceWriter::class)
             || ($admission->isGenerationBoundAccountProfile()
                 && ! $app->make(RuntimeDatabase::class)->hasGenerationBoundAccountAuthority())

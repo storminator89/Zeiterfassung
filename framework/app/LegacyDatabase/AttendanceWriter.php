@@ -2,6 +2,8 @@
 
 namespace App\LegacyDatabase;
 
+use App\Accounts\AccountLifecycleAuthority;
+use App\Chrono\ContractAccountTerms;
 use App\Terminal\AdmittedTerminalKeys;
 use App\Terminal\LegacyTerminalRequest;
 use Closure;
@@ -89,6 +91,17 @@ final class AttendanceWriter
             throw new LogicException('Exact vacation writer admission required.');
         }
         VacationWorkflowV7References::requireWorkflowAdmission($this->pdo, $admission);
+    }
+
+    public function changeContractAccount(AccountLifecycleAuthority $authority, array $input): void
+    {
+        if (!$this->vacationAdmission?->isContractAccountV9()) {
+            throw new LogicException('An admitted contract account profile is required.');
+        }
+        $this->executeLocked(function () use ($authority, $input): void {
+            $this->requireVacationWriterProfile();
+            ContractAccountTerms::writeLocked($this->pdo, $authority, $input);
+        }, lifecycleReady: true);
     }
 
     /** Anonymous fixed quota operation; returns limited only AFTER confirmed COMMIT. */
@@ -632,8 +645,8 @@ final class AttendanceWriter
 
             return \chrono_ldap_import_locked($this->pdo, $stage->entries, $stage->host, $stage->port,
                 $stage->bindUser, $stage->ciphertext, $stage->baseDn, $this->hasGenerationBoundAccountAuthority(),
-                $this->vacationAdmission !== null && !$this->vacationAdmission->isVacationPlanningV8(),
-                $this->vacationAdmission?->isVacationPlanningV8() ?? false);
+                $this->vacationAdmission !== null && !$this->vacationAdmission->supportsVacationPlanning(),
+                $this->vacationAdmission?->supportsVacationPlanning() ?? false);
         }, fn (Closure $transaction): mixed => $this->context->run('web:'.$user, 'LDAP synchronization', $transaction),
             lifecycleReady: $this->hasGenerationBoundAccountAuthority() && $lifecycleAuthority !== null);
     }
