@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page chrono-vacation">
-    <header class="chrono-vacation-heading"><h1>{{ $copy['title'] }}</h1></header>
+    <header class="chrono-page-intro chrono-page-banner"><h1 class="page-title">{{ $copy['title'] }}</h1><x-chrono-page-art name="leave" /></header>
     <nav class="mb-3 d-flex gap-2" aria-label="{{ $copy['title'] }}">
         <a class="btn btn-outline-secondary" href="vacation.php">{{ $copy['requests'] }}</a>
         <a class="btn btn-outline-secondary" href="coverage.php">{{ $copy['coverage'] }}</a>
@@ -22,11 +22,14 @@
             @endif
             <div class="col-12 col-sm-auto"><button type="submit" class="btn btn-outline-secondary">{{ $copy['show'] }}</button></div>
         </form>
-        <div class="row g-2">
-            @foreach (['allowance','reserved','approved','taken','available'] as $key)
-            <div class="col-6 col-md"><div class="card h-100"><div class="card-body"><p class="text-secondary mb-1">{{ $copy[$key] }}</p><strong class="fs-2">{{ ($key==='allowance' && $leave['balance']['available']===null) ? '–' : ($leave['balance'][$key] ?? '–') }}</strong></div></div></div>
+        <dl class="chrono-metric-grid chrono-leave-metrics mb-0">
+            @foreach (['available','allowance','reserved','approved','taken'] as $key)
+            <div @class(['chrono-metric', 'chrono-metric-featured' => $key === 'available' && $leave['balance']['available'] !== null])>
+                <dt class="chrono-metric-label">@if ($key === 'available')<x-chrono-icon name="calendar-check" size="18" />@endif {{ $copy[$key] }}</dt>
+                <dd class="chrono-metric-value">{{ ($key === 'allowance' && $leave['balance']['available'] === null) ? '–' : ($leave['balance'][$key] ?? '–') }}</dd>
+            </div>
             @endforeach
-        </div>
+        </dl>
         @if ($leave['balance']['available']===null)<p class="mt-3 mb-0">{{ $copy['missing'] }}</p>@endif
     </div></section>
     @if ($leave['admin'])
@@ -54,14 +57,14 @@
         </form>
         @if ($leave['preview'] !== null)
         @php($people = array_column($leave['users'],'username','id'))
-        <div class="table-responsive mt-3"><table class="table table-vcenter">
-            <thead><tr>@foreach (['person','year','allowance','approved','reserved','available'] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
-            <tbody>@foreach ($leave['preview']['summary'] as $row)<tr><td>{{ $people[$row['user_id']] ?? '#'.$row['user_id'] }}</td><td>{{ $row['year'] }}</td><td>{{ $row['opening'] ?? '–' }}</td><td>{{ $row['approved'] }}</td><td>{{ $row['reserved'] }}</td><td>{{ $row['available'] ?? '–' }}</td></tr>@endforeach</tbody>
+        <div class="table-responsive mt-3"><table class="table table-vcenter chrono-data-table">
+            <thead><tr>@foreach (['person','year','allowance','approved','reserved','available'] as $key)<th scope="col" @class(['chrono-table-primary' => $key === 'available'])>{{ $copy[$key] }}</th>@endforeach</tr></thead>
+            <tbody>@foreach ($leave['preview']['summary'] as $row)<tr><td>{{ $people[$row['user_id']] ?? '#'.$row['user_id'] }}</td><td>{{ $row['year'] }}</td><td>{{ $row['opening'] ?? '–' }}</td><td>{{ $row['approved'] }}</td><td>{{ $row['reserved'] }}</td><td class="chrono-table-primary chrono-table-value">{{ $row['available'] ?? '–' }}</td></tr>@endforeach</tbody>
         </table></div>
         @if ($leave['preview']['items'] !== [])
         <details class="mt-2 mb-3">
             <summary>{{ $copy['imported_days'] }}</summary>
-            <div class="table-responsive"><table class="table table-vcenter">
+            <div class="table-responsive"><table class="table table-vcenter chrono-data-table">
                 <thead><tr>@foreach (['person','date','kind'] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
                 <tbody>@foreach ($leave['preview']['items'] as $item)<tr><td>{{ $people[$item['user_id']] ?? '#'.$item['user_id'] }}</td><td>{{ $item['day'] }}</td><td>{{ $copy[$item['phase']==='reservation'?'reserved':'approved'] }}</td></tr>@endforeach</tbody>
             </table></div>
@@ -83,7 +86,7 @@
     <section class="card"><div class="card-body">
         <h2 class="card-title">{{ $copy['entries'] }}</h2>
         @if ($leave['entries'] === [])<p>{{ $copy['no_entries'] }}</p>@else
-        <div class="table-responsive"><table class="table table-vcenter"><thead><tr>@foreach (['date','kind','days','reason'] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
+        <div class="table-responsive"><table class="table table-vcenter chrono-data-table"><thead><tr>@foreach (['date','kind','days','reason'] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
             <tbody>@foreach ($leave['entries'] as $entry)<tr><td>{{ (new \DateTimeImmutable('@'.$entry['occurred_at']))->setTimezone(new \DateTimeZone('Europe/Berlin'))->format('d.m.Y') }}</td><td>{{ $copy['kinds'][$entry['kind']] }}</td><td>{{ $entry['days'] }}</td><td>{{ $entry['reason'] }}</td></tr>@endforeach</tbody>
         </table></div>
         @endif

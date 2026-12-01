@@ -36,6 +36,10 @@ try {
         '/vendor/fullcalendar/7.1.3/themes/classic/palette.css' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/themes/classic/palette.css', 'text/css; charset=UTF-8'],
         '/assets/js/chrono-calendar.js' => [$root.'/framework/public/assets/js/chrono-calendar.js', 'text/javascript; charset=UTF-8'],
     ];
+    foreach (['time', 'leave', 'team', 'review', 'terminal', 'settings'] as $name) {
+        $illustration = '/assets/illustrations/ui-'.$name.'.webp';
+        $assets[$illustration] = [$root.'/framework/public'.$illustration, 'image/webp'];
+    }
     if (is_string($path) && isset($assets[$path]) && in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true)) {
         if (! is_file($assets[$path][0]) || ! is_readable($assets[$path][0])) {
             throw new RuntimeException('A required preview asset is unavailable.');

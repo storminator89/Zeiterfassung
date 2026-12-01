@@ -7,8 +7,8 @@ return [
     'post'=>'Urlaubstage hinterlegen','kind'=>'Buchungsart','days'=>'Ganze Urlaubstage','reason'=>'Begründung','save'=>'Speichern',
     'kinds'=>['opening'=>'Anfangsbestand zum Stichtag','entitlement'=>'Jahresanspruch','carry'=>'Übertrag','adjustment'=>'Änderung'],
     'entries'=>'Bestandsänderungen','date'=>'Datum','no_entries'=>'Für dieses Jahr wurde noch kein Bestand erfasst.',
-    'setup'=>'Urlaubskonto aktivieren','effective'=>'Stichtag','preview'=>'Ausgangswerte prüfen','activate'=>'Geprüfte Ausgangswerte übernehmen',
-    'setup_note'=>'Tage vor dem Stichtag sind bereits im Anfangsbestand berücksichtigt. Rechne vorgemerkte Tage ab dem Stichtag beim Hinterlegen des Anfangsbestands ein, damit Chrono sie nur einmal abzieht.',
-    'imported_days'=>'Übernommene Anträge und Urlaubstage',
+    'setup'=>'Urlaubskonto aktivieren','effective'=>'Stichtag','preview'=>'Ausgangswerte prüfen','activate'=>'Bestand übernehmen',
+    'setup_note'=>'Anfangsbestand nach Verbrauch, inklusive vorgemerkter Tage ab Stichtag.',
+    'imported_days'=>'Übernommene Urlaubstage',
     'invalid_date'=>'Gültigen Stichtag angeben.','requests'=>'Urlaubsanträge','coverage'=>'Besetzung',
 ];

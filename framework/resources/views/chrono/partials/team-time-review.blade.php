@@ -18,7 +18,7 @@
                 @if ($reviewData['rows'] === [])
                     <p class="mt-3" role="status">{{ $supervisor->text('TEAM_REVIEW_EMPTY') }}</p>
                 @else
-                    <div class="overflow-x-auto mt-3"><table class="table table-zebra w-full">
+                    <div class="overflow-x-auto mt-3"><table class="table chrono-data-table w-full">
                         <thead><tr><th scope="col">{{ $supervisor->text('TABLE_HEADER_USERNAME') }}</th><th scope="col">{{ $supervisor->text('TEAM_REVIEW_RECORD') }}</th><th scope="col">{{ $supervisor->text('TEAM_REVIEW_START') }}</th><th scope="col">{{ $supervisor->text('TEAM_REVIEW_END') }}</th><th scope="col">{{ $supervisor->text('TEAM_REVIEW_PAUSE') }}</th><th scope="col">{{ $supervisor->text('TEAM_REVIEW_FINDINGS') }}</th></tr></thead>
                         <tbody>@foreach ($reviewData['rows'] as $row)
                             <tr><th scope="row">{{ $row['username'] }} <span class="block text-xs opacity-70">#{{ $row['user_id'] }}</span></th><td>#{{ $row['id'] }}</td>

@@ -17,9 +17,9 @@
     $terminalSites = $terminalDevices->pairingSites;
 @endphp
 <main class="container mx-auto px-4 py-8 chrono-page chrono-terminals">
-    <header class="chrono-page-intro chrono-terminal-intro">
+    <header class="chrono-page-intro chrono-page-banner chrono-banner-terminal chrono-terminal-intro">
         <h1 class="text-2xl font-bold"><x-chrono-icon name="device-desktop" size="24" /> Terminals</h1>
-        <img src="assets/illustrations/system-access.png" alt="" width="88" height="76" class="chrono-page-illustration">
+        <x-chrono-page-art name="terminal" />
     </header>
 
     @if ($terminalDevices->error)<div class="alert alert-error mb-6" role="alert">{{ $terminalDevices->error }}</div>@endif
@@ -61,7 +61,7 @@
     <section class="card chrono-terminal-panel" aria-labelledby="terminal-devices-title" @if ($terminalSection !== 'devices') hidden @endif>
         <header class="chrono-terminal-section-head">
             <h2 id="terminal-devices-title">Geräte <span class="chrono-terminal-count">{{ count($terminalDevices->devices) }}</span></h2>
-            <x-chrono-help label="Freigabe und Gerätekontakt"><p>Freigabe und letzter Kontakt sind unabhängig. Kontakt gilt nach {{ $terminalDevices->contactMaxAge }} Sekunden als veraltet; aktueller Kontakt garantiert keine Erreichbarkeit. Stand beim Laden der Seite.</p>@if ($terminalDevices->deviceRevocationsEnabled)<p>Sperren beendet die Gerätefreigabe und verwirft eine offene Kopplung. Es werden keine bereits gespeicherten Buchungen geändert.</p>@endif</x-chrono-help>
+            <x-chrono-help label="Freigabe und Gerätekontakt"><p>Freigabe und letzter Kontakt sind unabhängig. Kontakt gilt nach {{ $terminalDevices->contactMaxAge }} Sekunden als veraltet; aktueller Kontakt garantiert keine Erreichbarkeit. Stand beim Laden der Seite.</p>@if ($terminalDevices->deviceRevocationsEnabled)<p>Sperren beendet die Freigabe und verwirft offene Kopplungscodes.</p>@endif</x-chrono-help>
         </header>
         @if ($terminalDevices->devicePairingsEnabled)
         <details class="chrono-terminal-create" id="terminal-device-form" @if ($terminalDevices->error && $terminalCommand === 'device') open @endif>
@@ -80,7 +80,7 @@
         </details>
         @endif
         @if ($terminalDevices->devices)
-        <div class="table-responsive"><table class="table chrono-terminal-table">
+        <div class="table-responsive"><table class="table chrono-terminal-table chrono-data-table">
             <thead><tr><th>Gerät</th><th>Freigabe</th><th>Kontakt</th><th>Letzter Kontakt</th>@if ($terminalDevices->deviceRevocationsEnabled)<th class="chrono-terminal-action-heading"><span class="visually-hidden">Aktionen</span></th>@endif</tr></thead>
             <tbody>
             @foreach ($terminalDevices->devices as $device)
@@ -108,7 +108,7 @@
     <section class="card chrono-terminal-panel" aria-labelledby="terminal-access-title" @if ($terminalSection !== 'access') hidden @endif>
         <header class="chrono-terminal-section-head">
             <h2 id="terminal-access-title">Persönliche Zugänge <span class="chrono-terminal-count">{{ count($terminalDevices->credentials) }}</span></h2>
-            @if (! $terminalDevices->credentialRevocationsEnabled)<x-chrono-help label="Verfügbare Zugangsaktionen"><p>Nur lesende Übersicht der eingerichteten Zugänge. Zugang speichern / ersetzen und Zugang sperren sind hier nicht verbunden. PIN, Kartenwerte und Hashes werden nicht angezeigt.</p></x-chrono-help>@endif
+            @if (! $terminalDevices->credentialRevocationsEnabled)<x-chrono-help label="Verfügbare Zugangsaktionen"><p>Zugänge sind hier nur lesbar.</p></x-chrono-help>@endif
         </header>
         @if ($terminalCredentialCreationEnabled ?? false)
         <details class="chrono-terminal-create" id="terminal-credential-form" @if ($terminalDevices->error && $terminalCommand === 'credential') open @endif>
@@ -124,14 +124,14 @@
                         <div><label class="form-label" for="terminal-pin">PIN (8 Ziffern)</label><input class="input input-bordered form-control" id="terminal-pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{8}" autocomplete="new-password" required></div>
                         <div><label class="form-label" for="terminal-card">NFC-Kennung (optional)</label><input class="input input-bordered form-control" id="terminal-card" name="card" maxlength="128"></div>
                     </div>
-                    <p class="chrono-terminal-replace-note">Speichern ersetzt einen bestehenden Terminal-Zugang einschließlich PIN und Karte.</p>
+                    <p class="chrono-terminal-replace-note">Ein vorhandener Zugang wird inklusive PIN und Karte ersetzt.</p>
                     <div class="chrono-terminal-form-footer"><button type="submit" class="btn btn-primary" @disabled(! $terminalCredentialSites)>Zugang speichern / ersetzen</button></div>
                 </form>
             </div>
         </details>
         @endif
         @if ($terminalDevices->credentials)
-        <div class="table-responsive"><table class="table chrono-terminal-table">
+        <div class="table-responsive"><table class="table chrono-terminal-table chrono-data-table">
             <thead><tr><th>Person</th><th>Standort</th><th>Zugang</th>@if ($terminalDevices->credentialRevocationsEnabled)<th class="chrono-terminal-action-heading"><span class="visually-hidden">Aktionen</span></th>@endif</tr></thead>
             <tbody>
             @foreach ($terminalDevices->credentials as $credential)

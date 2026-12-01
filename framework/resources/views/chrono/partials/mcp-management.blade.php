@@ -29,7 +29,7 @@
         </details>
     @endif
     <details class="chrono-mcp-setup"><summary><x-chrono-icon name="login" size="18" /> Im Assistenten verbinden</summary>
-        <div class="chrono-mcp-client"><p>Im MCP-Client „Streamable HTTP“ auswählen, die MCP-URL eintragen und den eigenen API-Key als Bearer-Token hinterlegen.</p>
+        <div class="chrono-mcp-client"><p>MCP-URL und persönlichen API-Key im Client hinterlegen.</p>
             <dl><div><dt>Authentifizierung</dt><dd><code>Authorization: Bearer &lt;DEIN_API_KEY&gt;</code></dd></div></dl>
             <small>Jeder Aufruf prüft den API-Key und den aktuellen Kontostand. Eine Browser-Anmeldung ersetzt den Key nicht. Kein OAuth-Login; der MCP-Client muss Bearer-Token unterstützen.</small>
         </div>

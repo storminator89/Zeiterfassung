@@ -2,8 +2,8 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page">
-    <div class="chrono-page-intro"><h1 class="text-2xl font-bold"><x-chrono-icon name="history" size="24" /> Verlauf</h1><img src="assets/illustrations/time-ledger.png" alt="" width="88" height="76" class="chrono-page-illustration"></div>
-    <x-chrono-help><p>Erfassung, Korrekturantrag, Entscheidung und Arbeitszeitmodell werden mit Zeitpunkt, Akteur und Vorher-/Nachher-Werten protokolliert. Baseline-Einträge dokumentieren den Stand beim Upgrade; frühere Änderungen sind nicht rekonstruierbar.</p></x-chrono-help>
+    <div class="chrono-page-intro chrono-page-banner"><h1 class="text-2xl font-bold"><x-chrono-icon name="history" size="24" /> Verlauf</h1><x-chrono-page-art name="review" /></div>
+    <x-chrono-help><p>Änderungen mit Zeitpunkt, Person und Vorher-/Nachher-Werten. Altbestand ab Upgrade.</p></x-chrono-help>
     <details class="chrono-disclosure mb-6" @if($history->errors || array_filter($history->values, fn($v) => $v !== '')) open @endif><summary><x-chrono-icon name="filter" size="20" /> Verlauf filtern</summary><div>
         <form method="get" action="history.php">
             @if ($history->showRelations)<input type="hidden" name="relations" value="1">@endif
@@ -13,14 +13,14 @@
                 <div><label class="block text-sm font-semibold mt-4 mb-2" for="history_to">Änderung bis einschließlich (optional)</label><input class="input input-bordered w-full form-control" type="date" id="history_to" name="to" value="{{ $history->values['to'] }}"></div>
                 <div><label class="block text-sm font-semibold mt-4 mb-2" for="history_operation">Vorgang (optional)</label><select class="select select-bordered w-full form-select" id="history_operation" name="operation"><option value="">Alle Vorgänge</option>@foreach ($history->operations as $operation => $label)<option value="{{ $operation }}" @if (($history->values['operation'] ?? '') === $operation) selected @endif>{{ strtr($label, ['Übernahmestand'=>'Ausgangsstand','Aufnahmewege'=>'Neue Benutzerkonten','Kontostammdaten'=>'Profil','Arbeitsintervall'=>'Arbeitszeit','Pausenintervall'=>'Pause','API-Betriebsfreigabe'=>'API-Zugriff','LDAP-Konfiguration (redigiert)'=>'Verzeichnis-Einstellungen']) }}</option>@endforeach</select></div>
             </div>
-            <x-chrono-help><p class="text-sm opacity-70 mt-3">Der Zeitraum gilt für den Zeitpunkt der protokollierten Änderung in Europe/Berlin, nicht für den Buchungstag. Alle Filter gelten gemeinsam und nur innerhalb Ihrer bisherigen Sichtrechte.</p></x-chrono-help>
+            <x-chrono-help><p class="text-sm opacity-70 mt-3">Zeitraum der Änderung in Berliner Ortszeit. Filter gelten gemeinsam.</p></x-chrono-help>
             <details class="mt-4" @if ($history->values['entity'] !== '' || $history->values['record_id'] !== '' || $history->values['request_id'] !== '' || $history->values['user_id'] !== '') open @endif><summary>Weitere Filter</summary>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6"><div><label class="block text-sm font-semibold mt-4 mb-2" for="history_user">Person-ID (optional)</label><input class="input input-bordered w-full form-control" type="number" min="1" step="1" id="history_user" name="user_id" value="{{ $history->values['user_id'] }}"></div>
                     <div><label class="block text-sm font-semibold mt-4 mb-2" for="history_entity">Bereich (optional)</label><select class="select select-bordered w-full form-select" id="history_entity" name="entity"><option value="">Alle Bereiche</option>@foreach ($history->entities as $entity => $label)<option value="{{ $entity }}" @if ($history->values['entity'] === $entity) selected @endif>{{ strtr($label, ['Übernahmestand'=>'Ausgangsstand','Aufnahmewege'=>'Neue Benutzerkonten','Kontostammdaten'=>'Profil','Arbeitsintervall'=>'Arbeitszeit','Pausenintervall'=>'Pause','API-Betriebsfreigabe'=>'API-Zugriff','LDAP-Konfiguration (redigiert)'=>'Verzeichnis-Einstellungen']) }}</option>@endforeach</select></div>
                     <div><label class="block text-sm font-semibold mt-4 mb-2" for="history_record">Datensatz-ID im Bereich (optional)</label><input class="input input-bordered w-full form-control" type="number" min="1" step="1" id="history_record" name="record_id" value="{{ $history->values['record_id'] }}"></div>
                     <div><label class="block text-sm font-semibold mt-4 mb-2" for="history_request">Korrekturantrags-ID (optional)</label><input class="input input-bordered w-full form-control" type="number" min="1" step="1" id="history_request" name="request_id" value="{{ $history->values['request_id'] }}"></div>
                 </div>
-                <x-chrono-help><p class="text-sm opacity-70 mt-3">Datensatz-IDs können in mehreren Bereichen vorkommen. Die Korrekturantrags-ID zeigt nur Änderungen am Antrag selbst, nicht automatisch die zugehörige Buchung oder Sitzung.</p></x-chrono-help>
+                <x-chrono-help><p class="text-sm opacity-70 mt-3">Mit der Antrags-ID findest du Änderungen am Antrag.</p></x-chrono-help>
             </details>
             <div class="flex flex-wrap gap-3 mt-5"><button class="btn btn-primary">Filtern</button><a class="btn btn-outline-secondary" href="{{ $history->showRelations ? 'history.php?relations=1' : 'history.php' }}">Filter zurücksetzen</a></div>
         </form>
@@ -83,8 +83,8 @@
         @endif
         @endif
             <dl class="chrono-history-technical"><div><dt>Eintrag</dt><dd>#{{ $r['id'] }}</dd></div><div><dt>Bereich</dt><dd>{{ $r['entity'] }} #{{ $r['record_id'] }}</dd></div><div><dt>Vorgang</dt><dd>{{ $r['operation'] }}</dd></div><div><dt>Ausgeführt durch</dt><dd>{{ $r['actor'] }}</dd></div><div><dt>Grund / Referenz</dt><dd>{{ $r['reason'] }}</dd></div></dl>
-            <p class="text-sm opacity-70 my-3">Feldvergleich und JSON zeigen nur ausgewählte freigegebene Felder, nicht den vollständigen Auditinhalt.</p>
-            @if ($r['presentation']['limited'])<p class="text-sm opacity-70 my-3">Weitere, nicht erkannte oder nicht darstellbare Inhalte wurden ausgelassen; lange Texte können gekürzt sein.</p>@endif
+            <p class="text-sm opacity-70 my-3">Ausgewählte Felder als Vergleich und JSON.</p>
+            @if ($r['presentation']['limited'])<p class="text-sm opacity-70 my-3">Lange Werte können gekürzt sein.</p>@endif
             @if ($r['presentation']['rows'])
             <div class="overflow-x-auto"><table class="table w-full"><thead><tr><th scope="col">Feld</th><th scope="col">Vorher</th><th scope="col">Nachher</th></tr></thead><tbody>
                 @foreach ($r['presentation']['rows'] as $change)
@@ -105,7 +105,7 @@
     @if ($history->relations !== null)
     <section class="card bg-base-100 shadow-xl p-6 mb-6" aria-labelledby="history-relations-title">
         <h2 class="text-xl font-semibold mb-4" id="history-relations-title">Bezüge dieser Treffer</h2>
-        <x-chrono-help><p class="text-sm mb-4">Begrenzte aktuelle Beziehungen, gegebenenfalls außerhalb der Ankerfilter. Kein Nachweis einer Ursache oder vollständigen Historie.</p></x-chrono-help>
+        <x-chrono-help><p class="text-sm mb-4">Gespeicherte Bezüge können außerhalb des Filters liegen.</p></x-chrono-help>
         @if (in_array(true, $history->relations['truncated'], true))<p class="alert alert-warning mb-4" role="status">Bezüge gekürzt; fehlende Zuordnungen bleiben ungeklärt.</p>@endif
         @if (! $history->relations['sessions'] && ! $history->relations['events'] && ! $history->relations['requests'])<p role="status">Keine darstellbaren Bezüge. Das belegt nicht, dass keine weiteren bestehen.</p>@endif
         @if ($history->relations['sessions'])

@@ -15,12 +15,15 @@
         'user_id' => $account['subject']['id'], 'page' => $termsPage, 'ledger_page' => $entriesPage,
     ]);
 @endphp
-<div class="container mx-auto px-4 py-8">
-    <header class="page-header mb-4 d-flex flex-wrap gap-3 justify-content-between align-items-center">
+<main class="container chrono-page">
+    <header class="chrono-page-intro chrono-page-banner chrono-banner-time flex-wrap">
         <h1 class="page-title">{{ $copy['terms_title'] }}</h1>
-        @if (app('router')->has('chrono.contract-preview'))
-            <a class="btn btn-outline-secondary" href="contract_time_preview.php">{{ $copy['title'] }}</a>
-        @endif
+        <div class="d-flex align-items-center gap-2">
+            @if (app('router')->has('chrono.contract-preview'))
+                <a class="btn btn-outline-secondary" href="contract_time_preview.php">{{ $copy['title'] }}</a>
+            @endif
+            <x-chrono-page-art name="time" />
+        </div>
     </header>
     @if ($admin)
         <form method="get" action="contract_account.php" class="row align-items-end g-3 mb-4">
@@ -38,13 +41,16 @@
     <section class="card mb-4">
         <div class="card-header"><h2 class="card-title">{{ $account['subject']['username'] }}</h2></div>
         <div class="card-body">
-            @if ($terms !== null)
+            @if (!$admin && $terms !== null)
                 <dl class="row mb-3">
                     @foreach (['employed_from' => 'from', 'employed_through' => 'through', 'opening_on' => 'opening_on', 'opening_minutes' => 'opening'] as $key => $label)
                         <div class="col-6 col-lg-3"><dt>{{ $copy[$label] }}</dt><dd>{{ $key === 'opening_minutes' ? $duration($terms[$key]) : ($terms[$key] ?? '—') }}</dd></div>
                     @endforeach
                 </dl>
-                @if ($account['subject']['id'] === $account['id'] && app('router')->has('chrono.contract-preview'))
+            @elseif (!$admin)
+                <p class="mb-0">{{ $copy['terms_missing'] }}</p>
+            @endif
+            @if ($terms !== null && $account['subject']['id'] === $account['id'] && app('router')->has('chrono.contract-preview'))
                     <form method="post" action="contract_time_preview.php">
                         @csrf
                         @if ($account['ledger'] !== null)
@@ -54,28 +60,24 @@
                             <button class="btn btn-outline-primary" type="submit" name="use_opening" value="1">{{ $copy['opening_preview'] }}</button>
                         @endif
                     </form>
-                @endif
-            @else
-                <p>{{ $copy['terms_missing'] }}</p>
             @endif
             @if ($admin)
-                <form method="post" action="contract_account.php" class="row g-3 mt-2">
+                <form method="post" action="contract_account.php" class="row g-3">
                     @csrf
                     <input type="hidden" name="user_id" value="{{ $account['subject']['id'] }}">
                     <input type="hidden" name="revision" value="{{ $terms['revision'] ?? 0 }}">
                     <input type="hidden" name="command_id" value="{{ bin2hex(random_bytes(16)) }}">
                     @foreach (['employed_from' => 'from', 'employed_through' => 'through', 'opening_on' => 'opening_on'] as $key => $label)
                         <div class="col-sm-6 col-lg-3">
-                            <label class="form-label" for="terms-{{ $key }}">{{ $copy[$label] }}</label>
+                            <label class="form-label" for="terms-{{ $key }}">{{ $copy[$label] }} @if ($key === 'employed_through')<span class="text-secondary">({{ $copy['optional'] }})</span>@endif</label>
                             <input class="form-control" type="date" id="terms-{{ $key }}" name="{{ $key }}" value="{{ $terms[$key] ?? '' }}" @required($key !== 'employed_through')>
                         </div>
                     @endforeach
                     <div class="col-sm-6 col-lg-3">
-                        <label class="form-label" for="terms-opening">{{ $copy['opening'] }}</label>
+                        <label class="form-label" for="terms-opening">{{ $copy['opening'] }} <span class="text-secondary">(hh:mm)</span></label>
                         <input class="form-control" type="text" id="terms-opening" name="opening" value="{{ $terms === null ? '' : $duration($terms['opening_minutes']) }}" placeholder="00:00" maxlength="10" required>
                     </div>
                     <div class="col-12">
-                        <p class="form-hint">{{ $copy['opening_day_hint'] }}</p>
                         <label class="form-label" for="terms-reason">{{ $copy['reason'] }}</label>
                         <input class="form-control" id="terms-reason" name="reason" minlength="5" maxlength="1000" required>
                     </div>
@@ -88,7 +90,7 @@
         <section class="card mb-4">
             <div class="card-header"><h2 class="card-title">{{ $copy['terms_history'] }}</h2></div>
             <div class="table-responsive">
-                <table class="table table-vcenter mb-0">
+                <table class="table table-vcenter mb-0 chrono-data-table">
                     <thead><tr>@foreach (['recorded_at', 'from', 'through', 'opening_on', 'opening', 'reason', ...($admin ? ['editor'] : [])] as $key)<th scope="col">{{ $copy[$key] }}</th>@endforeach</tr></thead>
                     <tbody>
                         @foreach ($account['history']['entries'] as $entry)
@@ -114,5 +116,5 @@
     @if ($account['ledger'] !== null)
         @include('chrono.partials.contract-balance-entries')
     @endif
-</div>
+</main>
 @endsection

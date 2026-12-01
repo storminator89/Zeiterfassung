@@ -2,7 +2,7 @@
 
 @section('content')
 <main class="container mx-auto px-4 py-8 chrono-page chrono-today">
-    <header class="chrono-today-heading"><div><h1>Heute</h1></div><img src="assets/illustrations/time-ledger.png" alt="" width="104" height="88"></header>
+    <header class="chrono-today-heading"><h1>Heute</h1></header>
     <div class="chrono-clock-layout chrono-today-workspace">
         <div class="min-w-0 chrono-clock-main">
             <section class="card bg-base-100 shadow-xl">
@@ -10,7 +10,7 @@
 
                     <header class="flex items-center gap-2">
                         <span class="chrono-clock-label"><x-chrono-icon name="clock" size="20" /> Zeiterfassung</span>
-                        <x-chrono-help label="Arbeitszeit und Pausen"><p>Buchungen verwenden die Serverzeit. Pausen werden mit Beginn und Ende erfasst; es wird keine Mindestpause automatisch abgezogen.</p></x-chrono-help>
+                        <x-chrono-help label="Arbeitszeit und Pausen"><p>Buchungen verwenden Serverzeit und tatsächlich erfasste Pausen.</p></x-chrono-help>
                     </header>
                     <div id="status" data-attendance-status class="text-2xl font-bold" role="status">{{ $page->statusLabel() }}</div>
                     <img class="chrono-clock-illustration" data-live-session-image src="assets/illustrations/{{ ['working'=>'focus-work.png','paused'=>'calm-break.png','absent'=>'day-complete.png'][$page->state] }}" alt="" width="160" height="130">
@@ -42,7 +42,7 @@
         <aside class="min-w-0 chrono-balance-strip" aria-label="Tag und Zeitkonto">
             <section class="chrono-today-account">
                 <div class="card-body p-4 sm:p-6">
-                    <header class="chrono-account-heading"><span class="chrono-account-symbol"><x-chrono-icon name="clock" size="20" /></span><span>Dein Tag</span><x-chrono-help label="Berechnung des Saldos"><p>{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p><p>Auch für den heutigen gebuchten Tag wird bereits das ganze Tagessoll abgezogen. Der Wert ist kein laufender Tagesfortschritt.</p><p>{{ $page->currentMonthName }}: {{ $page->workingDaysThisMonth }} Arbeitstage.</p></x-chrono-help></header>
+                    <header class="chrono-account-heading"><span class="chrono-account-symbol"><x-chrono-icon name="clock" size="20" /></span><span>Dein Tag</span><x-chrono-help label="Berechnung des Saldos"><p>{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p><p>Heute zählt das volle Tagessoll.</p><p>{{ $page->currentMonthName }}: {{ $page->workingDaysThisMonth }} Arbeitstage.</p></x-chrono-help></header>
                     <section class="chrono-today-progress" aria-label="Tagesfortschritt" data-today-progress>
                         <span class="chrono-account-caption" data-today-label>Heute gearbeitet</span>
                         <strong class="chrono-account-value" data-today-value>—</strong>
@@ -67,7 +67,7 @@
     @if ($page->interactions->home)
     <section id="timeRecordsContainer" class="mt-8" aria-label="Erfasste Arbeitszeiten"><p role="status">Arbeitszeiten werden geladen …</p></section>
     @else
-    <section class="mt-8" aria-label="Erfasste Arbeitszeiten"><p role="status">Die bestehende Arbeitszeittabelle wird erst nach Freigabe des authentifizierten Laravel-HTML-Fragments verbunden. Hier wird noch nichts geladen.</p></section>
+    <section class="mt-8" aria-label="Erfasste Arbeitszeiten"><p role="status">Arbeitszeitliste in diesem Profil nicht verfügbar.</p></section>
     @endif
 <div class="chrono-tools">
                     @if ($page->holidaysThisWeek !== [])<details class="chrono-holiday-note"><summary>{{ $page->copy->text('HOLIDAYS_THIS_WEEK') }}</summary><div>@foreach ($page->holidaysThisWeek as $holiday)<p class="text-sm">{{ $holiday['date'] }} {{ $holiday['name'] }}</p>@endforeach</div></details>@endif
@@ -88,7 +88,7 @@
 
                             <p id="absence-message" class="text-sm" role="status" aria-live="polite"></p>
                             <footer class="chrono-dialog-footer">
-                                <x-chrono-help label="Abwesenheiten und Feiertage"><p>Urlaub und Krankheit erhalten die Sollminuten Ihres Arbeitszeitmodells. Freie Tage und hinterlegte Feiertage werden ausgelassen. Gutschriften sind keine gestempelten Arbeitszeiten.</p>@if($vacationAvailable)<p>{{ $vacationCopy->text('home_note') }} <a href="vacation.php">{{ $vacationCopy->text('open') }}</a></p>@endif @if($page->interactions->dashboard)<p><a href="dashboard.php?holiday_inventory=1#holiday-inventory" target="_blank" rel="noopener noreferrer">{{ $page->copy->text('HOLIDAY_INVENTORY_ABSENCE_LINK') }}</a></p>@endif</x-chrono-help>
+                                <x-chrono-help label="Abwesenheiten und Feiertage"><p>Gutschrift nach Tagessoll. Freie Tage und Feiertage bleiben frei.</p>@if($vacationAvailable)<p>{{ $vacationCopy->text('home_note') }} <a href="vacation.php">{{ $vacationCopy->text('open') }}</a></p>@endif @if($page->interactions->dashboard)<p><a href="dashboard.php?holiday_inventory=1#holiday-inventory" target="_blank" rel="noopener noreferrer">{{ $page->copy->text('HOLIDAY_INVENTORY_ABSENCE_LINK') }}</a></p>@endif</x-chrono-help>
                                 <a href="attendance.php" data-close-home-dialog class="btn btn-outline-secondary">Abbrechen</a>
                                 <button type="submit" class="btn btn-primary">{{ $vacationAvailable ? 'Krankheit melden' : 'Abwesenheit erfassen' }}</button>
                             </footer>

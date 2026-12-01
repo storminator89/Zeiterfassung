@@ -73,7 +73,7 @@ Alle Pfade beginnen exakt mit `/api.php`. Aktuelle Header: `Access-Control-Allow
 
 Exakte HMAC-Nachricht aus `lib/terminal.php`: `"terminal-v1\n{id}\n{timestamp}\n{nonce}\n{rawBody}"`, Header `X-Terminal-ID`, `X-Terminal-Time`, `X-Terminal-Nonce`, `X-Terminal-Signature`. Zeitfenster ±90 Sekunden, Nonce 32 kleine Hexzeichen, Nonceablauf +180 Sekunden; Schlüssel aus Geräte-ID/Generation und `terminal-devices.key`. **Methode und Pfad sind im aktuellen HMAC-Input nicht enthalten**; keine stärkere Bindung behaupten oder still ergänzen. Laravel muss rohe Bytes vor JSON-Neuserialisierung erhalten. Neue HTTP-Middleware darf keine Cookie-/CSRF-Anmeldung erzwingen.
 
-Python-Agent/Kiosk ist eine **andere, lokale Vertrauensgrenze**, nicht zum Laravel-Webroot umzuziehen: lokales `GET /`, `/kiosk.js`, `/kiosk.css`, `POST /identify`, `/event`, `/reset` mit vorhandenem Host-/Origin-/Browsertoken-Schutz; Agent sendet zentral weiterhin ausschließlich `/terminal_api.php`. Pairing, lokaler Gerätedatenträger und Hardwarepilot unverändert getrennt. Kein tatsächlicher NFC-/Hardwaretest in diesem Paket.
+Python-Agent/Kiosk ist eine **andere, lokale Vertrauensgrenze**, nicht zum Laravel-Webroot umzuziehen: lokales `GET /`, `/kiosk.js`, `/kiosk.css`, `/kiosk-background.webp`, `POST /identify`, `/event`, `/reset` mit vorhandenem Host-/Origin-/Browsertoken-Schutz; Agent sendet zentral weiterhin ausschließlich `/terminal_api.php`. Pairing, lokaler Gerätedatenträger und Hardwarepilot unverändert getrennt. Kein tatsächlicher NFC-/Hardwaretest in diesem Paket.
 
 ## LDAP-Einstiege und Geheimnisformat
 

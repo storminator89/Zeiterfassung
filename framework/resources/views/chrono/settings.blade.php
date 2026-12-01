@@ -6,7 +6,7 @@
 <main class="container mx-auto px-4 py-8 chrono-settings chrono-form-panel">
     <div class="card bg-base-100 shadow-xl">
         <div class="card-body">
-            <h1 class="card-title mb-4"><x-chrono-icon name="user" size="24" /> {{ $page->copy->text('SETTINGS_TITLE') }}</h1>
+            <header class="chrono-page-intro chrono-page-banner"><h1 class="page-title">{{ $page->copy->text('SETTINGS_TITLE') }}</h1><x-chrono-page-art name="settings" /></header>
 
             @if ($settings->error)
                 <div class="alert alert-error shadow-lg mb-4">
@@ -56,7 +56,7 @@
                                 <span class="label-text">Früherer Überstundenübertrag (Stunden)</span>
                             </label>
                             <input type="number" step="any" id="ueberstunden" name="ueberstunden" value="{{ $settings->carryInHours }}" class="input input-bordered w-full form-control" aria-describedby="carry-in-contract">
-                            <x-chrono-help><p id="carry-in-contract" class="text-sm opacity-70 mt-2">Nur Ihr eigener früherer Überstunden-Übertrag. Positive und negative endliche Zahlen mit Dezimalpunkt und optionalem Exponent sind zulässig; keine Leerzeichen oder Dezimalkommas. Ungültige, zu kleine oder nicht darstellbare Werte werden abgelehnt, nicht gerundet. Das vorhandene REAL-Datenformat bleibt eine binäre Näherung; die bestehende Historie ist kein verlustfreies Dezimaljournal. Bei einem Fehler kann die zuvor gewählte Sprache bereits übernommen sein.</p></x-chrono-help>
+                            <x-chrono-help><p id="carry-in-contract" class="text-sm opacity-70 mt-2">Eigener Übertrag in Stunden als Dezimalzahl, z. B. −2.5.</p></x-chrono-help>
                         </div>
                     @endif
 
@@ -116,7 +116,7 @@
                             <x-chrono-help><p class="mb-4">{{ $page->copy->text('SETTINGS_BACKUP_SNAPSHOT_DESCRIPTION') }}</p></x-chrono-help>
                             @if (\Illuminate\Support\Facades\Route::has('chrono.database-snapshot'))
                                 <a href="download.php" class="btn btn-outline-secondary" aria-describedby="snapshot-sensitive">{{ $page->copy->text('SETTINGS_BACKUP_SNAPSHOT_DOWNLOAD') }}</a>
-                                <x-chrono-help><p id="snapshot-sensitive" class="text-sm opacity-70 mt-2">Der vollständige Datenbank-Snapshot enthält sensible Konto- und Personaldaten. Externe Schlüssel, Anwendungscode und Betriebskonfiguration sind nicht enthalten.</p></x-chrono-help>
+                                <x-chrono-help><p id="snapshot-sensitive" class="text-sm opacity-70 mt-2">Datenbanksnapshot mit Personaldaten. Vertraulich ablegen.</p></x-chrono-help>
                             @else
                                 <button type="button" class="btn btn-outline-secondary" disabled aria-describedby="snapshot-hold">{{ $page->copy->text('SETTINGS_BACKUP_SNAPSHOT_DOWNLOAD') }}</button>
                                 <p id="snapshot-hold" class="text-sm opacity-70 mt-2">Hier nicht verfügbar.</p>

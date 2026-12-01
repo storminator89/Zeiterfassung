@@ -183,7 +183,7 @@ def verify():
     bob.get(review+'&preview='+bob_request, status=403)
     assert leave_credits(alice) == [], 'Pending leave already credited'
     proposal = bob.get(alice_preview)
-    assert 'Nach Freigabe unterschreitet das Team' in proposal
+    assert 'Nach Freigabe unter Mindestbesetzung' in proposal
     assert re.search(r'<td>'+VACATION_DATE.isoformat()+r'</td><td>3</td><td>2</td><td>3</td>', proposal), 'Expected availability 3→2 at minimum 3'
     assert '06:00 h' in proposal, 'Six-hour part-time credit missing from preview'
     bob.post(review, {'action': 'approve', 'request_id': alice_request, 'revision': '1',
@@ -235,7 +235,7 @@ def verify_contract_preview(alice, bob):
     assert 'Saldo aus Buchungen' in dashboard and 'href="contract_time_preview.php"' in dashboard
     with alice.opener.open(BASE + path, timeout=30) as response:
         assert 'no-store' in response.headers['Cache-Control']
-        assert 'Vertragszeitkonto als Vorschau' in response.read().decode()
+        assert 'Vertragszeitkonto</h1>' in response.read().decode()
     form = {'month': '2026-01', 'employed_from': '2026-01-19', 'employed_through': '2026-01-19',
             'opening': '-02:15'}
     alice.post(path, {**form, '_token': 'invalid'}, status=403)
