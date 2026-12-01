@@ -13,14 +13,13 @@
                     @if ($terms['employed_through'] !== null) max="{{ $terms['employed_through'] }}" @endif required>
             </div>
             <div class="col-sm-6 col-lg-3">
-                <label class="form-label" for="balance-delta">{{ $copy['balance_adjustment'] }}</label>
+                <label class="form-label" for="balance-delta">{{ $copy['balance_adjustment'] }} <span class="text-secondary">(±hh:mm)</span></label>
                 <input class="form-control" type="text" id="balance-delta" name="delta" placeholder="+01:30" maxlength="10" required>
             </div>
             <div class="col-lg-6">
                 <label class="form-label" for="balance-reason">{{ $copy['reason'] }}</label>
                 <input class="form-control" type="text" id="balance-reason" name="reason" minlength="5" maxlength="1000" required>
             </div>
-            <p class="form-hint mb-0">{{ $copy['balance_hint'] }}</p>
             <div class="col-12"><button class="btn btn-primary" type="submit">{{ $copy['save_balance_entry'] }}</button></div>
         </form>
     @endif

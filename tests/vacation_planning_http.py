@@ -235,7 +235,7 @@ def verify_contract_preview(alice, bob):
     assert 'Saldo aus Buchungen' in dashboard and 'href="contract_time_preview.php"' in dashboard
     with alice.opener.open(BASE + path, timeout=30) as response:
         assert 'no-store' in response.headers['Cache-Control']
-        assert 'Vertragszeitkonto als Vorschau' in response.read().decode()
+        assert 'Vertragszeitkonto</h1>' in response.read().decode()
     form = {'month': '2026-01', 'employed_from': '2026-01-19', 'employed_through': '2026-01-19',
             'opening': '-02:15'}
     alice.post(path, {**form, '_token': 'invalid'}, status=403)
