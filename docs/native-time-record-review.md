@@ -135,3 +135,92 @@ Der vorhandene native Bootstrap kann weiterhin seine bisherigen Nebenwirkungen
 haben; dieser Slice führt keinen Import oder Writer ein und attestiert keine
 global schreibfreie Seite. Kein vollständiger Diagnostik-, Reparatur- oder
 Migrationsabschluss, kein neuer Dienst und kein Deployment.
+
+## #55-Nachtrag: lesbar ist nicht durch das Altzeitformat geprüft
+
+Mainbasis `79a31ae9d6cde340598a70bd65691273a41424ad`, Baum
+`49d9a54ecf9f79c722e5d39be8967e2639c27e03`. Die unveränderte strenge
+Altzeitdiagnose meldet etwa für Sekundenbruchteile, benannte Zeitzonen oder
+numerische Offsets ohne Doppelpunkt `unsupported_timestamp_shape`. Einige
+solche absoluten Zeiten sind durch den bestehenden Laufzeitparser dennoch
+lesbar. Bisher fand die eigene Prüfliste diese sonst gültigen Zeilen nicht.
+
+Derselbe vorhandene Feld-/Kategoriekanal übernimmt jetzt diese Kategorie **nur
+bei tatsächlich laufzeitlesbarem Feld**. Ein fester Format-Prüfhinweis benennt
+Start oder Ende in derselben Zeile; beide Felder ergeben weiterhin nur einen
+Listentreffer. Er behauptet weder Ungültigkeit noch eine bestimmte historische
+Zeitzone und liefert keinen Ersatzwert. Nicht lesbare Werte behalten die
+bisherige Ungültig-Anzeige ohne zusätzlichen Formattext; NULL-/Leer-Enden
+bleiben offen. Der bisherige DST-Meldungstext bleibt unverändert.
+
+Die bestehende Auswahl findet diese Zeilen vor Count und Zehner-Pagination im
+vollständigen bereits berechtigten eigenen Kontext. Native und Laravel nutzen
+denselben unveränderten Diagnosekern und Runtimeparser. Kein neuer DTOkanal,
+Filter, Dialog, eigener Parser, SQLread oder zusätzlicher Listenmodus. Dauer,
+Tagessummen, Konflikt-/Exportblocker, Grenzen und Originale bleiben unverändert.
+Manuelle Prüfung erfolgt weiter über den vorhandenen Korrektur-/Stornolink mit
+Vier-Augen-Freigabe; es wird nicht automatisch normalisiert oder repariert.
+
+**Abgrenzung:** Dies ist kein Abwesenheit/Abwesenheit-Überschneidungshinweis.
+Kein Code/Delta des nicht freigegebenen PR #352 wird übernommen. Der vorhandene
+Arbeit/Arbeit-Helfer sowie bisherige Arbeitszeit-/Abwesenheitskonflikte bleiben
+unverändert. Keine #57-Reconciliation oder andere gehaltene Operation.
+
+Grober synthetischer Journey unter PHP8.5.12/Laravel13.38.0: 32 erfundene
+Zeilen, davon31 eigene;16 neu auffindbare Formatzeilen plus9 unveränderte alte
+Prüfzeilen. Tatsächlicher gemeinsamer Helfer, unveränderter Controller mit
+Fakeport für bereits berechtigte eigene Zeilen, DTO, kompilierte tatsächliche
+Bladeansicht in DE/EN/ZH (9 Seiten) und exakt extrahierter nativer Zeilenrenderer.
+Baseline-Lücke, Start/Ende/beide, offene Marker, bekannte valide/DST/ungültige
+Werte, bestehende Konflikte, exakte große ID, vollständige Reihenfolge/Counts,
+Seitengrenze, volle Tagesberechnung, Escaping, übergroße Seite/ungültiger Query,
+Originalarrays und Session/Zeitzone geprüft. Native Ausgabe ohne neuen Befund
+bytegleich; bei Befund ergibt Entfernen nur des neuen Spans exakt alte Ausgabe.
+Keine neue Repositorytestsuite und kein manueller CI-Start.
+
+Grenzen: keine App-/Bootstrap-/SQL-/Zulassungs-/Auth-/CSRF-/HTTP-/Browser-/Sicht-/
+Runtime-/Produktions-/Mehrworker-/Lastabnahme; keine echte DB, Konten, Credentials,
+Schlüssel, Server, Konfiguration oder Deployment. Keine vollständige Diagnose,
+Mapping-/Reparatur-/Migrationsabnahme. #55 bleibt ausdrücklich partiell/offen.
+
+## #55-Nachtrag: strenger Ungültigbefund trotz Laufzeitlesbarkeit
+
+Auf Main `cbf3c06971f4d381637b4c85fbafaa0a6b67a1ea`, Baum
+`8923740804ce0072ca79f4b5ea5a084b5807a30d`, bleibt ein zweiter nachweisbarer
+Unterschied zwischen Laufzeitparser und vorhandener strenger Altzeitdiagnose:
+PHP8.5.12 liest zum Beispiel `+24:00`-Offsets und Jahr0000 ohne Parserwarnung;
+die unveränderte strenge Diagnose liefert dafür `invalid_timestamp`. Bisher
+fehlten sonst laufzeitgültige Zeilen dieser Art im vorhandenen Prüffilter.
+
+Derselbe bestehende Feld-/Kategoriekanal zeigt nun auch diesen vorhandenen
+Befund **nur bei tatsächlich laufzeitlesbarem Feld**. Ein fester feldbezogener
+Altzeit-Prüfhinweis benennt ausdrücklich das Urteil der strengen Diagnose.
+Er ändert nicht das Ergebnis des Laufzeitparsers, behauptet keinen Ersatzwert
+und bestätigt keine Dauer-/Summe neu. Nicht lesbare Felder behalten ihre alte
+Ungültig-Anzeige ohne zusätzlichen Diagnose-Span; NULL-/Leer-Enden bleiben offen.
+Ein bereits aus anderem Grund ungültiger Datensatz bleibt dies unverändert.
+
+Die vorherigen Format-/DST-Meldungen, eigenen Scopes, vollständige Vorfilterung,
+Zehner-Pagination, Reihenfolge, Tageskontext und Korrektur-/Stornolinks bleiben
+bestehen. Kein neuer Parser, neue Kategorie, SQLread, DTOkanal, Rolle, Writer,
+Berechnungs-/Exportblocker, Schema-/Runtime-/Asset-/CI-Delta. Ein Befund ist kein
+Offset-/Zeitreparaturvorschlag und erteilt keine Freigabe. PR #352 sowie #57
+bleiben vollständig unberührt.
+
+Grober synthetischer Journey PHP8.5.12/Laravel13.38.0:60 erfundene Zeilen,
+58 eigene;18 neu auffindbare Zeilen plus32 alte Prüfzeilen, zusammen50.
+Tatsächlicher Helfer, unveränderter Controller mit bereits berechtigtem Fake-
+Own-Row-Port, DTO, kompilierte tatsächliche Bladeansicht in DE/EN/ZH (15 Seiten)
+und exakt extrahierter nativer Zeilenrenderer. +/-24:00,24:01,Jahr0000,
+Start/Ende/beide/offener Marker, gültige +/-23:59-Grenzen und runtimeverweigerte
+Offset-/Tag-/Sekundenformen, zusätzlich ungültige Pause, bisherige Format-/DST-/
+Ungültig-/Konflikthinweise, große ID, Counts/Sortierung/Paging, volle Tageswerte,
+Escaping, ungültiger Query/übergroße Seite, Arrays/Session/Zeitzone geprüft.
+Ohne neuen Befund ist die Native-Ausgabe bytegleich; Entfernen ausschließlich
+neuer Spans stellt sonst exakt die vorherige Zeile her. Keine neue Testsuite
+oder manueller CI-Start; notwendige Syntax-/Erhaltungsprüfung separat.
+
+Grenzen: keine App-/Bootstrap-/SQL-/Auth-/CSRF-/HTTP-/Browser-/Sicht-/Runtime-/
+Produktions-/Konkurrenz-/Lastabnahme, echten Konten/Credentials/Keys/Datei-DB/
+Server/Konfiguration oder Deployment. Kein vollständiger Bestandscheck, keine
+bestätigte Zeitzuordnung/Reparatur/Migration. #55 bleibt partiell/offen.

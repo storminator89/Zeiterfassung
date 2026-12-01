@@ -1,3 +1,5 @@
+> Aktueller Standard: `./start.sh` mit HTTP im privaten LAN und automatischer neuer Instanzvorbereitung. Siehe [lokaler Standardstart](laravel-default-installation.md). Die folgenden manuellen HTTPS-Operatorabläufe gelten für den optionalen HTTPS-Betrieb; ihre früheren Freigabeschritte sind keine Voraussetzung für den neuen Installer.
+
 # Laravel Docker operator contract — explicit preparation, not activation
 
 The root Dockerfile and root Compose Web service are now the **Laravel standard**;
@@ -106,7 +108,7 @@ boundaries, not a declaration that the UI is usable.
 ### Explicit producer alternatives; unflagged command retains V4
 
 The unflagged operator command above retains the original V4 profile; this is
-not the root standard installer, which selects local browser V5 explicitly. For a separately reviewed
+not the root standard installer, which now selects local browser V7 explicitly. For a separately reviewed
 complete NEW-only V5 source composition, use the following **instead** of that
 command, never both and never on an existing instance:
 
@@ -118,7 +120,7 @@ Record only its exact returned basename. This prepares dormant files, not
 Runtime activation, credentials, migration or source acceptance. A pre-NEW-V5
 image still refuses through its original Runtime hold.
 
-### Local NEW V5 installation with browser-only first registration
+### Local NEW V7 installation with browser-only first registration
 
 For the explicitly selected **local** first-user-Admin policy, the installation
 process uses this single NEW preparation command instead of either command above:
@@ -127,7 +129,7 @@ process uses this single NEW preparation command instead of either command above
 docker compose --env-file "$OPERATOR_CONFIG" -f deploy/laravel/compose.yaml run --rm operator chrono:prepare-fresh --private-parent=/var/lib/chrono-laravel --new-only --local-browser-first-admin
 ```
 
-It prepares the same canonical empty V5 files and a bound nonsecret
+It prepares canonical empty vacation-workflow V7 files and a bound nonsecret
 `local-first-user-setup.json` policy. No account, password, token, key or server is
 created. It cannot target/reopen an existing installation; do not add this file
 by hand. The application user has **no terminal or token step**: after the normal
@@ -136,7 +138,7 @@ the existing first-setup card. The first successful registration becomes Admin.
 See [browser first-user setup](browser-first-user-admin.md) for the local-network
 risk and the exact boundary; local reachability does not prove personal identity.
 
-Before Web setup on an admitted NEW V5 source, explicitly set
+Before Web setup on an admitted NEW V5/V7 generation-bound source, explicitly set
 `CHRONO_LARAVEL_SHARED_LOGIN_BUDGET_ENABLED=true` in the private **operator
 configuration**, and keep it true afterwards. V5 requires the existing shared
 budget even with API off. Web Compose passes this existing boolean selection;
@@ -390,3 +392,70 @@ Primary references: [Laravel deployment/public entry point](https://laravel.com/
 [Composer release hashes](https://getcomposer.org/download/),
 [Compose profiles](https://docs.docker.com/compose/how-tos/profiles/),
 [Apache request-read timeouts](https://httpd.apache.org/docs/2.4/mod/mod_reqtimeout.html).
+
+### Existing standard V5 vacation-workflow upgrade
+
+New browser-first-user installs now prepare V7. Existing closed V5 instances are
+not reinstalled or silently disabled: the explicit same-cohort offline
+`chrono:vacation-workflow-v7` command preserves users, policy, keys and bookings,
+then rebinds the known admission metadata. See the maintenance prerequisites,
+channel metadata and interrupted-handoff boundaries in
+[vacation-requests-standard.md](vacation-requests-standard.md). No deployment,
+key rotation, arbitrary restore or Native-data cutover is implied.
+
+### Feiertage über die Verwaltung laden
+
+Unter **Verwaltung → System → Feiertage** das Jahr wählen und **Feiertage laden**
+öffnen. Die Anwendung lädt ausschließlich die öffentliche Baden-Württemberg-Antwort
+von `feiertage-api.de` und zeigt neue, vorhandene oder abweichende Termine an.
+Es müssen keine JSON-Daten kopiert werden. Erst **Für Baden-Württemberg übernehmen**
+und **Feiertage übernehmen** ergänzen fehlende landesweite Feiertage. Vorhandene
+Einträge werden nicht ersetzt; Konflikte verhindern die Übernahme. Bereits erfasste
+Abwesenheitsgutschriften werden nicht neu berechnet. Eine Vorschau gilt zehn Minuten
+und nur für die angemeldete Sitzung; nach Ablauf erneut laden. Bei unerreichbarer
+Quelle bleiben Kalender und Buchungen unverändert.
+
+Die Geräteverwaltung unter **Praxis-Terminals** trennt Geräte, persönliche Zugänge
+und Standorte in drei Ansichten. Der Modulschalter bleibt unabhängig davon erreichbar.
+
+Entwicklertest: `tests/holiday_automatic_source.php` prüft die begrenzte feste Quelle
+ohne Netzwerk. `tests/holiday_automatic_journey.py` schreibt ausschließlich in die
+separate synthetische Installation auf `127.0.0.1:18084`; sie erwartet einen noch
+leeren Feiertagsbestand für 2028 und darf nicht gegen echte Nutzerdaten laufen.
+
+### Docker-Build bei lokalen DNS-Problemen
+
+Wenn Paketquellen im Docker-Build nicht aufgelöst werden, obwohl der Host sie
+auflösen kann, lässt sich auf Linux explizit das Host-Netzwerk verwenden:
+
+```sh
+CHRONO_BUILD_NETWORK=host ./start.sh
+```
+
+Standard bleibt das isolierte Docker-Build-Netzwerk (`default`). Die Auswahl gilt
+nur für den Build; die Web-Portbindung und Laufzeitfreigaben ändern sich nicht.
+
+### Lokaler Neustart bei geänderter Gerätekennung
+
+`./start.sh` stoppt den einzelnen Web-Container des lokalen Standardprofils und
+prüft bei abgeschlossener Einrichtung die gebundene Dateisystemidentität.
+Bleiben Pfad, Inode, Eigentümer, Rechte und Schlüsselprüfsummen gleich, wird eine
+geänderte Gerätekennung nach einer vollständigen geprüften privaten Sicherung
+neu gebunden. Datenbank und Schlüsselbytes bleiben unverändert. Anschließend
+muss die vollständige Datenbankzulassung bestehen, bevor Web wieder startet.
+
+Die Sicherung liegt im privaten Elternordner unter `device-rebind-backup-*`.
+Bei einer unterbrochenen Umstellung sperrt `device-rebind.pending` den Webstart;
+dann Sicherung und Zustand prüfen, statt die Sperre zu löschen oder erneut zu
+starten. Geänderte Inodes, unbekannte Metadaten, LDAP-Zulassungen und laufende
+Upgrade-Verfahren werden nicht automatisch übernommen. Der Ablauf gilt für den
+lokalen Einzelcontainer ohne weitere Datenbankverbraucher; ein automatischer
+Betriebssystem-Startdienst wird dadurch nicht eingerichtet.
+
+`start.sh` leert nach dem erfolgreichen Containerstart den privaten Blade-Cache.
+So bleiben nach Image-Updates keine alten Ansichten wegen erhaltener Dateizeiten
+aktiv. Bei einem manuellen Compose-Update ebenfalls ausführen:
+
+```sh
+docker compose --env-file /absoluter/privater/pfad/local.env -f compose.yaml exec -T web php artisan view:clear
+```

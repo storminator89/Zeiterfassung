@@ -7,7 +7,12 @@ use App\Chrono\ApiTimeEntriesQuery;
 use App\Chrono\AttendanceWorkflowStatus;
 use App\Chrono\ChronoReads;
 use App\Chrono\OwnApiCorrectionStatusReads;
+use App\Chrono\OwnApiCorrectionRequestStatusReads;
+use App\Chrono\OwnApiCorrectionRecordStatusReads;
+use App\Chrono\OwnApiCorrectionCursorStatusReads;
 use App\Chrono\OwnApiWorkModelReads;
+use App\Chrono\OwnApiWorkModelVersionsReads;
+use App\Chrono\OwnApiTimeEntryKindReads;
 use AttendanceError;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Http\Request;
@@ -62,13 +67,46 @@ final class LegacyApiReadController
         } catch (\InvalidArgumentException $error) {
             return LegacyApiResponse::json(['success' => false, 'message' => $error->getMessage()], 400);
         }
-        if (! $this->reads instanceof OwnApiCorrectionStatusReads) {
+        $requestId = $page['request_id'] ?? null;
+        $recordId = $page['record_id'] ?? null;
+        $beforeId = $page['before'] ?? null;
+        if (! $this->reads instanceof OwnApiCorrectionStatusReads
+            || ($beforeId !== null && ! $this->reads instanceof OwnApiCorrectionCursorStatusReads)
+            || ($beforeId === null && $recordId !== null && ! $this->reads instanceof OwnApiCorrectionRecordStatusReads)
+            || ($beforeId === null && $recordId === null && $requestId !== null && ! $this->reads instanceof OwnApiCorrectionRequestStatusReads)) {
             return LegacyApiResponse::json(['success' => false, 'message' => 'Correction status unavailable.'], 503);
         }
         try {
-            return LegacyApiResponse::json($this->reads->ownApiCorrectionStatus($page['status'], $page['limit'], $page['offset']));
+            if ($beforeId !== null) {
+                return LegacyApiResponse::json($this->reads->ownApiCorrectionCursorStatus($beforeId, $requestId, $recordId, $page['status'], $page['limit'], $page['offset']));
+            }
+            if ($recordId !== null) {
+                return LegacyApiResponse::json($this->reads->ownApiCorrectionRecordStatus($recordId, $requestId, $page['status'], $page['limit'], $page['offset']));
+            }
+            return LegacyApiResponse::json($requestId === null
+                ? $this->reads->ownApiCorrectionStatus($page['status'], $page['limit'], $page['offset'])
+                : $this->reads->ownApiCorrectionRequestStatus($requestId, $page['status'], $page['limit'], $page['offset']));
         } catch (Throwable) {
             return LegacyApiResponse::json(['success' => false, 'message' => 'Correction status unavailable.'], 503);
+        }
+    }
+
+    public function workModelVersions(Request $request): Response
+    {
+        parse_str($request->server('QUERY_STRING', ''), $query);
+        require_once dirname(__DIR__, 5).'/lib/api_work_model.php';
+        try {
+            $page = \api_work_model_versions_query($query);
+        } catch (\InvalidArgumentException $error) {
+            return LegacyApiResponse::json(['success' => false, 'message' => $error->getMessage()], 400);
+        }
+        if (! $this->reads instanceof OwnApiWorkModelVersionsReads) {
+            return LegacyApiResponse::json(['success' => false, 'message' => 'Work-model versions unavailable.'], 503);
+        }
+        try {
+            return LegacyApiResponse::json($this->reads->ownApiWorkModelVersions($page['limit'], $page['offset']));
+        } catch (Throwable) {
+            return LegacyApiResponse::json(['success' => false, 'message' => 'Work-model versions unavailable.'], 503);
         }
     }
 
@@ -111,13 +149,24 @@ final class LegacyApiReadController
                 return LegacyApiResponse::json(['success' => false, 'message' => 'Invalid '.$field.' format. Use YYYY-MM-DD'], 400);
             }
         }
+        require_once dirname(__DIR__, 5).'/lib/api_time_entry_kind.php';
+        try {
+            $entryKind = \api_time_entry_kind_query((string) $request->server('QUERY_STRING', ''));
+        } catch (\InvalidArgumentException $error) {
+            return LegacyApiResponse::json(['success' => false, 'message' => $error->getMessage()], 400);
+        }
+        if ($entryKind !== null && ! $this->reads instanceof OwnApiTimeEntryKindReads) {
+            return LegacyApiResponse::json(['success' => false, 'message' => 'Time-entry kind filtering unavailable.'], 503);
+        }
         $input = new ApiTimeEntriesQuery(
             $query['start_date'] ?? null, $query['end_date'] ?? null,
             $pagination['limit'], $pagination['offset'],
             $pagination['limit'], $pagination['offset'],
         );
         try {
-            return LegacyApiResponse::json($this->reads->apiTimeEntries($input));
+            return LegacyApiResponse::json($entryKind === null
+                ? $this->reads->apiTimeEntries($input)
+                : $this->reads->ownApiTimeEntriesByKind($input, $entryKind));
         } catch (Throwable) {
             // Unexpected read failures retain JSON 500, never a paginator/422.
             return LegacyApiResponse::json(['success' => false, 'message' => 'Internal server error'], 500);

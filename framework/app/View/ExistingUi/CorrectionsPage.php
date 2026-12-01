@@ -29,6 +29,13 @@ final readonly class CorrectionsPage
         public array $reviewDraft = [],
         public array $metadataDraft = [],
         public bool $metadataEnabled = false,
+        public array $withdrawalDraft = [],
+        public string $requestLookupValue = '',
+        public bool $requestLookupInvalid = false,
+        public bool $requestLookupUnavailable = false,
+        public bool $ownRequestsOnly = false,
+        public bool $ownRequestsInvalid = false,
+        public bool $ownRequestsUnavailable = false,
     ) {}
 
     /** Display only after a known request rejection; never a command or stored/flash input. */
@@ -47,6 +54,14 @@ final readonly class CorrectionsPage
         return \correction_rejected_review_draft($form);
     }
 
+    /** Same-response reason only; caller must match the fresh own pending row. */
+    public static function rejectedWithdrawalDraft(array $form): array
+    {
+        require_once dirname(__DIR__, 4).'/lib/correction_withdrawal_draft.php';
+
+        return \correction_rejected_withdrawal_draft($form);
+    }
+
     public static function queueUrl(string $status, int $page, array $selection = []): string
     {
         return 'adjustments.php?'.http_build_query(array_merge(['request_status' => $status, 'request_page' => $page], $selection));
@@ -60,5 +75,13 @@ final readonly class CorrectionsPage
     public function pageUrl(int $page): string
     {
         return self::queueUrl($this->requestStatus, $page, $this->queueSelection);
+    }
+
+    public function requestLookupResetUrl(): string
+    {
+        $selection = $this->queueSelection;
+        unset($selection['request_id']);
+
+        return self::queueUrl($this->requestStatus, 1, $selection);
     }
 }

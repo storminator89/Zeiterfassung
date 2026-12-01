@@ -3,9 +3,13 @@
 // Fixed own-local-password UI labels only; no credential input or model.
 return [
     'title' => 'Change your own local password',
-    'contract' => 'Your local account only. The new password must contain 12–72 bytes without control characters; it is not truncated. A confirmed change signs you out and requires a new login. Existing web sessions and API tokens fail their next password-version check. No LDAP/terminal PIN change or account recovery. This form does not save other settings.',
+    'contract' => 'Local account. Changing the password signs you out and revokes web and API sessions.',
     'current' => 'Current password',
     'new' => 'New password (12–72 bytes)',
     'confirm' => 'Confirm new password',
     'submit' => 'Change password and sign out',
+    'sessions_title' => 'End sessions',
+    'sessions_contract' => 'Confirm with your current password to revoke existing web and API sessions.',
+    'sessions_confirm' => 'End all existing web and API sessions.',
+    'sessions_submit' => 'Revoke logins and sign out',
 ];

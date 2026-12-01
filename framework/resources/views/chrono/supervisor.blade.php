@@ -1,158 +1,30 @@
 @extends('chrono.layouts.app')
 
 @section('content')
+<link rel="stylesheet" href="assets/css/supervisor_ui.css?v={{ substr(hash_file('sha256', public_path('assets/css/supervisor_ui.css')), 0, 12) }}">
 {{-- Native supervisor UI only. Route/chrome and existing Chart asset admission remain separate; no executable CDN is added. --}}
-<style>
-        /* Remove the specific background-color from [data-theme="dark"] as it's not needed */
-        .chrono-supervisor {
-            color: hsl(var(--bc));
-        }
 
-        /* Existing styles */
-        .chrono-supervisor .modal-box {
-            width: 90vw;
-            max-width: 70vw;
-            height: 70vh;
-            max-height: 90vh;
-        }
-
-        .chrono-supervisor th {
-            text-align: left !important;
-        }
-
-        /* Card animations */
-        .chrono-supervisor .stats-card {
-            transition: transform 0.2s ease-in-out;
-        }
-
-        .chrono-supervisor .stats-card:hover {
-            transform: translateY(-5px);
-        }
-
-        /* Loading animation */
-        .chrono-supervisor .loading-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 200px;
-        }
-
-        /* Search bar styles */
-        .chrono-supervisor .search-container {
-            margin-bottom: 1rem;
-        }
-
-        .chrono-supervisor .search-input {
-            width: 100%;
-            max-width: 300px;
-        }
-
-        /* Filter badges */
-        .chrono-supervisor .filter-badge {
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .chrono-supervisor .filter-badge:hover {
-            transform: scale(1.05);
-        }
-
-        /* Chart container */
-        .chrono-supervisor .chart-container {
-            position: relative;
-            height: 300px;
-            margin-bottom: 2rem;
-        }
-
-        /* Native utility equivalents: scoped here instead of a remote JS CSS compiler. */
-        .chrono-supervisor .min-h-screen { min-height: 100vh; }
-        .chrono-supervisor .text-4xl { font-size: 2.25rem; line-height: 2.5rem; }
-        .chrono-supervisor .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
-        .chrono-supervisor .mb-8 { margin-bottom: 2rem; }
-        .chrono-supervisor .mb-12 { margin-bottom: 3rem; }
-        .chrono-supervisor .gap-4 { gap: 1rem; }
-        .chrono-supervisor .justify-end { justify-content: flex-end; }
-        .chrono-supervisor .max-w-xs { max-width: 20rem; }
-        .chrono-supervisor .col-span-full { grid-column: 1 / -1; }
-        .chrono-supervisor .space-y-6 > * + * { margin-top: 1.5rem; }
-        .chrono-supervisor .hover\:shadow-2xl:hover { box-shadow: 0 25px 50px -12px rgb(0 0 0 / .25); }
-        .chrono-supervisor .transition-shadow { transition-property: box-shadow; }
-        .chrono-supervisor .duration-300 { transition-duration: 300ms; }
-        .chrono-supervisor .transition-transform { transition-property: transform; }
-        .chrono-supervisor .duration-200 { transition-duration: 200ms; }
-        @media (min-width: 1024px) {
-            .chrono-supervisor .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .chrono-supervisor .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        }
-        @media (min-width: 1280px) {
-            .chrono-supervisor .xl\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-        }
-</style>
-<div class="min-h-screen bg-base-100 chrono-supervisor">
+<div class="chrono-supervisor">
     <div class="container mx-auto px-4 py-8">
-            <h2 class="text-4xl font-bold mb-8 text-center">{{ $supervisor->text('SUPERVISOR_TIMES_TITLE') }}</h2>
+            <header class="chrono-page-intro chrono-page-banner"><h1 class="page-title">Team</h1><x-chrono-page-art name="team" /></header>
 
             @if (in_array($page->role, ['supervisor', 'admin'], true) && isset($supervisor->report['team_status']))
-                <section class="card bg-base-100 shadow-xl mb-8" aria-labelledby="teamStatusTitle">
-                    <div class="card-body">
-                        <h3 id="teamStatusTitle" class="card-title">{{ $supervisor->text('TEAM_STATUS_TITLE') }}</h3>
-                        <p class="text-sm opacity-70">{{ $supervisor->text('TEAM_STATUS_SNAPSHOT_NOTE') }} <time datetime="{{ $supervisor->report['team_status']['loaded_at'] }}">{{ $supervisor->report['team_status']['loaded_at'] }}</time></p>
-                        <div class="overflow-x-auto">
-                            <table class="table table-zebra w-full">
-                                <thead><tr><th>{{ $supervisor->text('TABLE_HEADER_USERNAME') }}</th><th>{{ $supervisor->text('TEAM_STATUS_STATE') }}</th></tr></thead>
-                                <tbody>
-                                    @forelse ($supervisor->report['team_status']['people'] as $person)
-                                        @php
-                                            $stateLabel = match ($person['state']) {
-                                                'working' => 'TEAM_STATUS_WORKING',
-                                                'paused' => 'TEAM_STATUS_PAUSED',
-                                                'absent' => 'TEAM_STATUS_ABSENT',
-                                                default => 'TEAM_STATUS_UNKNOWN',
-                                            };
-                                        @endphp
-                                        <tr><td>{{ $person['username'] }}</td><td><span class="badge badge-outline">{{ $supervisor->text($stateLabel) }}</span></td></tr>
-                                    @empty
-                                        <tr><td colspan="2" class="opacity-70">{{ $supervisor->text('TEAM_STATUS_EMPTY') }}</td></tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-            @endif
+                <section class="card mb-4" aria-labelledby="teamStatusTitle">
+                    <div class="card-header"><h2 id="teamStatusTitle" class="card-title">{{ $supervisor->text('TEAM_STATUS_TITLE') }}</h2><x-chrono-help><p class="text-sm opacity-70">{{ $supervisor->text('TEAM_STATUS_SNAPSHOT_NOTE') }} <time datetime="{{ $supervisor->report['team_status']['loaded_at'] }}">{{ \App\View\ExistingUi\HumanTime::full($supervisor->report['team_status']['loaded_at']) }}</time></p></x-chrono-help></div><div class="card-body">
 
-            @if ($supervisor->absenceWeek !== null)
-                @php
-                    $absenceWeek = $supervisor->absenceWeek;
-                @endphp
-                <section class="card bg-base-100 shadow-xl mb-8" aria-labelledby="teamAbsenceTitle">
-                    <div class="card-body">
-                        <h3 id="teamAbsenceTitle" class="card-title">{{ $supervisor->text('TEAM_ABSENCE_TITLE') }}</h3>
-                        <p class="text-sm opacity-70">{{ $supervisor->text('TEAM_ABSENCE_NOTE') }}</p>
-                        <p class="text-sm">{{ $absenceWeek['from'] }} – {{ $absenceWeek['through'] }} · Europe/Berlin</p>
-                        <form method="get" action="supervisor.php" class="flex flex-wrap gap-4 my-4">
-                            <input type="hidden" name="lang" value="{{ $supervisor->language }}">
-                            <input type="hidden" name="user_search" value="{{ $supervisor->search }}">
-                            <input type="hidden" name="page" value="{{ $supervisor->report['page'] }}">
-                            <div class="form-control"><label for="team-absence-date">{{ $supervisor->text('TEAM_ABSENCE_DATE') }}</label><input class="input input-bordered" type="date" id="team-absence-date" name="team_date" value="{{ $absenceWeek['from'] }}"></div>
-                            <button class="btn btn-primary self-end">{{ $supervisor->text('TEAM_ABSENCE_SHOW') }}</button>
-                        </form>
-                        <nav class="flex flex-wrap gap-3 mb-4" aria-label="{{ $supervisor->text('TEAM_ABSENCE_NAV') }}">
-                            <a class="btn btn-outline" href="{{ $supervisor->absenceWeekUrl($absenceWeek['previous']) }}">{{ $supervisor->text('TEAM_ABSENCE_PREVIOUS') }}</a>
-                            <a class="btn btn-outline" href="{{ $supervisor->absenceWeekUrl($absenceWeek['today']) }}">{{ $supervisor->text('TEAM_ABSENCE_TODAY') }}</a>
-                            <a class="btn btn-outline" href="{{ $supervisor->absenceWeekUrl($absenceWeek['next']) }}">{{ $supervisor->text('TEAM_ABSENCE_NEXT') }}</a>
-                        </nav>
-                        @if ($absenceWeek['incomplete'] || $absenceWeek['truncated'])<p class="alert alert-warning mb-4" role="status">{{ $supervisor->text('TEAM_ABSENCE_INCOMPLETE') }}</p>@endif
-                        <div class="overflow-x-auto"><table class="table table-zebra w-full">
-                            <caption class="text-sm text-left mb-2">{{ $supervisor->text('TEAM_ABSENCE_LEGEND') }}</caption>
-                            <thead><tr><th scope="col">{{ $supervisor->text('TABLE_HEADER_USERNAME') }}</th>@foreach ($absenceWeek['days'] as $day)<th scope="col"><time datetime="{{ $day }}">{{ $day }}</time></th>@endforeach</tr></thead>
-                            <tbody>@forelse ($absenceWeek['people'] as $person)<tr><th scope="row">{{ $person['username'] }}</th>@foreach ($person['days'] as $absent)<td>{{ $absent ? $supervisor->text('TEAM_ABSENCE_MARKER') : '—' }}</td>@endforeach</tr>@empty<tr><td colspan="8">{{ $supervisor->text('TEAM_STATUS_EMPTY') }}</td></tr>@endforelse</tbody>
-                        </table></div>
-                        <p class="text-sm my-3">{{ $supervisor->text('TEAM_ABSENCE_PAGE') }} {{ $absenceWeek['page'] }} / {{ $absenceWeek['pages'] }}</p>
-                        <nav class="flex flex-wrap gap-3" aria-label="{{ $supervisor->text('TEAM_ABSENCE_PEOPLE') }}">
-                            @if ($absenceWeek['page'] > 1)<a class="btn btn-outline" href="{{ $supervisor->absenceWeekUrl($absenceWeek['from'], $absenceWeek['page'] - 1) }}">{{ $supervisor->text('TEAM_ABSENCE_PEOPLE_PREVIOUS') }}</a>@endif
-                            @if ($absenceWeek['page'] < $absenceWeek['pages'])<a class="btn btn-outline" href="{{ $supervisor->absenceWeekUrl($absenceWeek['from'], $absenceWeek['page'] + 1) }}">{{ $supervisor->text('TEAM_ABSENCE_PEOPLE_NEXT') }}</a>@endif
-                        </nav>
+                        <ul class="chrono-team-presence" aria-label="{{ $supervisor->text('TEAM_STATUS_TITLE') }}">
+                            @forelse ($supervisor->report['team_status']['people'] as $person)
+                                @php
+                                    $stateLabel = match ($person['state']) {
+                                        'working' => 'TEAM_STATUS_WORKING', 'paused' => 'TEAM_STATUS_PAUSED',
+                                        'absent' => 'TEAM_STATUS_ABSENT', default => 'TEAM_STATUS_UNKNOWN',
+                                    };
+                                @endphp
+                                <li><span>{{ $person['username'] }}</span><span class="chrono-presence-label" data-presence="{{ $person['state'] }}">{{ $supervisor->text($stateLabel) }}</span></li>
+                            @empty
+                                <li class="text-secondary">{{ $supervisor->text('TEAM_STATUS_EMPTY') }}</li>
+                            @endforelse
+                        </ul>
                     </div>
                 </section>
             @endif
@@ -166,132 +38,75 @@
                         <span>{{ $supervisor->text('NOT_SUPERVISOR_MESSAGE') }}</span>
                     </div>
                 </div>
+            @elseif ($supervisor->periodUnavailable)
+                <div class="alert alert-error mb-4" role="alert">{{ $supervisor->text('SUPERVISOR_PERIOD_UNAVAILABLE') }} <a class="link" href="{{ $supervisor->periodResetUrl() }}">{{ $supervisor->text('SUPERVISOR_PERIOD_CLEAR') }}</a></div>
             @elseif (! $supervisor->report['available'])
+                @if ($supervisor->periodInvalid)<div class="alert alert-error mb-4" role="alert">{{ $supervisor->text('SUPERVISOR_PERIOD_INVALID') }}</div>
+                @elseif ($supervisor->period !== null)<p class="text-sm opacity-70 mb-4">{{ $supervisor->text('SUPERVISOR_PERIOD_NOT_APPLIED') }}</p>@endif
+                @if ($supervisor->period !== null || $supervisor->periodInvalid)<p class="mb-4"><a class="link" href="{{ $supervisor->periodResetUrl() }}">{{ $supervisor->text('SUPERVISOR_PERIOD_CLEAR') }}</a></p>@endif
                 @if ($supervisor->report['absence_conflicts'] !== [])
-                <div class="alert alert-warning mb-4" role="alert"><span><strong>Klärung offen.</strong> Arbeitszeit und ganztägige Abwesenheit überschneiden sich im freigegebenen Berichtsumfang. Diese Auswertung enthält deshalb keine abschließenden Summen. Bitte die betroffenen Originaleinträge in der <a class="link" href="history.php">Historie</a> prüfen und die Korrektur durch die betroffene Person mit anschließender Vier-Augen-Freigabe klären. Die <a class="link" href="index.php">eigene Arbeitszeitliste</a> und <a class="link" href="adjustments.php">Korrekturanträge</a> bleiben verfügbar; es wurden keine Zeiten gelöscht oder gekürzt.</span></div>
+                <div class="alert alert-warning mb-4 d-flex flex-wrap gap-2" role="alert"><strong>Klärung offen.</strong><span>Arbeitszeit und ganztägige Abwesenheit überschneiden sich.</span><a class="alert-link" href="history.php">Verlauf</a><a class="alert-link" href="adjustments.php">Korrekturen</a></div>
                 @else
-                <div class="alert alert-warning mb-4" role="alert"><span><strong>Datenqualität: {{ count($supervisor->report['invalid_records']) }} ungültige Zeiteinträge.</strong> Diese Auswertung enthält deshalb keine abschließenden Summen. Bitte die Originaleinträge in der <a class="link" href="history.php">Historie</a> prüfen und durch die betroffene Person mit anschließender Vier-Augen-Freigabe klären. Die <a class="link" href="index.php">eigene Arbeitszeitliste</a> und <a class="link" href="adjustments.php">Korrekturanträge</a> bleiben verfügbar; es wurden keine Zeiten gelöscht oder gekürzt.</span></div>
+                <div class="alert alert-warning mb-4 d-flex flex-wrap gap-2" role="alert"><strong>{{ count($supervisor->report['invalid_records']) }} ungültige Zeiteinträge.</strong><span>Auswertung offen.</span><a class="alert-link" href="history.php">Verlauf</a><a class="alert-link" href="adjustments.php">Korrekturen</a></div>
                 @endif
             @else
-                <!-- Search and Filter Section -->
-                <div class="mb-6">
-                    <div class="flex flex-wrap gap-4 items-center justify-between">
-                        <div class="search-container">
-                            <input type="text"
-                                id="searchInput"
-                                class="input input-bordered search-input"
-                                placeholder="Suche nach Mitarbeiter...">
-                        </div>
-                        <div class="flex gap-2 flex-wrap">
-                            <span class="badge badge-primary filter-badge" data-filter="all">Alle</span>
-                            <span class="badge badge-secondary filter-badge" data-filter="overtime">Überstunden</span>
-                            <span class="badge badge-warning filter-badge" data-filter="undertime">Minusstunden</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Charts Section -->
-                <div class="mb-8">
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <div class="card bg-base-100 shadow-xl">
-                            <div class="card-body">
-                                <h3 class="card-title">Überstunden Übersicht</h3>
-                                <p class="text-sm opacity-70 mt-2" style="white-space: normal;">{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p>
-                                <div class="chart-container">
-                                    <canvas id="overtimeChart"></canvas>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card bg-base-100 shadow-xl">
-                            <div class="card-body">
-                                <h3 class="card-title">Regelarbeitszeit pro Mitarbeiter</h3>
-                                <div class="chart-container">
-                                    <canvas id="regularHoursChart"></canvas>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Overtime Cards Section -->
-                <div class="mb-12">
-                    <h3 class="text-2xl font-semibold mb-6">
-                        <i class="fas fa-hourglass mr-2"></i>{{ $supervisor->text('TOTAL_OVERTIME_TITLE') }}
-                    </h3>
-                    <p class="text-sm opacity-70 mt-2" style="white-space: normal;">{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="overtimeCards">
-                        @if ($supervisor->report['overtime'] !== [])
-                            @foreach ($supervisor->report['overtime'] as $userId => $data)
-                                <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow duration-300 fade-in stats-card" data-overtime-minutes="{{ $data['overtime_minutes'] }}">
-                                    <div class="card-body">
-                                        <h2 class="card-title text-lg">{{ $data['username'] }}</h2>
-                                        <p class="text-3xl font-bold {{ substr($data['ueberstunden'], 0, 1) === '-' ? 'text-error' : 'text-success' }}">
-                                            {{ $data['ueberstunden'] }}
-                                        </p>
-                                        <div class="card-actions justify-end">
-                                            <button class="btn btn-primary btn-sm" onclick="showDetails('{{ $userId }}')">Details</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        @else
-                            <p class="col-span-full text-center opacity-70">{{ $supervisor->text('NO_ENTRIES_FOUND') }}</p>
-                        @endif
-                    </div>
-                </div>
-
                 <!-- Time Records Table Section -->
-                <div class="mb-8">
-                    <h3 class="text-2xl font-semibold mb-6">
-                        <i class="fas fa-clock mr-2"></i>{{ $supervisor->text('ACTUAL_WORKED_TIMES') }}
-                    </h3>
-                    <div class="card bg-base-100 shadow-xl">
+                <div class="mb-4">
+                    <div class="card">
+                        <div class="card-header"><h2 class="card-title">{{ $supervisor->text('ACTUAL_WORKED_TIMES') }}</h2><x-chrono-help><p class="text-sm opacity-70 mb-4">{{ $supervisor->text('SUPERVISOR_PERIOD_NOTE') }}</p></x-chrono-help></div>
                         <div class="card-body">
                             <!-- Search and Filter Bar -->
-                            <form method="get" action="supervisor.php" class="flex flex-wrap gap-4 mb-4">
+
+                            @if ($supervisor->periodInvalid)<div class="alert alert-error mb-4" role="alert">{{ $supervisor->text('SUPERVISOR_PERIOD_INVALID') }}</div>@endif
+                            <form method="get" action="supervisor.php" class="chrono-team-filters mb-3">
+                                @foreach ($supervisor->reviewQuery() as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
                                 @if ($supervisor->absenceWeek !== null)<input type="hidden" name="team_date" value="{{ $supervisor->absenceWeek['from'] }}"><input type="hidden" name="team_page" value="{{ $supervisor->absenceWeek['page'] }}">@endif
                                 <input type="hidden" name="lang" value="{{ $supervisor->language }}">
-                                <div class="form-control w-full max-w-xs">
+                                <label class="chrono-team-period-toggle"><input class="form-check-input" type="checkbox" name="period" value="1" @checked($supervisor->period !== null || $supervisor->periodInvalid)><span>Zeitraum eingrenzen</span></label>
+                                <div class="chrono-team-date"><label class="form-label" for="supervisor-period-from">Von</label><input class="form-control" type="date" id="supervisor-period-from" name="from" min="0001-01-01" max="9999-12-31" value="{{ $supervisor->period['from'] ?? '' }}"></div>
+                                <div class="chrono-team-date"><label class="form-label" for="supervisor-period-to">Bis</label><input class="form-control" type="date" id="supervisor-period-to" name="to" min="0001-01-01" max="9999-12-31" value="{{ $supervisor->period['to'] ?? '' }}"></div>
+                                @if ($supervisor->period !== null || $supervisor->periodInvalid)<a class="btn btn-outline-secondary align-self-end" href="{{ $supervisor->periodResetUrl() }}">{{ $supervisor->text('SUPERVISOR_PERIOD_CLEAR') }}</a>@endif
+                                <div class="chrono-team-search"><label class="form-label" for="userSearchInput">Person</label>
                                     <div class="input-group">
                                         <input type="search"
                                             id="userSearchInput"
                                             name="user_search"
                                             value="{{ $supervisor->search }}"
-                                            class="input input-bordered w-full"
+                                            class="form-control"
                                             aria-label="{{ $supervisor->text('SEARCH_USERS') }}"
-                                            placeholder="Mitarbeiter suchen...">
-                                        <button type="submit" class="btn btn-square" aria-label="{{ $supervisor->text('SEARCH_USERS') }}">
-                                            <i class="fas fa-search" aria-hidden="true"></i>
+                                            placeholder="Name suchen">
+                                        <button type="submit" class="btn btn-outline-secondary" aria-label="{{ $supervisor->text('SEARCH_USERS') }}">
+                                            <i class="fas fa-search" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></i>
                                         </button>
                                     </div>
                                 </div>
                             </form>
 
                             <div class="overflow-x-auto">
-                                <table class="table w-full">
+                                <table class="table chrono-data-table w-full">
                                     <thead>
                                         <tr>
                                             <th class="w-8"></th> <!-- Expand/Collapse Icon -->
-                                            <th>{{ $supervisor->text('TABLE_HEADER_USERNAME') }}</th>
+                                            <th>{{ $supervisor->language === 'de' ? 'Person' : $supervisor->text('TABLE_HEADER_USERNAME') }}</th>
                                             <th>{{ $supervisor->text('TABLE_HEADER_DATE') }}</th>
-                                            <th>{{ $supervisor->text('TABLE_HEADER_TOTAL_DURATION') }}</th>
-                                            <th>{{ $supervisor->text('TABLE_HEADER_TOTAL_BREAK') }}</th>
+                                            <th class="chrono-table-primary">{{ $supervisor->language === 'de' ? 'Arbeitszeit' : $supervisor->text('TABLE_HEADER_TOTAL_DURATION') }}</th>
+                                            <th>{{ $supervisor->language === 'de' ? 'Pause' : $supervisor->text('TABLE_HEADER_TOTAL_BREAK') }}</th>
                                             <th>{{ $supervisor->text('TABLE_HEADER_LOCATION') }}</th>
-                                            <th>{{ $supervisor->text('TABLE_HEADER_OVERTIME') }}</th>
+                                            <th>{{ $supervisor->language === 'de' ? 'Saldo' : $supervisor->text('TABLE_HEADER_OVERTIME') }}</th>
                                         </tr>
                                     </thead>
                                     <tbody id="timeRecordsBody">
                                         @forelse ($supervisor->report['groups'] as $group)
                                             <tr class="group-header hover:bg-base-200 cursor-pointer" data-user-id="{{ $group['user_id'] }}" data-date="{{ $group['date'] }}">
-                                                <td><button type="button" class="btn btn-ghost btn-xs" aria-expanded="false" aria-controls="{{ $group['detail_id'] }}" aria-label="Details"><i class="fas fa-chevron-right transition-transform duration-200" aria-hidden="true"></i></button></td>
+                                                <td><button type="button" class="btn btn-outline-secondary btn-sm chrono-team-expand" aria-expanded="false" aria-controls="{{ $group['detail_id'] }}" aria-label="Buchungen von {{ $group['username'] }} am {{ $group['date_formatted'] }}"><i class="fas fa-chevron-right transition-transform duration-200" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></i></button></td>
                                                 <td>{{ $group['username'] }}</td>
                                                 <td>{{ $group['date_formatted'] }}</td>
-                                                <td>{{ $group['duration_formatted'] }}</td>
+                                                <td class="chrono-table-primary chrono-table-value">{{ $group['duration_formatted'] }}</td>
                                                 <td>{{ $group['total_break'] }} min</td>
-                                                <td>{{ $group['location'] }}</td>
+                                                <td>{{ $supervisor->groupLocation($group) }}</td>
                                                 <td class="{{ $group['overtime_minutes'] >= 0 ? 'text-success' : 'text-error' }}">{{ $group['overtime_formatted'] }}</td>
                                             </tr>
-                                            <tr id="{{ $group['detail_id'] }}" class="detail-row hidden" data-parent="{{ $group['user_id'] }}_{{ $group['date'] }}">
+                                            <tr id="{{ $group['detail_id'] }}" class="detail-row hidden" data-parent="{{ $group['user_id'] }}_{{ $group['date'] }}" hidden>
                                                 <td colspan="7" class="p-0">
                                                     <div class="bg-base-200/50 p-4">
                                                         <table class="table w-full">
@@ -310,7 +125,7 @@
                                                                     <td>{{ $entry['end_formatted'] }}</td>
                                                                     <td>{{ $entry['duration_formatted'] }}</td>
                                                                     <td>{{ $entry['pause'] }} min</td>
-                                                                    <td>{{ $entry['standort'] }}</td>
+                                                                    <td>{{ $supervisor->locationLabel($entry['standort']) }}</td>
                                                                     <td>{{ $entry['beschreibung'] }}</td>
                                                                 </tr>
                                                                 @endforeach
@@ -327,7 +142,7 @@
                             </div>
                         </div>
                     </div>
-                    @if ($supervisor->report['total_records'] > 0)
+                    @if ($supervisor->report['total_pages'] > 1)
                     <div class="flex justify-center mt-4">
                         <div class="btn-group">
                             @if ($supervisor->report['page'] > 1)
@@ -361,20 +176,91 @@
                     </div>
                     @endif
                 </div>
+                <details class="chrono-disclosure mb-4" id="team-statistics"><summary>Zeitkonten</summary>
+                    <div class="chrono-team-accounts">
+                        <div class="chrono-team-account-toolbar">
+                            <label class="chrono-team-account-search"><span class="visually-hidden">Person suchen</span><input type="search" id="searchInput" class="form-control search-input" placeholder="Person suchen" aria-label="Person suchen"></label>
+                            <div class="btn-group" aria-label="Saldo filtern">
+                                <button type="button" class="btn btn-outline-secondary filter-badge active" data-filter="all" aria-pressed="true">Alle</button>
+                                <button type="button" class="btn btn-outline-secondary filter-badge" data-filter="overtime" aria-pressed="false">Plus</button>
+                                <button type="button" class="btn btn-outline-secondary filter-badge" data-filter="undertime" aria-pressed="false">Minus</button>
+                            </div>
+                            <x-chrono-help label="Berechnung der Zeitkonten"><p>{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p></x-chrono-help>
+                        </div>
+                        <div class="table-responsive"><table class="table table-vcenter mb-0 chrono-data-table"><thead><tr><th>Person</th><th class="chrono-table-primary text-end">Saldo</th><th class="text-end">Std. / Tag</th><th class="text-end">Aktionen</th></tr></thead>
+                            <tbody id="overtimeCards">
+                            @forelse ($supervisor->report['overtime'] as $userId => $data)
+                                <tr class="stats-card" data-overtime-minutes="{{ $data['overtime_minutes'] }}"><td class="chrono-team-person">{{ $data['username'] }}</td><td @class(['chrono-table-primary chrono-table-value text-end', 'chrono-value-negative' => $data['overtime_minutes'] < 0, 'chrono-value-positive' => $data['overtime_minutes'] > 0])>{{ $data['ueberstunden'] }}</td><td class="text-end">{{ $supervisor->report['details'][$userId]['regelarbeitszeit'] ?? '—' }}</td><td class="text-end"><button type="button" class="btn btn-outline-secondary btn-sm" onclick="showDetails('{{ $userId }}')">Details</button></td></tr>
+                            @empty
+                                <tr><td colspan="4" class="text-secondary">{{ $supervisor->text('NO_ENTRIES_FOUND') }}</td></tr>
+                            @endforelse
+                            </tbody>
+                        </table></div>
+                        <p id="teamAccountEmpty" class="text-secondary mt-3" role="status" hidden>Keine Personen für diesen Filter.</p>
+                        <details class="chrono-team-diagrams mt-3" id="team-diagrams"><summary>Diagramme anzeigen</summary>
+                            <div class="row g-3 mt-1">
+                                <section class="col-lg-6"><h3 class="h4">Saldo pro Person</h3><div class="chart-container chrono-team-chart"><canvas id="overtimeChart"></canvas></div></section>
+                                <section class="col-lg-6"><h3 class="h4">Regelarbeitszeit pro Tag</h3><div class="chart-container chrono-team-chart"><canvas id="regularHoursChart"></canvas></div></section>
+                            </div>
+                        </details>
+                    </div>
+                </details>
             @endif
+            @if ($supervisor->absenceWeek !== null)
+                @php
+                    $absenceWeek = $supervisor->absenceWeek;
+                @endphp
+                <details class="chrono-disclosure mb-6" @if (request()->has('team_date') || request()->has('team_page') || $absenceWeek['incomplete'] || $absenceWeek['truncated']) open @endif><summary id="teamAbsenceTitle">{{ $supervisor->text('TEAM_ABSENCE_TITLE') }}</summary>
+                    <div class="card-body">
+                        <x-chrono-help><p class="text-sm opacity-70">{{ $supervisor->text('TEAM_ABSENCE_NOTE') }}</p></x-chrono-help>
+                        <p class="text-sm">{{ (new \DateTimeImmutable($absenceWeek['from']))->format('d.m.Y') }} bis {{ (new \DateTimeImmutable($absenceWeek['through']))->format('d.m.Y') }}</p>
+                        <form method="get" action="supervisor.php" class="d-flex flex-wrap align-items-end gap-3 my-4">
+                            <input type="hidden" name="lang" value="{{ $supervisor->language }}">
+                            <input type="hidden" name="user_search" value="{{ $supervisor->search }}">
+                            @foreach ($supervisor->reviewQuery() as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
+                            @foreach ($supervisor->periodQuery() as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
+                            <input type="hidden" name="page" value="{{ $supervisor->report['page'] }}">
+                            <div><label class="form-label" for="team-absence-date">{{ $supervisor->text('TEAM_ABSENCE_DATE') }}</label><input class="form-control" type="date" id="team-absence-date" name="team_date" value="{{ $absenceWeek['from'] }}"></div>
+                            <button class="btn btn-primary align-self-end">{{ $supervisor->text('TEAM_ABSENCE_SHOW') }}</button>
+                        </form>
+                        <nav class="flex flex-wrap gap-3 mb-4" aria-label="{{ $supervisor->text('TEAM_ABSENCE_NAV') }}">
+                            <a class="btn btn-outline-secondary" href="{{ $supervisor->absenceWeekUrl($absenceWeek['previous']) }}">{{ $supervisor->text('TEAM_ABSENCE_PREVIOUS') }}</a>
+                            <a class="btn btn-outline-secondary" href="{{ $supervisor->absenceWeekUrl($absenceWeek['today']) }}">{{ $supervisor->text('TEAM_ABSENCE_TODAY') }}</a>
+                            <a class="btn btn-outline-secondary" href="{{ $supervisor->absenceWeekUrl($absenceWeek['next']) }}">{{ $supervisor->text('TEAM_ABSENCE_NEXT') }}</a>
+                        </nav>
+                        @if ($absenceWeek['incomplete'] || $absenceWeek['truncated'])<p class="alert alert-warning mb-4" role="status">{{ $supervisor->text('TEAM_ABSENCE_INCOMPLETE') }}</p>@endif
+                        <div class="overflow-x-auto"><table class="table chrono-data-table chrono-sticky-table w-full">
+                            <caption class="text-sm text-left mb-2">{{ $supervisor->text('TEAM_ABSENCE_LEGEND') }}</caption>
+                            <thead><tr><th scope="col">{{ $supervisor->language === 'de' ? 'Person' : $supervisor->text('TABLE_HEADER_USERNAME') }}</th>@foreach ($absenceWeek['days'] as $day)<th scope="col"><time datetime="{{ $day }}">{{ (new \DateTimeImmutable($day))->format('d.m.Y') }}</time></th>@endforeach</tr></thead>
+                            <tbody>@forelse ($absenceWeek['people'] as $person)<tr><th scope="row">{{ $person['username'] }}</th>@foreach ($person['days'] as $absent)<td>{{ $absent ? $supervisor->text('TEAM_ABSENCE_MARKER') : '—' }}</td>@endforeach</tr>@empty<tr><td colspan="8">{{ $supervisor->text('TEAM_STATUS_EMPTY') }}</td></tr>@endforelse</tbody>
+                        </table></div>
+                        @if ($absenceWeek['pages'] > 1)<p class="text-sm my-3">{{ $supervisor->text('TEAM_ABSENCE_PAGE') }} {{ $absenceWeek['page'] }} / {{ $absenceWeek['pages'] }}</p>
+                        <nav class="flex flex-wrap gap-3" aria-label="{{ $supervisor->text('TEAM_ABSENCE_PEOPLE') }}">
+                            @if ($absenceWeek['page'] > 1)<a class="btn btn-outline-secondary" href="{{ $supervisor->absenceWeekUrl($absenceWeek['from'], $absenceWeek['page'] - 1) }}">{{ $supervisor->text('TEAM_ABSENCE_PEOPLE_PREVIOUS') }}</a>@endif
+                            @if ($absenceWeek['page'] < $absenceWeek['pages'])<a class="btn btn-outline-secondary" href="{{ $supervisor->absenceWeekUrl($absenceWeek['from'], $absenceWeek['page'] + 1) }}">{{ $supervisor->text('TEAM_ABSENCE_PEOPLE_NEXT') }}</a>@endif
+                        </nav>@endif
+                    </div>
+                </details>
+            @endif
+
+            <details class="chrono-disclosure mb-6" @if ($supervisor->review !== null) open @endif><summary>Buchungen prüfen</summary><div class="mt-4">
+            @include('chrono.partials.team-time-review')
+            </div></details>
+
+
         </div>
 
     @if (in_array($page->role, ['supervisor', 'admin'], true) && $supervisor->report['available'])
     <!-- Enhanced Modal -->
     <dialog id="details_modal" class="modal">
-        <div class="modal-box w-11/12 max-w-7xl bg-base-200">
-            <div class="modal-header flex justify-between items-center mb-6">
-                <h3 class="font-bold text-2xl" id="modal_title">Detaillierte Übersicht</h3>
+        <div class="modal-box">
+            <div class="modal-header d-flex justify-content-between align-items-center mb-3">
+                <h3 class="modal-title" id="modal_title">Detaillierte Übersicht</h3>
                 <form method="dialog">
-                    <button class="btn btn-circle btn-ghost">✕</button>
+                    <button type="submit" class="btn-close" aria-label="Schließen"></button>
                 </form>
             </div>
-            <p class="text-sm opacity-70 mt-2" style="white-space: normal;">{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p>
+            <x-chrono-help><p class="text-sm opacity-70 mt-2" style="white-space: normal;">{{ $page->copy->text('DASHBOARD_OVERTIME_INFO') }}</p></x-chrono-help>
             <div id="modal_content" class="space-y-6">
                 <!-- Content will be dynamically inserted here -->
             </div>
@@ -384,7 +270,7 @@
         </form>
     </dialog>
 
-    <script>
+    <script @if ($page->cspNonce !== null) nonce="{{ $page->cspNonce }}" @endif>
 function escapeHTML(value) {
     const node = document.createElement('span');
     node.textContent = String(value ?? '');
@@ -402,63 +288,14 @@ function escapeHTML(value) {
             if (userData) {
                 modalTitle.textContent = `Übersicht für ${userData.username}`;
                 modalContent.innerHTML = `
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-                <div class="stat bg-base-100 rounded-box shadow-lg">
-                    <div class="stat-figure text-primary">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-8 h-8 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
-                    </div>
-                    <div class="stat-title">Regelarbeitszeit</div>
-                    <div class="stat-value">${escapeHTML(userData.regelarbeitszeit)}h</div>
-                    <div class="stat-desc">pro Tag</div>
-                </div>
-
-                <div class="stat bg-base-100 rounded-box shadow-lg">
-                    <div class="stat-figure text-secondary">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-8 h-8 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg>
-                    </div>
-                    <div class="stat-title">Gearbeitete Tage</div>
-                    <div class="stat-value">${userData.total_days}</div>
-                    <div class="stat-desc">in diesem Zeitraum</div>
-                </div>
-
-                <div class="stat bg-base-100 rounded-box shadow-lg">
-                    <div class="stat-figure text-secondary">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-8 h-8 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                    </div>
-                    <div class="stat-title">Gesamtarbeitsstunden</div>
-                    <div class="stat-value">${userData.total_hours.toFixed(2)}</div>
-                    <div class="stat-desc">Stunden insgesamt</div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="stat bg-base-100 rounded-box shadow-lg">
-                    <div class="stat-figure text-primary">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-8 h-8 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
-                    </div>
-                    <div class="stat-title">Durchschnitt pro Tag</div>
-                    <div class="stat-value">${userData.avg_hours_per_day.toFixed(2)}h</div>
-                    <div class="stat-desc">Arbeitsstunden</div>
-                </div>
-
-                <div class="stat bg-base-100 rounded-box shadow-lg">
-                    <div class="stat-figure ${userData.ueberstunden.startsWith('-') ? 'text-error' : 'text-success'}">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-8 h-8 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                    </div>
-                    <div class="stat-title">Überstunden</div>
-                    <div class="stat-value ${userData.ueberstunden.startsWith('-') ? 'text-error' : 'text-success'}">${userData.ueberstunden}</div>
-                    <div class="stat-desc">${userData.ueberstunden.startsWith('-') ? 'Minusstunden' : 'Überstunden'}</div>
-                </div>
-            </div>
-
-            <div class="alert alert-info shadow-lg mt-6">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="stroke-current shrink-0 w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                <div>
-                    <h3 class="font-bold">Hinweis</h3>
-                    <div class="text-xs">Diese Übersicht basiert auf den aktuellen Daten und kann sich täglich ändern.</div>
-                </div>
-            </div>
-        `;
+                    <dl class="row mb-0">
+                        <dt class="col-sm-7 text-secondary">Regelarbeitszeit pro Tag</dt><dd class="col-sm-5">${escapeHTML(userData.regelarbeitszeit)} h</dd>
+                        <dt class="col-sm-7 text-secondary">Gearbeitete Tage</dt><dd class="col-sm-5">${escapeHTML(userData.total_days)}</dd>
+                        <dt class="col-sm-7 text-secondary">Arbeitsstunden insgesamt</dt><dd class="col-sm-5">${escapeHTML(userData.total_hours.toFixed(2))} h</dd>
+                        <dt class="col-sm-7 text-secondary">Durchschnitt pro Tag</dt><dd class="col-sm-5">${escapeHTML(userData.avg_hours_per_day.toFixed(2))} h</dd>
+                        <dt class="col-sm-7 text-secondary">Saldo</dt><dd class="col-sm-5">${escapeHTML(userData.ueberstunden)}</dd>
+                    </dl>
+                `;
             } else {
                 modalContent.innerHTML = '<div class="alert alert-warning">Keine detaillierten Daten verfügbar.</div>';
             }
@@ -470,7 +307,7 @@ function escapeHTML(value) {
         function initializeCharts() {
             const overtimeCanvas = document.getElementById('overtimeChart');
             const regularHoursCanvas = document.getElementById('regularHoursChart');
-            if (typeof Chart === 'undefined' || !overtimeCanvas || !regularHoursCanvas) return;
+            if (typeof Chart === 'undefined' || !overtimeCanvas || !regularHoursCanvas || Chart.getChart(overtimeCanvas)) return;
 
             // Convert the PHP array to the correct format for charts
             const overtimeData = Object.values({{ \Illuminate\Support\Js::from($supervisor->report['overtime']) }}).map(user => ({
@@ -545,18 +382,28 @@ function escapeHTML(value) {
             });
         }
 
+        document.getElementById('team-diagrams')?.addEventListener('toggle', function () {
+            if (this.open && typeof Chart !== 'undefined') {
+                initializeCharts();
+                ['overtimeChart', 'regularHoursChart'].forEach(id => Chart.getChart(id)?.resize());
+            }
+        });
+
         let cardSearchTerm = '';
         let cardFilter = 'all';
 
         function filterCards() {
-            document.querySelectorAll('#overtimeCards .card').forEach(card => {
-                const username = card.querySelector('.card-title')?.textContent.toLowerCase() ?? '';
-                const minutes = Number(card.dataset.overtimeMinutes);
-                const matchesType = cardFilter === 'all' ||
-                    (cardFilter === 'overtime' && minutes > 0) ||
-                    (cardFilter === 'undertime' && minutes < 0);
-                card.style.display = username.includes(cardSearchTerm) && matchesType ? '' : 'none';
+            const rows = [...document.querySelectorAll('#overtimeCards [data-overtime-minutes]')];
+            let visible = 0;
+            rows.forEach(row => {
+                const username = row.querySelector('.chrono-team-person')?.textContent.toLowerCase() ?? '';
+                const minutes = Number(row.dataset.overtimeMinutes);
+                const matchesType = cardFilter === 'all' || (cardFilter === 'overtime' && minutes > 0) || (cardFilter === 'undertime' && minutes < 0);
+                row.hidden = !(username.includes(cardSearchTerm) && matchesType);
+                if (!row.hidden) visible++;
             });
+            const empty = document.getElementById('teamAccountEmpty');
+            if (empty) empty.hidden = rows.length === 0 || visible > 0;
         }
 
         // JavaScript only enhances existing server-rendered cards and detail rows.
@@ -573,8 +420,9 @@ function escapeHTML(value) {
             document.querySelectorAll('.filter-badge').forEach(badge => {
                 badge.addEventListener('click', function() {
                     cardFilter = this.dataset.filter;
-                    document.querySelectorAll('.filter-badge').forEach(item => item.classList.remove('badge-accent'));
-                    this.classList.add('badge-accent');
+                    document.querySelectorAll('.filter-badge').forEach(item => { item.classList.remove('active'); item.setAttribute('aria-pressed', 'false'); });
+                    this.classList.add('active');
+                    this.setAttribute('aria-pressed', 'true');
                     filterCards();
                 });
             });
@@ -588,15 +436,18 @@ function escapeHTML(value) {
                     const toggle = header.querySelector('button[aria-expanded]');
                     const chevron = header.querySelector('.fa-chevron-right');
 
-                    header.addEventListener('click', function() {
-                        const collapsed = detailRow.classList.toggle('hidden');
-                        if (toggle) toggle.setAttribute('aria-expanded', String(!collapsed));
-                        if (chevron) chevron.style.transform = collapsed ? '' : 'rotate(90deg)';
+                    if (!toggle) return;
+                    toggle.addEventListener('click', function() {
+                        const expanded = toggle.getAttribute('aria-expanded') === 'true';
+                        detailRow.hidden = expanded;
+                        detailRow.classList.toggle('hidden', expanded);
+                        toggle.setAttribute('aria-expanded', String(!expanded));
+                        if (chevron) chevron.style.transform = expanded ? '' : 'rotate(90deg)';
                     });
                 });
             }
 
-            initializeCharts();
+            if (document.getElementById('team-diagrams')?.open) initializeCharts();
         });
     </script>
     @endif

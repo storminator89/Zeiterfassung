@@ -9,6 +9,7 @@
     const expandedDates = new Set();
     let tableRequest = 0;
     let requestedReview = null, requestedPage = null;
+    let recordsRetry = null;
 
     function prepareTimeRecords(container) {
         container.querySelectorAll('.summary-row').forEach(row => {
@@ -31,7 +32,21 @@
         });
     }
 
-    function tableMessage(container, message) {
+    // Same in-page Native date-range draft only, never stored or submitted here.
+    // Laravel keeps its CSV form outside this replaceable table container.
+    function csvPeriodControls(container) {
+        const from = container.querySelector('#csv-period-from');
+        const to = container.querySelector('#csv-period-to');
+        const form = from?.form;
+        const details = form?.closest('details');
+        if (!form || to?.form !== form || !details || !container.contains(details)
+            || from.type !== 'date' || to.type !== 'date'
+            || from.name !== 'from' || to.name !== 'to'
+            || form.method !== 'get' || form.getAttribute('action') !== 'export_csv.php') return null;
+        return {from, to, details};
+    }
+
+    function tableMessage(container, message, retry = null) {
         let status = document.getElementById('time-records-message');
         if (!status) {
             status = document.createElement('p');
@@ -40,7 +55,15 @@
             status.setAttribute('aria-live', 'polite');
             container.before(status);
         }
+        recordsRetry = retry;
         status.textContent = message;
+        const panel = document.getElementById('time-records-feedback');
+        const button = document.getElementById('time-records-retry');
+        if (panel) panel.hidden = !message;
+        if (button) {
+            button.hidden = retry === null;
+            button.setAttribute('aria-disabled', 'false');
+        }
     }
 
     // Used by the existing server-rendered pagination buttons and attendance.js.
@@ -61,17 +84,38 @@
         requestedReview = selectedReview;
         requestedPage = selectedPage;
         const request = ++tableRequest;
+        const retryButton = document.getElementById('time-records-retry');
+        recordsRetry = null;
+        retryButton?.setAttribute('aria-disabled', 'true');
         container.setAttribute('aria-busy', 'true');
         try {
             const response = await fetch(`get_time_records.php?page=${selectedPage}${selectedReview === 'review' ? '&review=1' : ''}`, {cache: 'no-store', redirect: 'error'});
-            if (!response.ok) throw new Error('Arbeitszeiten konnten nicht geladen werden. Bitte erneut versuchen.');
+            if (!response.ok) throw new Error();
             const html = await response.text();
             if (request !== tableRequest) return true;
             const restorePaginationFocus = container.contains(document.activeElement)
-                && document.activeElement.matches('.btn-group button');
+                && document.activeElement.matches('[data-record-page], .btn-group button');
             const restoreFilterFocus = container.contains(document.activeElement)
                 && document.activeElement.matches('[data-record-review-filter]');
+            // Capture at the last possible moment, AFTER the latest-response guard:
+            // an edit/clear while fetch was pending must win over its older value.
+            const csvControls = csvPeriodControls(container);
+            const csvDraft = csvControls ? {
+                from: csvControls.from.value, to: csvControls.to.value,
+                open: csvControls.details.open,
+                focus: document.activeElement === csvControls.from ? 'from'
+                    : document.activeElement === csvControls.to ? 'to' : null,
+            } : null;
             container.innerHTML = html;
+            if (csvDraft) {
+                const currentCsv = csvPeriodControls(container);
+                if (currentCsv) {
+                    currentCsv.from.value = csvDraft.from;
+                    currentCsv.to.value = csvDraft.to;
+                    currentCsv.details.open = csvDraft.open;
+                    if (csvDraft.focus) currentCsv[csvDraft.focus].focus();
+                }
+            }
             const reviewControl = container.querySelector('[data-record-review-filter]');
             container.dataset.page = reviewControl?.dataset.page ?? String(selectedPage);
             container.dataset.review = selectedReview;
@@ -80,15 +124,20 @@
             prepareTimeRecords(container);
             if (restorePaginationFocus) container.querySelector('[aria-current="page"]')?.focus();
             if (restoreFilterFocus) reviewControl?.focus();
+            if (document.activeElement === retryButton) container.querySelector('#time-records-title')?.focus();
             tableMessage(container, '');
             return true;
-        } catch (error) {
+        } catch (_) {
             if (request === tableRequest) {
                 const reviewControl = container.querySelector('[data-record-review-filter]');
                 if (reviewControl) reviewControl.value = container.dataset.review ?? 'all';
                 requestedReview = container.dataset.review ?? 'all';
                 requestedPage = container.dataset.page ?? '1';
-                tableMessage(container, error.message || 'Arbeitszeiten konnten nicht geladen werden.');
+                const loading = container.querySelector('[data-records-loading]');
+                if (loading) loading.hidden = true;
+                tableMessage(container, 'Buchungen konnten nicht geladen werden.', {
+                    page: selectedPage, review: selectedReview,
+                });
             }
             return false;
         } finally {
@@ -100,6 +149,34 @@
     window.exportToCSV = function() { window.location.assign('export_csv.php'); };
 
     ready(() => {
+        // Native task dialogs retain ordinary URL links as a no-script fallback.
+        document.querySelectorAll('[data-home-dialog]').forEach(link => {
+            const dialog = document.getElementById(link.dataset.homeDialog);
+            if (!(dialog instanceof HTMLDialogElement)) return;
+            link.addEventListener('click', event => {
+                event.preventDefault();
+                if (!dialog.open) dialog.showModal();
+            });
+        });
+        document.querySelectorAll('.chrono-home-dialog').forEach(dialog => {
+            dialog.querySelectorAll('[data-close-home-dialog]').forEach(close => close.addEventListener('click', event => {
+                event.preventDefault(); dialog.close();
+            }));
+            if (dialog.hasAttribute('data-open-home-dialog')) {
+                dialog.close(); dialog.showModal();
+            }
+        });
+        document.addEventListener('click', event => {
+            document.querySelectorAll('.chrono-ledger-export[open]').forEach(menu => {
+                if (!menu.contains(event.target)) menu.open = false;
+            });
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            document.querySelectorAll('.chrono-ledger-export[open]').forEach(menu => {
+                menu.open = false; menu.querySelector('summary').focus();
+            });
+        });
         document.querySelectorAll('.main-title').forEach(title => {
             title.addEventListener('click', () => {
                 const content = title.nextElementSibling;
@@ -124,12 +201,20 @@
 
         const container = document.getElementById('timeRecordsContainer');
         if (container) {
+            document.getElementById('time-records-retry')?.addEventListener('click', () => {
+                if (recordsRetry) void window.updateTimeRecordsTable(recordsRetry.page, recordsRetry.review);
+            });
             container.addEventListener('change', event => {
                 if (event.target.matches('[data-record-review-filter]')) {
                     void window.updateTimeRecordsTable(1, event.target.value);
                 }
             });
             container.addEventListener('click', event => {
+                const pageButton = event.target.closest('[data-record-page]');
+                if (pageButton) {
+                    if (!pageButton.hasAttribute('aria-current')) void window.updateTimeRecordsTable(pageButton.dataset.recordPage);
+                    return;
+                }
                 if (event.target.closest('a, button, input, select, textarea')) return;
                 const row = event.target.closest('.summary-row');
                 if (!row) return;
