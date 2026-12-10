@@ -2,8 +2,7 @@
 
 // Coarse CLI-only proof: no bootstrap, HTTP/authentication, server or file DB.
 require_once __DIR__.'/../lib/attendance.php';
-require_once __DIR__.'/../lib/api_booking_day.php';
-require_once __DIR__.'/../lib/api_pagination.php';
+require_once __DIR__.'/../lib/native_api_time_entries.php';
 
 function ensure_booking_day(bool $condition, string $group): void
 {
@@ -11,11 +10,6 @@ function ensure_booking_day(bool $condition, string $group): void
         throw new RuntimeException($group);
     }
 }
-
-// Load only the existing native reader definition, never config.php or routing.
-$source = file_get_contents(__DIR__.'/../api.php');
-ensure_booking_day(preg_match('/^function getTimeEntries\(.*?^\}/ms', $source, $definition) === 1, 'native reader definition');
-eval($definition[0]);
 
 $cases = [
     ['2026-10-27T00:30:00+01:00', '2026-10-27'],
@@ -62,6 +56,7 @@ $insert->execute([20, 2, $cases[0][0], null]);
 function native_day_read(PDO $db, array $query): array
 {
     $_GET = $query;
+    $_SERVER['QUERY_STRING'] = http_build_query($query);
     ob_start();
     getTimeEntries($db, 1);
     return json_decode(ob_get_clean(), true, 512, JSON_THROW_ON_ERROR);
@@ -80,10 +75,10 @@ foreach (array_unique(array_column($cases, 1)) as $day) {
 }
 $bounds = ['start_date' => '2026-10-27', 'end_date' => '2026-10-27'];
 $page = native_day_read($db, $bounds + ['limit' => 1, 'offset' => 1]);
-ensure_booking_day(array_column($page['data'], 'id') === [1]
-    && $page['meta'] === ['total' => 4, 'filtered' => 1, 'limit' => 1, 'offset' => 1], 'filtered pagination preserves raw ordering and metadata');
+ensure_booking_day(array_column($page['data'], 'id') === [3]
+    && $page['meta'] === ['total' => 4, 'filtered' => 1, 'limit' => 1, 'offset' => 1], 'filtered pagination orders equal instants by descending ID');
 $offset = native_day_read($db, $bounds + ['offset' => 1]);
-ensure_booking_day(array_column($offset['data'], 'id') === [1, 3, 2]
+ensure_booking_day(array_column($offset['data'], 'id') === [3, 2, 1]
     && $offset['meta'] === ['total' => 4, 'filtered' => 3, 'limit' => CHRONO_API_DEFAULT_LIMIT, 'offset' => 1], 'offset-only uses the bounded default after day filtering');
 foreach ([['start_date' => '2026-10-27'], ['end_date' => '2026-10-27']] as $query) {
     $expected = 0;
