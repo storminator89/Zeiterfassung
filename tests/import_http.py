@@ -15,6 +15,8 @@ assert req('/import.php',body,{'Content-Type':f'multipart/form-data; boundary={b
 with tempfile.TemporaryDirectory() as directory:
  restored=pathlib.Path(directory)/'timetracking.sqlite';restored.write_bytes(backup)
  with sqlite3.connect(restored) as copy,sqlite3.connect(DB) as live:
+  # Legacy TEXT can contain invalid UTF-8. Preserve each byte and keep BLOBs distinct.
+  copy.text_factory = live.text_factory = lambda raw: raw.decode('utf-8', errors='surrogateescape')
   assert copy.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
   for (table,) in live.execute("SELECT name FROM sqlite_master WHERE type='table'"):
    assert copy.execute('SELECT * FROM "'+table+'"').fetchall()==live.execute('SELECT * FROM "'+table+'"').fetchall(),table

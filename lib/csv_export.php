@@ -30,7 +30,7 @@ function report_csv_document(array $exportRecords): string {
             'Beschreibung',
             'Art',
             'Gutschrift (Min)'
-        ], ';', '"', '\\') === false) {
+        ], ';', '"', '') === false) {
             throw new RuntimeException('CSV materialization failed.');
         }
 
@@ -48,8 +48,8 @@ function report_csv_document(array $exportRecords): string {
                 csv_safe_text($record['standort']),
                 csv_safe_text($record['beschreibung']),
                 csv_safe_text($record['absence_kind'] ?? 'Arbeitszeit'),
-                $record['planned_minutes'] ?? ''
-            ], ';', '"', '\\') === false) {
+                csv_safe_text($record['planned_minutes'] ?? '')
+            ], ';', '"', '') === false) {
                 throw new RuntimeException('CSV materialization failed.');
             }
         }

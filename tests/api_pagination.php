@@ -1,9 +1,8 @@
 <?php
 
 // Coarse CLI-only proof. No bootstrap, HTTP/auth, server, file DB or framework boot.
-require_once __DIR__.'/../lib/api_pagination.php';
 require_once __DIR__.'/../lib/attendance.php';
-require_once __DIR__.'/../lib/api_booking_day.php';
+require_once __DIR__.'/../lib/native_api_time_entries.php';
 
 function ensure_pagination(bool $condition, string $group): void
 {
@@ -12,13 +11,10 @@ function ensure_pagination(bool $condition, string $group): void
     }
 }
 
-$source = file_get_contents(__DIR__.'/../api.php');
-ensure_pagination(preg_match('/^function getTimeEntries\(.*?^\}/ms', $source, $definition) === 1, 'native reader definition');
-eval($definition[0]);
-
 function native_pagination_read($connection, array $query): array
 {
     $_GET = $query;
+    $_SERVER['QUERY_STRING'] = http_build_query($query);
     http_response_code(200);
     ob_start();
     getTimeEntries($connection, 1);

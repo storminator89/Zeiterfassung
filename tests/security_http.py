@@ -2,6 +2,7 @@
 Usage: python3 tests/security_http.py http://127.0.0.1:8080 /path/to/test-data/timetracking.sqlite
 Never run against production: writes and removes test records.
 """
+import csv, io
 import base64, hashlib, hmac, http.cookiejar, json, re, sqlite3, sys, time, urllib.error, urllib.parse, urllib.request
 BASE=sys.argv[1]; DB=sys.argv[2]; passed=0
 class Client:
@@ -34,6 +35,7 @@ def forge(secret,**claims):
 anon=Client()
 for path in ['/download.php','/assets/db/timetracking.sqlite','/.git/config','/config.php','/security.php','/tests/seed.php','/assets/db/.htaccess']:
  status,body,_=anon.request(path);check('anonymous denied '+path,status in [403,404] and not body.startswith(b'SQLite format 3'))
+check('anonymous raw export requires login', anon.request('/export_stored_values.php')[0] == 401)
 old=forge(b'your_secret_key',user_id=1,exp=int(time.time())+3600)
 check('public-key forged token rejected',anon.api('users',token=old)[0]==401)
 for token in ['x.y.z','e30.e30.x','none','a'*5000]:check('malformed token rejected',anon.api('users',token=token)[0]==401)
@@ -54,6 +56,11 @@ status,body,_=user.request('/save.php',{'action':'start','startzeit':'2026-10-25
 new_id=json.loads(body)['record_id']
 check('direct edit requires correction',user.request('/save.php',{'update':'true','id':new_id,'column':'beschreibung','data':'updated'},headers)[0]==409)
 other=Client();other.login('auditother')
+for client, expected in [(user, True), (other, False)]:
+ status, body, _ = client.request('/export_stored_values.php')
+ document = json.loads(body)
+ ids = {row['id']['value'] for row in document['records']}
+ check('raw export contains only own records', status == 200 and document['complete'] and (str(new_id) in ids) == expected)
 check('other user cannot edit record',other.request('/save.php',{'update':'true','id':new_id,'column':'beschreibung','data':'stolen'},{'X-CSRF-Token':other.csrf})[0]==409)
 check('record ownership preserved',query('SELECT beschreibung FROM zeiterfassung WHERE id=?',(new_id,))[0][0]=='')
 status,body,_=user.api('login',{'username':'audituser','password':'LocalAudit!Password2026'});check('API login',status==200); token=json.loads(body)['token']
@@ -68,6 +75,14 @@ check('invalid import blocked',admin.request('/import.php',{'csrf_token':admin.c
 # Formula/location fixtures keep a valid numeric pause; malformed accounting must fail closed.
 query('UPDATE zeiterfassung SET beschreibung=?,standort=?,pause=? WHERE id=?',('=1+1','<img src=x onerror=alert(1)>',0,new_id))
 status,body,_=user.request('/export_csv.php');check('CSV formula neutralized',status==200 and b"'=1+1" in body)
+original = query('SELECT beschreibung, planned_minutes FROM zeiterfassung WHERE id=?', (new_id,))[0]
+note = 'Material \\"A"; zweite Zeile\nKontrolle'
+query('UPDATE zeiterfassung SET beschreibung=?, planned_minutes=CAST(? AS TEXT) WHERE id=?', (note, b'+Altwert\xff', new_id))
+status, body, _ = user.request('/export_csv.php')
+rows = list(csv.reader(io.StringIO(body.decode('utf-8-sig'), newline=''), delimiter=';', strict=True))
+check('CSV preserves text in one field and protects stored credit text', status == 200
+      and any(len(row) == 9 and row[6] == note and row[8].startswith("'+Altwert") for row in rows))
+query('UPDATE zeiterfassung SET beschreibung=?, planned_minutes=? WHERE id=?', (*original, new_id))
 query('UPDATE zeiterfassung SET pause=? WHERE id=?',('" onfocus="alert(1)',new_id))
 status,body,_=user.request('/get_time_records.php');check('pause HTML escaped',status==200 and b'&quot; onfocus=&quot;' in body and b'value="" onfocus=' not in body)
 query('UPDATE zeiterfassung SET pause=0 WHERE id=?',(new_id,))
