@@ -68,3 +68,66 @@
     placeNavigation();
     mobile.addEventListener('change', placeNavigation);
 })();
+
+(() => {
+    'use strict';
+    const dialog = document.getElementById('quick-navigation');
+    const trigger = document.getElementById('finder-toggle');
+    if (!trigger || !dialog?.showModal) return;
+
+    const field = dialog.querySelector('input');
+    const results = document.getElementById('finder-results');
+    const empty = results.querySelector('[role="status"]');
+    // Reuse only the links already rendered for this account, never the logout form.
+    document.querySelectorAll('#sidebar a[href], .chrono-account-menu a[href]').forEach(link => {
+        const copy = link.cloneNode(true);
+        copy.removeAttribute('class');
+        copy.removeAttribute('aria-current');
+        results.insertBefore(copy, empty);
+    });
+    const fold = text => text.toLocaleLowerCase('de-DE').normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+    const links = Array.from(results.querySelectorAll('a[href]'));
+    const index = links.map(link => fold(link.textContent + ' ' + (link.dataset.finderKeywords ?? '')));
+    function filter() {
+        const words = fold(field.value.trim()).split(/\s+/);
+        links.forEach((link, i) => { link.hidden = !words.every(word => index[i].includes(word)); });
+        empty.hidden = links.some(link => !link.hidden);
+        results.scrollTop = 0;
+    }
+    function open() {
+        if (document.querySelector('dialog[open]')) return;
+        field.value = '';
+        filter();
+        dialog.showModal();
+        field.focus();
+    }
+    trigger.hidden = false;
+    trigger.addEventListener('click', open);
+    field.addEventListener('input', filter);
+    document.addEventListener('keydown', event => {
+        if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey
+            || event.key.toLowerCase() !== 'k' || event.defaultPrevented || event.isComposing) return;
+        event.preventDefault();
+        open();
+    });
+    dialog.addEventListener('keydown', event => {
+        if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+        const matches = links.filter(link => !link.hidden);
+        if (event.key === 'Enter' && event.target === field) {
+            event.preventDefault();
+            matches[0]?.click();
+        } else if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+            event.preventDefault();
+            const current = matches.indexOf(event.target);
+            const next = event.key === 'ArrowDown' ? current + 1 : (current < 0 ? matches.length - 1 : current - 1);
+            (matches[next] ?? field).focus();
+        }
+    });
+    dialog.addEventListener('click', event => {
+        if (event.target.closest('a')) dialog.close();
+        if (event.target !== dialog) return;
+        const box = dialog.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    });
+})();

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Chrono\ChronoReads;
+use App\Vacation\VacationCommand;
 use App\Vacation\VacationWeb;
 use App\View\ExistingUi\AttendancePage;
 use App\View\ExistingUi\Copy;
@@ -14,6 +15,7 @@ use Illuminate\Contracts\Auth\Factory;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /** Existing protected form stack/CSRF. GET never dispatches a domain command. */
@@ -24,7 +26,41 @@ final class LocalWebVacationController extends Controller
 
     public function index(Request $request)
     {
+        if ($request->query->has('calendar')) {
+            return $this->calendar($request);
+        }
         return $this->page($request);
+    }
+
+    private function calendar(Request $request): Response
+    {
+        $language = $this->language($request);
+        $unavailable = (new VacationCopy($language))->text('calendar_unavailable');
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
+        $plain = ['Content-Type' => 'text/plain; charset=UTF-8', ...$headers];
+        try {
+            $query = (string) $request->server('QUERY_STRING', '');
+            if (preg_match('/\Acalendar=([1-9][0-9]*)\z/', $query, $match) !== 1) {
+                return new Response($unavailable, 400, $plain);
+            }
+            $id = VacationCommand::positiveInteger($match[1]);
+            $document = $this->vacation->ownApprovedCalendar($id, (new Copy($language))->text('EVENT_VACATION'));
+            if ($document === []) {
+                return new Response($unavailable, 404, $plain);
+            }
+
+            return new Response($document['content'], 200, [
+                'Content-Type' => 'text/calendar; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="'.$document['filename'].'"',
+                ...$headers,
+            ]);
+        } catch (AuthenticationException|AuthorizationException $error) {
+            throw $error;
+        } catch (InvalidArgumentException) {
+            return new Response($unavailable, 400, $plain);
+        } catch (Throwable) {
+            return new Response($unavailable, 503, $plain);
+        }
     }
 
     public function store(Request $request)
@@ -42,9 +78,15 @@ final class LocalWebVacationController extends Controller
         }
     }
 
+    private function language(Request $request): string
+    {
+        $language = $request->session()->get('lang', 'de');
+        return in_array($language, ['de', 'en', 'zh'], true) ? $language : 'de';
+    }
+
     private function page(Request $request,?string $error=null,int $status=200)
     {
-        $language=$request->session()->get('lang','de');$language=is_string($language)&&in_array($language,['de','en','zh'],true)?$language:'de';
+        $language = $this->language($request);
         try {
             [$scope,$state,$page,$preview]=$this->selection($request);
             $snapshot=$this->vacation->page($scope,$state,$page,$preview);

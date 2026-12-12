@@ -70,4 +70,21 @@ check('clock rollback after completed break rejected',denied(fn()=>attendance_tr
 check('clock rollback keeps work open',att_one($db,'SELECT ended_at FROM work_sessions WHERE id=1')['ended_at']===null);
 check('clock rollback cannot create a new overlapping break',denied(fn()=>attendance_transition($db,1,'web:1','clock-back-pause1','pause_start')));
 check('rejected transitions create no punch event',(int)$db->query('SELECT COUNT(*) FROM attendance_events')->fetchColumn()===0);
+// A status read may confirm an exact web event, even after the session changed.
+$db = fixture();
+$metadata = ['location' => 'home_office', 'note' => 'Besprechung'];
+$start = attendance_transition($db, 1, 'web:1', 'receipt-start-0001', 'start', false, null, true, $metadata);
+$record = $start['record_id'];
+attendance_transition($db, 1, 'web:1', 'receipt-pause-0001', 'pause_start', false, $record, true);
+$db->exec('PRAGMA query_only=ON');
+$receipt = attendance_web_receipt($db, 1, 'receipt-start-0001/start/0/');
+check('lost start confirmed without replay or stale state', $receipt['start_metadata'] === $metadata
+    && $receipt['local_time'] === $start['local_time'] && !isset($receipt['state'])
+    && attendance_status($db, 1)['state'] === 'paused');
+check('web receipt requires the original owner', attendance_web_receipt($db, 2, 'receipt-start-0001/start/0/') === null);
+check('web receipt requires the original action', attendance_web_receipt($db, 1, 'receipt-start-0001/end/0/') === null);
+check('web receipt requires the original record and confirmation', attendance_web_receipt($db, 1, "receipt-pause-0001/pause_start/0/$record") !== null
+    && attendance_web_receipt($db, 1, 'receipt-pause-0001/pause_start/0/') === null
+    && attendance_web_receipt($db, 1, "receipt-pause-0001/pause_start/1/$record") === null);
+check('invalid web receipt reference rejected', denied(fn() => attendance_web_receipt($db, 1, 'receipt-pause-0001/pause_start/0/01')));
 echo "$passed booking/reporting assertions passed\n";

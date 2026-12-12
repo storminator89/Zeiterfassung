@@ -6,7 +6,7 @@ namespace App\Chrono;
 interface ChronoReads
 {
     /** Existing attendance.php?format=status shape; always the authenticated user. */
-    public function attendanceStatus(): array;
+    public function attendanceStatus(?string $receiptReference = null): array;
 
     /** Own raw rows; callers explicitly opt into native instant/id ordering before paging. */
     public function reportRows(bool $chronological = false): array;

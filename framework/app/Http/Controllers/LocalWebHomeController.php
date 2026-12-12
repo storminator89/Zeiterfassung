@@ -9,6 +9,7 @@ use App\Vacation\VacationWeb;
 use InvalidArgumentException;
 use App\View\ExistingUi\Copy;
 use App\View\ExistingUi\Interactions;
+use App\View\ExistingUi\TimeRecordFilter;
 use App\View\ExistingUi\TimeRecordsPage;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\View\View;
@@ -42,6 +43,14 @@ final class LocalWebHomeController extends Controller
         }
         $language = $request->session()->get('lang', 'de');
         $language = is_string($language) && in_array($language, ['de', 'en', 'zh'], true) ? $language : 'de';
+        $copy = new Copy($language);
+        try {
+            // Search text stays out of URLs, history and ordinary access logs.
+            $filter = TimeRecordFilter::fromRequest($query,
+                rawurldecode($request->headers->get('X-Chrono-Record-Search', '')), new \DateTimeImmutable());
+        } catch (InvalidArgumentException $error) {
+            return $this->text($error->getMessage(), 400);
+        }
         $page = max(1, intval($request->query('page', 1)));
         $records = $this->reads->reportRows(chronological: true);
         $listConflicts = \report_absence_conflicts($records);
@@ -49,6 +58,7 @@ final class LocalWebHomeController extends Controller
         $absenceOverlapLookup = \time_record_absence_overlap_lookup($records);
         // Classify the complete already-own-scoped snapshot before slicing it.
         $visible = $reviewOnly ? \time_record_review_rows($records, $listConflicts, $workOverlapLookup, $absenceOverlapLookup) : $records;
+        $visible = $filter->select($visible, $copy);
         $totalRecords = count($visible);
         // Both native modes clamp to this same own snapshot's matching count.
         $page = min($page, max(1, (int) ceil($totalRecords / 10)));
@@ -65,12 +75,12 @@ final class LocalWebHomeController extends Controller
         // Native ten-RAW-row pagination precedes grouping, but totals and
         // conflict evidence use the complete own rows from that same snapshot.
         return view('chrono.time-records', ['records' => new TimeRecordsPage(
-            new Copy($language), \report_time_record_groups($pagedRows, $records, $listConflicts),
+            $copy, \report_time_record_groups($pagedRows, $records, $listConflicts),
             $page, (int) ceil($totalRecords / 10),
             csvExport: $this->router->has('chrono.export-csv'),
             reviewOnly: $reviewOnly, totalRecords: $totalRecords, localTimeFindings: $localTimeFindings,
             historyLinks: $this->interactions->history, workOverlapFindings: $workOverlapFindings,
-            absenceOverlapFindings: $absenceOverlapFindings,
+            absenceOverlapFindings: $absenceOverlapFindings, filter: $filter,
             storedValuesExport: $this->router->has('chrono.export-stored-values') && $this->reads instanceof OwnStoredValuesExportReads,
         )]);
     }

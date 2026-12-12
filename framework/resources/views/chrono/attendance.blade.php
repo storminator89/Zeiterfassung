@@ -1,8 +1,13 @@
 @extends('chrono.layouts.app')
 
 @section('content')
-<main class="container mx-auto px-4 py-8 chrono-page chrono-today">
-    <header class="chrono-today-heading"><h1>Heute</h1></header>
+<main class="container mx-auto chrono-page chrono-today">
+    <header class="chrono-today-heading">
+        <div><h1>Heute</h1>@if (isset($today))<time datetime="{{ $today }}">{{ \App\View\ExistingUi\HumanTime::day($today) }}</time>@endif</div>
+        @if ($page->interactions->dashboard)
+            <a class="chrono-week-shortcut" href="dashboard.php#dashboard-calendar"><x-chrono-icon name="calendar" size="18" />Meine Woche<x-chrono-icon name="arrow-right" size="16" /></a>
+        @endif
+    </header>
     <div class="chrono-clock-layout chrono-today-workspace">
         <div class="min-w-0 chrono-clock-main">
             <section class="card bg-base-100 shadow-xl">
@@ -57,6 +62,26 @@
             </section>
         </aside>
     </div>
+    @php($recentDecision = $ownCorrectionDecisions->result['recent'][0] ?? null)
+    @if (($ownOpenReview['count'] ?? 0) > 0 || $recentDecision)
+        <nav class="chrono-attention" aria-label="Meine Hinweise">
+            @if (($ownOpenReview['count'] ?? 0) > 0)
+                <a href="attendance.php?panel=reports#home-reports" data-home-dialog="home-reports">
+                    <x-chrono-icon name="clock" size="18" />
+                    {{ $ownOpenReview['count'] }} {{ $ownOpenReview['count'] === 1 ? 'ältere Buchung offen' : 'ältere Buchungen offen' }}
+                    <x-chrono-icon name="arrow-right" size="16" />
+                </a>
+            @endif
+            @if ($recentDecision)
+                <a href="{{ $recentDecision['url'] }}">
+                    <x-chrono-icon name="pencil" size="18" />
+                    <span>Korrektur #{{ $recentDecision['request_id'] }} · {{ $ownCorrectionDecisions->text('status_'.$recentDecision['status']) }}</span>
+                    <time datetime="{{ $recentDecision['datetime'] }}">{{ \App\View\ExistingUi\HumanTime::full($recentDecision['datetime']) }}</time>
+                    <x-chrono-icon name="arrow-right" size="16" />
+                </a>
+            @endif
+        </nav>
+    @endif
     <nav class="chrono-today-shortcuts" aria-label="Weitere Aufgaben">
         @if ($vacationAvailable)<a href="vacation.php"><span class="chrono-shortcut-icon"><x-chrono-icon name="plane" size="20" /></span><span>Urlaub beantragen</span></a>@endif
         <a href="attendance.php?panel=absence#home-absence" data-home-dialog="home-absence"><span class="chrono-shortcut-icon"><x-chrono-icon name="calendar-off" size="20" /></span><span>{{ $vacationAvailable ? 'Krankheit melden' : 'Abwesenheit erfassen' }}</span></a>
@@ -65,6 +90,7 @@
     </nav>
 
     @if ($page->interactions->home)
+    @include('chrono.partials.record-filters')
     <div id="time-records-feedback" class="chrono-ledger-feedback mt-8" hidden>
         <p id="time-records-message" role="status"></p>
         <button id="time-records-retry" type="button" class="btn btn-primary">Erneut laden</button>

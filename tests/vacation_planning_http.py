@@ -184,19 +184,35 @@ def verify():
     assert leave_credits(alice) == [], 'Pending leave already credited'
     proposal = bob.get(alice_preview)
     assert 'Nach Freigabe unter Mindestbesetzung' in proposal
-    assert re.search(r'<td>'+VACATION_DATE.isoformat()+r'</td><td>3</td><td>2</td><td>3</td>', proposal), 'Expected availability 3→2 at minimum 3'
+    cells = [re.findall(r'<t[hd]\b[^>]*>\s*([^<>]+?)\s*</t[hd]>', row)
+             for row in re.findall(r'<tr\b[^>]*>(.*?)</tr>', proposal, re.S)]
+    assert [VACATION_DATE.strftime('%d.%m.%Y'), '3', '2', '3'] in cells, 'Expected availability 3→2 at minimum 3'
     assert '06:00 h' in proposal, 'Six-hour part-time credit missing from preview'
     bob.post(review, {'action': 'approve', 'request_id': alice_request, 'revision': '1',
                       'command_id': secrets.token_hex(16), 'plan_hash': field(proposal, 'plan_hash'),
                       'reason': 'Fixture Freigabe trotz Mindestbesetzung'}, csrf_path=alice_preview)
     accepted = alice.get('/vacation.php')
     assert 'data-vacation-state="approved"' in accepted
+    calendar_path = '/vacation.php?calendar=' + alice_request
+    assert 'href="' + calendar_path[1:] + '"' in accepted
+    with alice.opener.open(BASE + calendar_path) as response:
+        assert response.headers.get_content_type() == 'text/calendar'
+        assert response.headers.get_content_disposition() == 'attachment'
+        assert 'no-store' in response.headers['Cache-Control']
+        calendar = response.read().decode()
+    assert 'DTSTART;VALUE=DATE:' + VACATION_DATE.strftime('%Y%m%d') in calendar
+    assert 'DTEND;VALUE=DATE:' + (VACATION_DATE + timedelta(days=1)).strftime('%Y%m%d') in calendar
+    assert PRIVATE_REASON not in calendar and not any(name in calendar for name in NAMES)
+    bob.get(calendar_path, status=404)
+    admin.get(calendar_path, status=404)
+    alice.get(calendar_path + '&scope=review', status=400)
     credits = leave_credits(alice)
     assert len(credits) == 1 and credits[0][-1] == '360', 'Expected exact part-time credit in own export'
     print('PASS delegated 3→2 warning, reasoned approval, exact six-hour credit and no self/foreign review')
 
     alice.post('/vacation.php', {'action': 'request_cancel', 'request_id': alice_request, 'revision': '2',
                                 'command_id': secrets.token_hex(16), 'reason': 'Fixture Stornowunsch'})
+    alice.get(calendar_path, status=404)
     cancellation = '/vacation.php?scope=review&state=cancel_pending'
     assert NAMES[1] in bob.get(cancellation)
     admin.post(delegation, {'action': 'revoke', 'delegation_id': delegation_id, 'reason': 'Fixture Vertretung beendet'})

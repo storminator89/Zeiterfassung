@@ -1,8 +1,8 @@
 # Local MCP over the existing own-account API
 
 This implements #422 on the Laravel foundation, using exactly `laravel/mcp`
-`1.1.2` (locked source `ab9238ce6c89095679651dd3d19d67641d73a436`).
-Composer uses the closed range `1.1.2 - 1.1.2` to retain exactly that version
+`1.4.0` (locked source `27ef953f1e6b23e347964e573e1a03f6bd04f4e5`).
+Composer uses the closed range `1.4.0 - 1.4.0` to retain exactly that version
 while keeping strict Composer validation free of its optional exact-pin warning.
 The primary user-facing transport is stateless **Streamable HTTP** at `/mcp`.
 Every user connects that same URL with their own existing personal API key in
@@ -190,7 +190,7 @@ permit API inspection and bridge/UI tests, but cannot substitute for Blade.
 No PR/CI or release result is implied by these local checks.
 
 Sources checked 2026-10-30: [Laravel MCP](https://laravel.com/docs/13.x/mcp),
-[pinned protocol enum](https://github.com/laravel/mcp/blob/v1.1.2/src/Enums/ProtocolVersion.php),
+[pinned protocol enum](https://github.com/laravel/mcp/blob/v1.4.0/src/Enums/ProtocolVersion.php),
 [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview),
 [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization),
 [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662.html).

@@ -25,14 +25,20 @@ final readonly class TimeRecordsPage
         public bool $storedValuesExport = false,
         /** Visible own-row flags, without other entries or account data. */
         public array $absenceOverlapFindings = [],
+        public ?TimeRecordFilter $filter = null,
     ) {}
 
     public function location(mixed $value): string
     {
+        return self::locationLabel($this->copy, $value);
+    }
+
+    public static function locationLabel(Copy $copy, mixed $value): string
+    {
         return match($value) {
-            'office'=>$this->copy->text('LOCATION_OFFICE'),
-            'home_office'=>$this->copy->text('LOCATION_HOME_OFFICE'),
-            'business_trip'=>$this->copy->text('LOCATION_BUSINESS_TRIP'),
+            'office'=>$copy->text('LOCATION_OFFICE'),
+            'home_office'=>$copy->text('LOCATION_HOME_OFFICE'),
+            'business_trip'=>$copy->text('LOCATION_BUSINESS_TRIP'),
             null,''=>'—', default=>(string)$value,
         };
     }

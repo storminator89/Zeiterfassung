@@ -79,7 +79,7 @@
         let expectedRecord = state !== 'absent' && recordString(document.body.dataset.attendanceRecord)
             ? document.body.dataset.attendanceRecord : null;
         let busy = false, refreshing = null, revision = 0, pending = null, supportsStartMetadata = false;
-        let pendingVerified = true;
+        let pendingVerified = true, storedPending = null;
         const liveSession = document.querySelector('[data-live-session]');
         const liveSessionValue = liveSession?.querySelector('[data-live-session-value]');
         let sessionClock = null;
@@ -103,7 +103,7 @@
             pendingVerified = false;
             document.documentElement.dataset.attendanceController = 'blocked';
             buttons().forEach(button => { button.disabled = true; });
-            message('Buchungen bleiben gesperrt: Ein vorhandener oder nicht prüfbarer Vorgang darf nicht überschrieben oder einer anderen Anmeldung zugeordnet werden. Bitte Browserspeicher und ursprüngliche Buchung klären; danach bewusst neu laden. Keine automatische Wiederholung.');
+            message('Buchung gesperrt. Bitte Anmeldung und letzte Buchung prüfen, dann neu laden.');
         }
         try {
             const raw = sessionStorage.getItem(pendingKey);
@@ -118,6 +118,7 @@
                     blockUnverifiedPending();
                     // Preserve foreign/malformed values, never delete to unblock.
                 } else {
+                    storedPending = raw;
                     pending = stored.event; // Legacy omission must replay unchanged, never bind to a new record.
                 }
             }
@@ -128,16 +129,45 @@
         }
         function rememberPending() {
             try {
-                if (pending) {
-                    const value = JSON.stringify({userId, session: token, event: pending});
-                    sessionStorage.setItem(pendingKey, value);
-                    // A successful in-page assignment is not proof that Reload
-                    // can recover this exact event. Never POST without readback.
-                    return sessionStorage.getItem(pendingKey) === value;
+                // A page restored from the back/forward cache must not overwrite
+                // another page's newer attempt or replay one already settled.
+                if (sessionStorage.getItem(pendingKey) !== storedPending) {
+                    blockUnverifiedPending();
+                    return false;
                 }
-                sessionStorage.removeItem(pendingKey);
+                const value = pending ? JSON.stringify({userId, session: token, event: pending}) : null;
+                if (value === null) sessionStorage.removeItem(pendingKey);
+                else sessionStorage.setItem(pendingKey, value);
+                if (sessionStorage.getItem(pendingKey) !== value) return false;
+                storedPending = value;
                 return true;
             } catch (ignored) { return false; }
+        }
+        function settlePending() {
+            pending = null;
+            if (!rememberPending()) blockUnverifiedPending();
+        }
+        function clearStartFields() {
+            document.querySelectorAll('[data-start-metadata]').forEach(fields => {
+                fields.querySelector('#attendance-location').value = 'office';
+                fields.querySelector('#attendance-note').value = '';
+            });
+        }
+        function recoverReceipt(receipt) {
+            if (!pending || receipt?.event_id !== pending.event_id || receipt.action !== pending.action
+                || (receipt.start_metadata?.location ?? 'office') !== (pending.location ?? 'office')
+                || (receipt.start_metadata?.note ?? '') !== (pending.note ?? '')) return false;
+            const stamp = new Date(receipt.local_time);
+            if (typeof receipt.local_time !== 'string' || Number.isNaN(stamp.getTime())) return false;
+            const time = stamp.toLocaleString('de-DE', {day:'2-digit', month:'2-digit', year:'numeric',
+                hour:'2-digit', minute:'2-digit', timeZone:'Europe/Berlin'});
+            if (pending.action === 'start') clearStartFields();
+            settlePending();
+            if (pendingVerified) {
+                message([`Buchung bestätigt · ${time}`, receipt.pause_warning,
+                    receipt.overlap_warning ? 'Überschneidung prüfen.' : ''].filter(Boolean).join(' '));
+            }
+            return true;
         }
         async function request(url, options = {}) {
             const controller = new AbortController();
@@ -308,7 +338,13 @@
             if (!refreshing) {
                 const startedAt = revision;
                 refreshing = (async () => {
-                    const response = await request('attendance.php?format=status' + (document.querySelector('[data-home-balance]') ? '&home_balance=1' : ''), {cache: 'no-store', redirect: 'error'});
+                    const headers = {};
+                    if (pending && pendingVerified) {
+                        headers['X-CSRF-Token'] = token;
+                        headers['X-Chrono-Receipt'] = [pending.event_id, pending.action,
+                            pending.confirm_end_pause, pending.expected_record ?? ''].join('/');
+                    }
+                    const response = await request('attendance.php?format=status' + (document.querySelector('[data-home-balance]') ? '&home_balance=1' : ''), {cache: 'no-store', redirect: 'error', headers});
                     const observedMillis = performance.now();
                     if (!response.ok) throw responseError('Anzeige konnte nicht aktualisiert werden. Bitte Seite neu laden.', response);
                     const data = await readJson(response);
@@ -316,11 +352,24 @@
                         || (data.state === 'absent' ? data.expected_record !== null : !recordString(data.expected_record))) {
                         throw new Error('Anwesenheitsstatus und Sitzungsbindung konnten nicht geladen werden. Bitte neu laden.');
                     }
-                    if (startedAt === revision && !busy) { supportsStartMetadata = data.start_metadata_version === 1; render(data.state, data.expected_record); updateLiveSession(data, observedMillis); renderRecent(data.records); applyReportFinality(data.report_finality); applyHomeBalance(data.home_balance); }
+                    if (startedAt !== revision || busy || !pendingVerified) return null;
+                    const recovered = recoverReceipt(data.receipt);
+                    supportsStartMetadata = data.start_metadata_version === 1;
+                    render(data.state, data.expected_record);
+                    updateLiveSession(data, observedMillis);
+                    renderRecent(data.records);
+                    applyReportFinality(data.report_finality);
+                    applyHomeBalance(data.home_balance);
+                    return recovered;
                 })().finally(() => { refreshing = null; });
             }
-            await refreshing;
-            if (includeTable && typeof window.updateTimeRecordsTable === 'function') {
+            const recovered = await refreshing;
+            // A read begun before the punch cannot acknowledge that punch.
+            if (recovered === null) {
+                if (!busy && pendingVerified) return refresh(includeTable);
+                return;
+            }
+            if ((includeTable || recovered) && typeof window.updateTimeRecordsTable === 'function') {
                 const updated = await window.updateTimeRecordsTable();
                 if (!updated) throw new Error('Arbeitszeittabelle konnte nicht aktualisiert werden.');
             }
@@ -362,8 +411,9 @@
             // Applies to new events AND retries. Failure keeps the same in-page
             // identity and any stored uncertain event, but sends no mutation.
             if (!rememberPending()) {
+                if (!pendingVerified) return;
                 render();
-                message('Dieser Buchungsversuch wurde nicht gesendet: Der Vorgang kann im Browserspeicher nicht unverändert gesichert werden. Er bleibt auf dieser Seite erhalten. Bereits unbestätigte Vorgänge nicht löschen; bitte Browserspeicher und Anmeldung prüfen und dieselbe Aktion erneut versuchen.');
+                message('Nicht gesendet. Bitte Browserspeicher prüfen und dieselbe Aktion erneut versuchen.');
                 return;
             }
             busy = true; revision++; render();
@@ -371,14 +421,19 @@
             try {
                 const response = await request('attendance.php', {method: 'POST', redirect: 'error',
                     body: new URLSearchParams({...pending, csrf_token: token})});
-                if (!response.ok && response.status < 500 && ![401, 403].includes(response.status)) { expectedRecord = null; pending = null; rememberPending(); }
                 const data = await readJson(response);
+                // Only an explicit application rejection can retire this ID.
+                // A proxy error, throttling or a broken response is inconclusive.
+                if ([400, 409].includes(response.status) && data?.success === false && typeof data.message === 'string') {
+                    expectedRecord = null;
+                    settlePending();
+                }
                 if (!response.ok) throw responseError(data.message || 'Buchung wurde nicht bestätigt.', response);
                 if (!data.success || data.event_id !== pending.event_id || !Object.hasOwn(allowed, data.state) || !acknowledgedStartMetadata(pending, data)) throw new Error('Keine gültige Buchungsbestätigung erhalten. Dieselbe Aktion erneut versuchen.');
-                if (pending.action === 'start') {
-                    document.querySelectorAll('[data-start-metadata]').forEach(fields => { fields.querySelector('#attendance-location').value = 'office'; fields.querySelector('#attendance-note').value = ''; });
-                }
-                pending = null; rememberPending(); confirmed = true;
+                if (pending.action === 'start') clearStartFields();
+                settlePending();
+                if (!pendingVerified) return;
+                confirmed = true;
                 render(data.state, null); // Cached acknowledgment is not a current session binding.
                 // Any confirmed end changes completed totals; invalidate until a fresh server read.
                 // This may be a historical cached warning. It proves neither a
@@ -398,8 +453,10 @@
             } finally {
                 busy = false; render();
             }
-            if (confirmed || !pending) {
-                try { await refresh(true); }
+            if (pendingVerified) {
+                // After a lost reply only read the server's receipt. Mutations
+                // always require an explicit click with the same event ID.
+                try { await refresh(confirmed || !pending); }
                 catch (error) { message(`${confirmed ? 'Buchung bestätigt. ' : ''}${error.message}`); }
             }
         });
@@ -441,7 +498,7 @@
         render();
         if (pending) {
             if (pending.action === 'end') invalidateReportValues();
-            message('Eine Buchung wurde noch nicht bestätigt. Dieselbe Aktion erneut versuchen.');
+            message('Bestätigung ausstehend. Bei Bedarf dieselbe Buchung erneut senden.');
         }
         window.addEventListener('pageshow', refreshQuietly);
         window.addEventListener('focus', refreshQuietly);

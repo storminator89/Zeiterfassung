@@ -4,6 +4,7 @@ use App\Accounts\AccountLifecycleAuthority;
 use App\Vacation\LeaveAccount;
 use App\Vacation\LeaveAccountActivation;
 use App\Vacation\PlanningSchema;
+use App\Vacation\VacationCalendar;
 use App\Vacation\VacationCommand;
 use App\Vacation\VacationWorkflow;
 
@@ -89,8 +90,23 @@ check(conflict(fn () => $submit($days[0],$days[0])),'One day cannot be reserved 
 check(conflict(fn () => $submit($days[2],$days[4])),'Insufficient balance rolls back a multi-day request');
 check($db->query('SELECT COUNT(*) FROM vacation_requests')->fetchColumn()===1,'Refused requests have no receipt and no added row');
 
+$calendar = static fn (AccountLifecycleAuthority $owner, array $request, string $title = 'Urlaub'): array =>
+    $work(static fn () => VacationCalendar::ownApprovedLocked($db, $owner, (int) $request['request_id'], $title));
+check($calendar($employee, $existing) === [], 'Pending leave cannot be exported');
+
 $plan = $review($existing);
 $approved = $act($admin,'approve',$existing,['plan_hash'=>$plan['plan_hash']]);
+$event = $calendar($employee, $approved);
+check($calendar($admin, $approved) === [] && $calendar($employee, $approved) === $event,
+    'Only the owner can download an approved request and repeated downloads are stable');
+$lines = explode("\r\n", $event['content']);
+check(count($lines) === 13 && $lines[0] === 'BEGIN:VCALENDAR' && $lines[11] === 'END:VCALENDAR' && $lines[12] === ''
+    && preg_match('/\AUID:[a-f0-9]{64}\z/', $lines[4]) && preg_match('/\ADTSTAMP:[0-9]{8}T[0-9]{6}Z\z/', $lines[5])
+    && $lines[6] === 'DTSTART;VALUE=DATE:'.$start->format('Ymd')
+    && $lines[7] === 'DTEND;VALUE=DATE:'.$start->modify('+1 day')->format('Ymd')
+    && $lines[8] === 'SUMMARY:Urlaub' && $lines[9] === 'CLASS:PRIVATE'
+    && !str_contains($event['content'], 'employee') && !str_contains($event['content'], 'Synthetic'),
+    'Private one-day ICS contains only dates, opaque UID and localized title');
 $creditId = (int)$approved['credited_record_ids'][0];
 check(att_one($db,'SELECT planned_minutes FROM zeiterfassung WHERE id=?',[$creditId])['planned_minutes']===360,
     'One full leave day credits the employee’s six scheduled hours');
@@ -99,7 +115,9 @@ check(LeaveAccount::balance($db,1,$year)['available']===2 && LeaveAccount::balan
     'Approval replaces the reservation without a second debit');
 $cancel = $act($employee,'request_cancel',$approved);
 check(LeaveAccount::balance($db,1,$year)['available']===2,'A cancellation request does not yet release approved days');
+check($calendar($employee, $approved) === [], 'Cancellation pending disables a previous calendar link');
 $cancelled = $act($admin,'approve_cancel',$cancel);
+check($calendar($employee, $approved) === [], 'A cancelled request cannot be downloaded');
 check($cancelled['state']==='cancelled' && LeaveAccount::balance($db,1,$year)['available']===3,
     'Approved cancellation releases exactly its original day');
 check(att_one($db,'SELECT id FROM zeiterfassung WHERE id=?',[$creditId])===null && $db->query('SELECT COUNT(*) FROM vacation_credits')->fetchColumn()===1,
@@ -122,3 +140,10 @@ $adjust($yearRight,'entitlement',8);
 $cross = $submit($from,$to);
 check($cross['state']==='pending' && LeaveAccount::balance($db,1,$yearLeft)['reserved']>0
     && LeaveAccount::balance($db,1,$yearRight)['reserved']>0, 'Cross-year reservation posts to each calendar year');
+
+$approvedCross = $act($admin, 'approve', $cross, ['plan_hash' => $review($cross)['plan_hash']]);
+$crossEvent = $calendar($employee, $approvedCross, '休假')['content'];
+check(str_contains($crossEvent, 'DTSTART;VALUE=DATE:'.$yearLeft.'1229')
+    && str_contains($crossEvent, 'DTEND;VALUE=DATE:'.$yearRight.'0106')
+    && str_contains($crossEvent, 'SUMMARY:休假') && !str_contains($crossEvent, $lines[4]),
+    'A cross-year event includes the last vacation day, uses a distinct UID and supports Unicode');

@@ -1,19 +1,124 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: Tabler 1.7.1 · scope: supervisor */
 /* Hallmark · pre-emit critique: one team ledger, aligned filters, optional bounded diagrams. */
-.chrono-supervisor .chrono-team-presence {
+.chrono-roster .card-header { gap:var(--space-sm); }
+.chrono-roster-time, .chrono-roster-count {
+    color:var(--color-muted);
+    font-size:var(--text-sm);
+    font-variant-numeric:tabular-nums;
+}
+.chrono-roster-time { margin-inline-start:auto; }
+.chrono-roster-filters {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,9.75rem),1fr));
+    gap:var(--space-sm);
+}
+.chrono-roster-filter {
+    --roster-color:var(--color-accent);
+    display:grid;
+    grid-template-columns:1fr auto;
+    align-items:center;
+    gap:var(--space-2xs);
+    text-align:start;
+    padding:var(--space-sm) var(--space-md);
+    border-radius:var(--radius-card);
+    border:1px solid var(--color-rule);
+    background-color:var(--color-paper);
+    color:var(--color-ink);
+    cursor:pointer;
+}
+.chrono-roster-filter[data-roster-state="working"] { --roster-color:var(--color-success); }
+.chrono-roster-filter[data-roster-state="paused"] { --roster-color:#cd7c18; }
+.chrono-roster-filter[data-roster-state="absent"] { --roster-color:var(--color-muted); }
+.chrono-roster-filter[data-roster-state="unknown"] { --roster-color:var(--color-error); }
+.chrono-roster-filter:is(:hover,[aria-pressed="true"]) {
+    border-color:var(--roster-color);
+    background:color-mix(in oklab,var(--roster-color) 7%,var(--color-paper));
+}
+.chrono-roster-filter[aria-pressed="true"] { box-shadow:inset 0 0 0 1px var(--roster-color); }
+.chrono-roster-filter strong {
+    grid-area:1 / 1;
+    font-size:1.55rem;
+    line-height:1.2;
+    font-weight:650;
+    font-variant-numeric:tabular-nums;
+}
+.chrono-roster-filter .chrono-icon { color:var(--roster-color); }
+.chrono-roster-filter span {
+    grid-column:1 / -1;
+    font-size:var(--text-sm);
+    color:var(--color-ink-2);
+    overflow-wrap:anywhere;
+}
+.chrono-roster-toolbar {
     display:flex;
     flex-wrap:wrap;
-    gap:var(--space-sm) var(--space-xl);
+    align-items:center;
+    gap:var(--space-xs) var(--space-md);
+    margin-block:var(--space-md) var(--space-xs);
+}
+.chrono-roster-search {
+    position:relative;
+    flex:1 1 16rem;
+    max-width:23rem;
+    margin:0;
+}
+.chrono-roster-search .chrono-icon {
+    position:absolute;
+    inset-inline-start:var(--space-sm);
+    top:50%;
+    transform:translateY(-50%);
+    color:var(--color-muted);
+    pointer-events:none;
+}
+.chrono-roster-search input { padding-inline-start:2.5rem; }
+.chrono-supervisor .chrono-team-presence {
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));
+    gap:0 var(--space-lg);
     margin:0;
     padding:0;
     list-style:none;
+    max-height:22rem;
+    overflow:auto;
 }
 .chrono-supervisor .chrono-team-presence li {
-    display:flex;
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr) auto;
     align-items:center;
-    justify-content:space-between;
-    gap:var(--space-md);
-    min-width:12rem;
+    gap:var(--space-xs);
+    padding-block:var(--space-sm);
+    border-block-end:1px solid var(--color-paper-3);
+}
+.chrono-team-presence bdi { font-weight:550; overflow-wrap:anywhere; }
+.chrono-roster-avatar {
+    display:grid;
+    place-items:center;
+    border-radius:50%;
+    width:2rem;
+    height:2rem;
+    color:var(--color-accent);
+    background:color-mix(in oklab,var(--color-accent) 9%,var(--color-paper));
+    font-size:var(--text-sm);
+    font-weight:600;
+}
+.chrono-team-presence [data-presence="working"] { background:color-mix(in oklab,var(--color-success) 11%,var(--color-paper)); }
+.chrono-team-presence [data-presence="paused"] { background:color-mix(in oklab,#cd7c18 13%,var(--color-paper)); }
+.chrono-team-presence [data-presence="unknown"] { background:color-mix(in oklab,var(--color-error) 10%,var(--color-paper)); }
+.chrono-team-presence [data-presence="unknown"]::before { background:var(--color-error); }
+.chrono-roster-empty { text-align:center; color:var(--color-muted); padding:var(--space-md); }
+@media (max-width:640px) {
+    .chrono-roster .card-header .card-title { flex:1; }
+    .chrono-roster-time { flex-basis:100%;order:1; }
+    .chrono-roster-filters { grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs); }
+    .chrono-roster-filter { padding:var(--space-xs) var(--space-sm); }
+    .chrono-roster-filter:nth-child(odd):last-child { grid-column:1 / -1; }
+    .chrono-roster-search { max-width:none;flex-basis:100%; }
+    .chrono-team-presence .chrono-presence-label { grid-column:2;justify-self:start; }
+    .chrono-team-presence .chrono-roster-avatar { grid-row:1 / 3; }
+    .chrono-supervisor .chrono-team-presence li { row-gap:var(--space-2xs); }
+}
+@media (forced-colors:active) {
+    .chrono-roster-filter[aria-pressed="true"] { outline:2px solid Highlight;outline-offset:-4px; }
 }
 .chrono-supervisor .chrono-team-filters {
     display:flex;

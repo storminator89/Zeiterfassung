@@ -1,4 +1,4 @@
-FROM php:8.5.12-apache-trixie@sha256:7cd25eb48f9763dfeabe8fda3939897aca2001802fadeafa1b602f26c735ef96
+FROM php:8.5.13-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1
 # PDO SQLite and mbstring are included in the official image.
 WORKDIR /var/www/html
 COPY . /var/www/html

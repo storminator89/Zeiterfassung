@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 # Explicit operator/candidate image; the root Dockerfile is the Laravel web default.
-FROM php:8.5.12-apache-trixie@sha256:7cd25eb48f9763dfeabe8fda3939897aca2001802fadeafa1b602f26c735ef96 AS dependencies
+FROM php:8.5.13-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1 AS dependencies
 WORKDIR /opt/chrono/framework
 ENV APP_ENV=production APP_DEBUG=false \
     FRAMEWORK_FRESH_WEB_ENABLED=false \
     FRAMEWORK_CHRONO_READ_ENABLED=false FRAMEWORK_CHRONO_WRITE_ENABLED=false
 # Official Composer release, hash from https://getcomposer.org/download/.
-ADD --checksum=sha256:7a2d379d5b8ffdaa028580ef26494c36d2feef4b178d3dd1473a4dbc5e17c8d6 https://getcomposer.org/download/2.10.3/composer.phar /usr/local/bin/composer.phar
+ADD --checksum=sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de https://getcomposer.org/download/2.11.4/composer.phar /usr/local/bin/composer.phar
 RUN apt-get update \
     && apt-get install -y --no-install-recommends unzip \
     && rm -rf /var/lib/apt/lists/*
@@ -22,7 +22,7 @@ RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sess
     && COMPOSER_ALLOW_SUPERUSER=1 php /usr/local/bin/composer.phar install --no-dev --prefer-dist --no-interaction --no-progress --no-plugins \
     && php /usr/local/bin/composer.phar check-platform-reqs --no-dev
 
-FROM php:8.5.12-apache-trixie@sha256:7cd25eb48f9763dfeabe8fda3939897aca2001802fadeafa1b602f26c735ef96
+FROM php:8.5.13-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1
 WORKDIR /opt/chrono/framework
 ENV APP_ENV=production APP_DEBUG=false \
     FRAMEWORK_FRESH_WEB_ENABLED=false \

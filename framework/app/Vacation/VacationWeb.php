@@ -76,6 +76,13 @@ final readonly class VacationWeb
         },1);
     }
 
+    public function ownApprovedCalendar(int $requestId, string $title): array
+    {
+        return $this->snapshot(static fn (PDO $pdo, AccountLifecycleAuthority $actor): array =>
+            VacationCalendar::ownApprovedLocked($pdo, $actor, $requestId, $title)
+        );
+    }
+
     public function changeAccount(array $input): void
     {
         $this->requirePlanning();

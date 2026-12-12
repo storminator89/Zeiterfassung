@@ -1,5 +1,5 @@
-RedirectMatch 404 "(^|/)(\.|tests/|languages/|lib/|terminal-agent/)"
+RedirectMatch 404 "(^|/)(\.|tests/|languages/|lib/|terminal-agent/|deploy/|docs/|framework/|chrono-private/|chrono-data/|assets/db/)"
 Options -Indexes
-<FilesMatch "(^\.|\.(sqlite|sqlite3|db|key|log|bak|ini|env|md|py|sh)$|^(config|security|functions|router)\.php$)">
+<FilesMatch "(?i)(^\.|~$|\.(sqlite3?|db)(-(wal|shm|journal))?$|\.(key|pem|log|bak|ini|env|md|py|sh|ya?ml)$|^(config|security|functions|router)\.php$|^(operator-setup-token\.txt|runtime-admission\.json|preparation-receipt\.json|setup-profile\.json|local-first-user-setup\.json)$)">
     Require all denied
 </FilesMatch>

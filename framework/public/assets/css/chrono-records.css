@@ -1,0 +1,139 @@
+#record-filters {
+    margin-top:var(--space-lg);
+    padding:var(--space-md);
+    border:1px solid var(--color-rule);
+    border-radius:var(--radius-card);
+    background:var(--color-paper);
+}
+.chrono-record-filter-heading {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    min-height:2rem;
+    gap:var(--space-xs);
+    margin-bottom:var(--space-sm);
+}
+.chrono-record-filter-heading h2 {
+    margin:0;
+    font-size:var(--text-section);
+}
+.chrono-record-filter-fields {
+    display:grid;
+    grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) minmax(0,1fr) auto;
+    gap:var(--space-xs);
+    align-items:end;
+}
+.chrono-record-filter-fields > *,
+.chrono-record-dates > * {
+    min-width:0;
+}
+.chrono-record-filter-fields .form-control,
+.chrono-record-filter-fields .form-select,
+.chrono-record-filter-fields > .btn {
+    min-height:42px;
+}
+.chrono-record-search {
+    position:relative;
+}
+.chrono-record-search > svg {
+    position:absolute;
+    inset-inline-start:var(--space-sm);
+    top:50%;
+    transform:translateY(-50%);
+    color:var(--color-muted);
+    pointer-events:none;
+}
+#record-search {
+    scroll-margin-top:12rem;
+    padding-inline-start:2.5rem;
+}
+.chrono-record-dates {
+    grid-column:1/-1;
+    grid-row:2;
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:var(--space-xs);
+}
+.chrono-record-dates label {
+    display:block;
+    margin-bottom:var(--space-2xs);
+    font-size:var(--text-sm);
+    color:var(--color-muted);
+}
+.chrono-local-ui .chrono-today #timeRecordsContainer {
+    margin-top:var(--space-sm);
+}
+.chrono-record-results {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:var(--space-xs);
+    min-width:0;
+    font-size:var(--text-sm);
+    color:var(--color-muted);
+}
+.chrono-record-results strong {
+    color:var(--color-ink);
+    font-variant-numeric:tabular-nums;
+}
+.chrono-record-results span {
+    padding:var(--space-2xs) var(--space-xs);
+    background:color-mix(in srgb,var(--color-accent) 9%,var(--color-paper));
+    border-radius:var(--radius-card);
+    color:var(--color-accent);
+    overflow-wrap:anywhere;
+}
+@media (max-width:880px) {
+    .chrono-record-filter-fields {
+        grid-template-columns:repeat(2,minmax(0,1fr));
+    }
+    .chrono-record-search,
+    .chrono-record-filter-fields > .btn {
+        grid-column:1/-1;
+    }
+    .chrono-record-dates {
+        grid-row:auto;
+    }
+}
+@media (max-width:450px) {
+    #record-filters {
+        padding:var(--space-sm);
+    }
+    .chrono-record-filter-fields .form-select {
+        font-size:.875rem;
+        padding-inline-start:var(--space-xs);
+        padding-inline-end:1.75rem;
+    }
+    .chrono-record-dates {
+        grid-template-columns:minmax(0,1fr);
+    }
+    .chrono-record-filter-heading h2 {
+        font-size:var(--text-md);
+    }
+}
+#timeRecordsContainer .chrono-entry :is(.chrono-entry-note,.chrono-entry-place,.chrono-entry-findings) {
+    overflow-wrap:anywhere;
+    white-space:normal;
+}
+@media (max-width:640px) {
+    #timeRecordsContainer .chrono-ledger-head th,
+    #timeRecordsContainer .chrono-day-row td {
+        padding:var(--space-sm) var(--space-xs);
+        white-space:normal;
+        overflow-wrap:anywhere;
+    }
+    #timeRecordsContainer .chrono-ledger-head th:first-child { width:44%; }
+    #timeRecordsContainer .chrono-ledger-head th:not(:first-child) { width:28%; }
+    #timeRecordsContainer .chrono-day-row :is(.chrono-icon,.fa-pause) { display:none; }
+    #timeRecordsContainer .chrono-day-row td:first-child .flex { justify-content:center; }
+    #timeRecordsContainer .chrono-ledger-head th:first-child { text-align:center; }
+    #timeRecordsContainer .chrono-entry-period {
+        flex-wrap:wrap;
+        white-space:normal;
+    }
+    #timeRecordsContainer .chrono-entry-place { max-width:7rem; }
+}
+@media (max-width:370px) {
+    .chrono-record-filter-fields { grid-template-columns:minmax(0,1fr); }
+    #timeRecordsContainer .chrono-ledger-controls { flex-wrap:wrap; }
+}

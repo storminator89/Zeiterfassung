@@ -1,11 +1,10 @@
 {
   "manifest_version": 2,
   "name": "Quodara Chrono - Zeiterfassung",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Eine Erweiterung zur Zeiterfassung für Quodara",
   "permissions": [
-    "storage",
-    "activeTab"
+    "storage"
   ],
   "browser_action": {
     "default_popup": "popup.html",
@@ -24,5 +23,6 @@
     "gecko": {
       "id": "quodara-chrono@example.com"
     }
-  }
+  },
+  "content_security_policy": "default-src 'self'; connect-src https:; object-src 'none'; base-uri 'none'; form-action 'none'"
 }

@@ -28,6 +28,13 @@ return [
     'TEAM_STATUS_PAUSED' => '休息中',
     'TEAM_STATUS_ABSENT' => '未在崗',
     'TEAM_STATUS_UNKNOWN' => '狀態不明',
+    'TEAM_STATUS_ALL' => '全部',
+    'TEAM_STATUS_SEARCH' => '搜尋團隊成員',
+    'TEAM_STATUS_REFRESH' => '重新整理',
+    'TEAM_STATUS_NO_MATCH' => '沒有符合篩選條件的成員。',
+    'TEAM_STATUS_RESET' => '清除篩選',
+    'TEAM_STATUS_MATCHES' => '顯示 %d 人，共 %d 人',
+    'TEAM_RUNNING' => '進行中',
     'TEAM_STATUS_EMPTY' => '沒有已指派的團隊成員。',
     // Generic recorded absence planning; no health reason or detailed record fields.
     'TEAM_ABSENCE_TITLE' => '團隊缺勤',

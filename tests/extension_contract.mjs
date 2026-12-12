@@ -1,7 +1,7 @@
 // Pure JavaScript contract/memory-storage mocks only. No browser, extension
 // runtime, HTTP server, real credentials, or network requests are used.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {randomUUID} from 'node:crypto';
@@ -65,13 +65,12 @@ function server() {
 function environment(bundle, {store, mockServer = server(), handler} = {}) {
     const firefox = bundle === 'firefox_add_on';
     store ||= memory({apiUrl: baseUrl, authToken: token, authApiUrl: baseUrl}, firefox);
-    const elements = new Map(), calls = [], toasts = [], tabs = [], listeners = new Map();
+    const elements = new Map(), calls = [], listeners = new Map();
     const element = id => { if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id); };
     const sandbox = {
-        URL, AbortController, crypto: {randomUUID},
+        URL, TextEncoder, AbortController, crypto: {randomUUID},
         document: {getElementById: element, createElement: tag => new Element(tag), addEventListener: (name, handler) => listeners.set(name, handler), querySelector: () => element('tabs'), body: new Element()},
         window: {matchMedia: () => ({matches: false, addEventListener() {}}), setTimeout, clearTimeout, confirm: () => true},
-        M: {AutoInit() {}, updateTextFields() {}, toast: value => toasts.push(value), Tabs: {getInstance: () => ({select: tab => tabs.push(tab)})}},
         localStorage: {
             getItem: key => store.local.get(key) ?? null,
             setItem: (key, value) => { if (store.failSet) throw new Error('Synthetic storage unavailable'); store.local.set(key, value); store.writes.push({[key]: value}); },
@@ -93,7 +92,7 @@ function environment(bundle, {store, mockServer = server(), handler} = {}) {
     const context = vm.createContext(sandbox);
     vm.runInContext(readFileSync(`${root}${bundle}/popup.js`, 'utf8'), context);
     const run = code => vm.runInContext(code, context);
-    return {run, store, calls, toasts, tabs, element, sandbox, server: mockServer,
+    return {run, store, calls, element, sandbox, server: mockServer,
         start: async () => { await run('loadSavedData()'); await run('autoLogin()'); },
         startDom: () => listeners.get('DOMContentLoaded')(),
         saved: async key => JSON.parse(JSON.stringify(await run(`readSaved([${JSON.stringify(key)}])`)))[key],
@@ -105,7 +104,8 @@ for (const bundle of ['time-tracker-extension_edge', 'firefox_add_on']) {
         const e = environment(bundle);
         assert.equal(e.run(`validateApiUrl(' https://synthetic.invalid:443/api.php/ ')`), baseUrl);
         for (const url of ['http://synthetic.invalid/api.php', 'https://u:p@synthetic.invalid/api.php', 'https://synthetic.invalid/api.php?x=1',
-            'https://synthetic.invalid/api.php#x', 'https://synthetic.invalid/other.php', '//synthetic.invalid/api.php', 'javascript:alert(1)', 'https://synthetic.invalid/nested/api.php']) {
+            'https://synthetic.invalid/api.php#x', 'https://synthetic.invalid/other.php', '//synthetic.invalid/api.php', 'javascript:alert(1)', 'https://synthetic.invalid/nested/api.php',
+            'https://synthetic.invalid/nested/../api.php', 'https://synthetic.invalid/api.php?', 'https://synthetic.invalid/api.php#']) {
             assert.throws(() => e.run(`validateApiUrl(${JSON.stringify(url)})`));
         }
         assert.equal(e.calls.length, 0);
@@ -267,7 +267,8 @@ for (const bundle of ['time-tracker-extension_edge', 'firefox_add_on']) {
         await assert.rejects(refresh, error => error.stale === true);
         assert.equal(e.run('statusKnown'), false); assert.equal(e.run('currentUser'), null);
         e.run(`showError('<img src=x onerror=alert(1)>')`);
-        assert.ok(!e.toasts.at(-1).html.includes('<img')); assert.ok(e.toasts.at(-1).html.includes('&lt;img'));
+        assert.equal(e.element('feedback').textContent, '<img src=x onerror=alert(1)>');
+        assert.equal(e.element('feedback').innerHTML, '');
     });
     test(`${bundle}: invalid stored HTTP origin is cleaned without requests`, async () => {
         const store = memory({apiUrl: 'http://synthetic.invalid/api.php', authToken: token, authApiUrl: 'http://synthetic.invalid/api.php'}, bundle === 'firefox_add_on');
@@ -281,6 +282,58 @@ for (const bundle of ['time-tracker-extension_edge', 'firefox_add_on']) {
         await assert.rejects(e.run(`login('other-synthetic-user', 'SYNTHETIC-ONLY')`), /Benutzerdaten/);
         assert.equal(e.run('currentUser'), null); assert.equal(e.run('statusKnown'), false);
         assert.equal(e.element('gehenButton').disabled, true);
+    });
+    test(`${bundle}: a transient client error keeps the same event for retry`, async () => {
+        for (const status of [408, 425, 429]) {
+            const e = environment(bundle, {handler: async (url, options, s) =>
+                options.method === 'POST' ? reply(status, {success: false}) : s.handle(url, options)});
+            await e.start();
+            await e.run('sendStartTime()');
+            const saved = await e.saved('attendancePending');
+            assert.deepEqual(saved.body, JSON.parse(e.posts()[0].options.body));
+            e.sandbox.window.confirm = () => false;
+            await e.run('logout()');
+            assert.deepEqual(await e.saved('attendancePending'), saved);
+        }
+    });
+    test(`${bundle}: failed pending read retains the event and blocks new punches until refresh`, async () => {
+        const e = environment(bundle);
+        const pending = {userId: 7, apiUrl: baseUrl, endpoint: 'attendance',
+            body: {action: 'start', confirm_end_pause: false, event_id: randomUUID()}};
+        await e.run(`writeSaved({attendancePending: ${JSON.stringify(pending)}})`);
+        e.run(`const originalRead = readSaved;
+            readSaved = keys => keys.includes(pendingKey) ? Promise.reject(new Error('Read failed')) : originalRead(keys);`);
+        await assert.rejects(e.start(), /nicht lesbar/);
+        await assert.rejects(e.run('sendStartTime()'), /prüfen/);
+        assert.equal(e.posts().length, 0);
+        assert.equal(e.element('kommButton').disabled, true);
+        e.run('readSaved = originalRead');
+        assert.deepEqual(await e.saved('attendancePending'), pending);
+        await e.run('refreshAll()');
+        assert.equal(e.element('retryButton').hidden, false);
+        await e.run('retryPending()');
+        assert.deepEqual(JSON.parse(e.posts()[0].options.body), pending.body);
+        assert.equal(await e.saved('attendancePending'), undefined);
+    });
+    test(`${bundle}: latest entry uses Berlin wall time and never shows absence placeholders as hours`, async () => {
+        const e = environment(bundle);
+        await e.start();
+        assert.equal(e.element('loginTab').hidden, true);
+        assert.equal(e.element('zeitbuchungTab').hidden, false);
+        assert.equal(e.element('kommButton').hidden, false);
+        assert.equal(e.element('pauseButton').hidden, true);
+        e.run(`displayLatestTimeEntry({startzeit:'2026-03-29T00:30:00Z',endzeit:'2026-03-29T01:30:00Z', standort:'home_office'})`);
+        assert.equal(e.element('entryStart').textContent, '29.03.2026, 01:30');
+        assert.equal(e.element('entryEnd').textContent, '29.03.2026, 03:30');
+        assert.equal(e.element('entryDuration').textContent, '1 h 00 min');
+        assert.equal(e.element('entryKind').textContent, 'Homeoffice');
+        e.run(`displayLatestTimeEntry({startzeit:'2026-02-14 09:00:00',endzeit:'2026-02-14 17:00:00',beschreibung:'Urlaub'})`);
+        assert.equal(e.element('entryStart').textContent, '14.02.2026');
+        assert.equal(e.element('entryDuration').textContent, '–');
+        await e.run('logout()');
+        assert.equal(e.element('latestEntry').hidden, true);
+        assert.equal(e.element('entryKind').textContent, '');
+        assert.equal(e.element('userInfo').textContent, '');
     });
     test(`${bundle}: unsaved target changes do not transmit synthetic credentials`, async () => {
         const e = environment(bundle); await e.start();
@@ -325,7 +378,7 @@ test('deferred startup storage cannot restore auth/API or auto-login after sessi
         }
     }
 });
-test('bundled controller parity and markup hooks; manifests remain untouched', () => {
+test('bundled controller parity, local assets, minimal permissions and markup hooks', () => {
     assert.equal(readFileSync(`${root}firefox_add_on/popup.js`, 'utf8'), readFileSync(`${root}time-tracker-extension_edge/popup.js`, 'utf8'));
     for (const bundle of ['firefox_add_on', 'time-tracker-extension_edge']) {
         const html = readFileSync(`${root}${bundle}/popup.html`, 'utf8');
@@ -334,6 +387,13 @@ test('bundled controller parity and markup hooks; manifests remain untouched', (
         const css = readFileSync(`${root}${bundle}/popup.css`, 'utf8');
         assert.match(css, /\.btn-container \[hidden\]\s*\{\s*display: none/);
         assert.match(css, /flex-wrap: wrap/);
-        assert.deepEqual(JSON.parse(readFileSync(`${root}${bundle}/manifest.json`, 'utf8')).permissions, ['storage', 'activeTab']);
+        const manifest = JSON.parse(readFileSync(`${root}${bundle}/manifest.json`, 'utf8'));
+        assert.deepEqual(manifest.permissions, bundle === 'firefox_add_on' ? ['storage'] : []);
+        const policy = manifest.content_security_policy;
+        assert.match(policy.extension_pages ?? policy, /default-src 'self'; connect-src https:/);
+        for (const [, file] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+            assert.ok(existsSync(`${root}${bundle}/${file}`), file);
+        }
+        for (const icon of Object.values(manifest.icons)) assert.ok(existsSync(`${root}${bundle}/${icon}`));
     }
 });

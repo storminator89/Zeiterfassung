@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="vendor/fullcalendar/7.1.3/skeleton.css" />
 <link rel="stylesheet" href="vendor/fullcalendar/7.1.3/themes/classic/theme.css" />
 <link rel="stylesheet" href="vendor/fullcalendar/7.1.3/themes/classic/palette.css" />
-    <div class="container mx-auto px-4 py-8 chrono-dashboard">
+    <div class="container mx-auto chrono-dashboard">
         <header class="chrono-page-intro chrono-page-banner chrono-banner-time">
             <div class="d-flex align-items-center gap-2">
                 <h1 class="page-title"><x-chrono-icon name="chart-bar" size="24" /> Übersicht</h1>
@@ -65,14 +65,21 @@
         <!-- Calendar Section -->
         <section class="card mb-4">
             <div class="card-header">
-                <h2 class="card-title">{{ $page->copy->text('DASHBOARD_CALENDAR') }}</h2>
+                <form method="get" action="dashboard.php#dashboard-calendar" class="chrono-week-jump">
+                    <label class="sr-only" for="week-jump">Woche mit Datum öffnen</label>
+                    <input type="date" id="week-jump" class="form-control" name="calendar_date" value="{{ $dashboard->range['start']->format('Y-m-d') }}" min="0001-01-01" max="9999-12-31" required>
+                    <button class="btn btn-outline-secondary" type="submit">Zur Woche</button>
+                </form>
                 <div class="card-actions chrono-calendar-toolbar">
-                    <a id="prevWeekBtn" href="{{ $dashboard->link($dashboard->range['previous']) }}" class="btn btn-outline-secondary btn-sm">{{ $page->copy->text('BUTTON_PREV_WEEK') }}</a>
+                    <a id="prevWeekBtn" href="{{ $dashboard->link($dashboard->range['previous']) }}" class="btn btn-outline-secondary btn-sm" aria-label="{{ $page->copy->text('BUTTON_PREV_WEEK') }}" title="{{ $page->copy->text('BUTTON_PREV_WEEK') }}"><x-chrono-icon name="arrow-left" size="19" /></a>
                     <a id="todayBtn" href="{{ $dashboard->link($dashboard->range['today']) }}" class="btn btn-outline-secondary btn-sm">{{ $page->copy->text('BUTTON_TODAY') }}</a>
-                    <a id="nextWeekBtn" href="{{ $dashboard->link($dashboard->range['next']) }}" class="btn btn-outline-secondary btn-sm">{{ $page->copy->text('BUTTON_NEXT_WEEK') }}</a>
+                    <a id="nextWeekBtn" href="{{ $dashboard->link($dashboard->range['next']) }}" class="btn btn-outline-secondary btn-sm" aria-label="{{ $page->copy->text('BUTTON_NEXT_WEEK') }}" title="{{ $page->copy->text('BUTTON_NEXT_WEEK') }}"><x-chrono-icon name="arrow-right" size="19" /></a>
                 </div>
             </div>
             <div class="card-body">
+                @if (isset($weekOverview))
+                    @include('chrono.partials.week-overview')
+                @endif
                 <p id="calendarLoadStatus" class="text-sm opacity-70 mb-3" role="status"><span id="calendarLoadStatusText">{{ $page->copy->text('DASHBOARD_CALENDAR_LOADING') }}</span> <a class="link" href="attendance.php">{{ $page->copy->text('DASHBOARD_CALENDAR_FALLBACK') }}</a></p>
                 <noscript><p class="text-sm opacity-70 mb-3">{{ $page->copy->text('DASHBOARD_CALENDAR_NO_SCRIPT') }}</p></noscript>
                 <div class="chrono-calendar-frame"><div id="calendar" class="calendar-container"></div></div>
