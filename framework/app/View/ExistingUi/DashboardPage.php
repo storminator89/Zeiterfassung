@@ -37,7 +37,7 @@ final readonly class DashboardPage
 
     public function link(string $day): string
     {
-        return 'dashboard.php?calendar_date='.rawurlencode($day).'#calendar';
+        return 'dashboard.php?calendar_date='.rawurlencode($day).'#dashboard-calendar';
     }
 
     public function calendarEvents(): array

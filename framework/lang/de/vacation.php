@@ -6,6 +6,8 @@ return [
     'open' => 'Urlaubsanträge verwalten',
     'own' => 'Meine Anträge',
     'review' => 'Zur Freigabe',
+    'calendar_download' => 'Zum Kalender (.ics)',
+    'calendar_unavailable' => 'Kalenderdatei nicht verfügbar. Bitte den Urlaubsstatus prüfen.',
     'new' => 'Urlaub beantragen',
     'from' => 'Von',
     'through' => 'Bis',

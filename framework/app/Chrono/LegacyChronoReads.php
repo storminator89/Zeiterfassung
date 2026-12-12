@@ -28,9 +28,9 @@ final class LegacyChronoReads implements ChronoReads, OwnApiTimeEntryKindReads, 
         private readonly ?AccountLifecycleWebIdentity $lifecycle = null,
     ) {}
 
-    public function attendanceStatus(): array
+    public function attendanceStatus(?string $receiptReference = null): array
     {
-        return $this->snapshot(function (PDO $pdo, LegacyUser $actor): array {
+        return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($receiptReference): array {
             $statement = $pdo->prepare('SELECT id,CAST(id AS TEXT) AS id_string,startzeit,endzeit,pause,absence_kind,planned_minutes FROM zeiterfassung WHERE user_id=? ORDER BY id DESC LIMIT 30');
             $statement->execute([$actor->getKey()]);
             $records = $statement->fetchAll(PDO::FETCH_ASSOC);
@@ -53,6 +53,10 @@ final class LegacyChronoReads implements ChronoReads, OwnApiTimeEntryKindReads, 
             $liveTiming = LiveAttendanceTiming::fromSnapshot($status, $liveSession, $liveBreaks, $now);
             $todayProgress = TodayProgress::fromRecords($context, $status, $liveTiming, $today->format('Y-m-d'),
                 planned_minutes($pdo, (int)$actor->getKey(), $today->format('Y-m-d')), $now);
+
+            if ($receiptReference !== null) {
+                $status['receipt'] = \attendance_web_receipt($pdo, (int) $actor->getKey(), $receiptReference);
+            }
 
             return ['success' => true, 'start_metadata_version' => 1, 'records' => $records, 'live_timing' => $liveTiming, 'today_progress' => $todayProgress,
                 'report_finality' => $this->reportFinality(report_absence_conflicts($context), $today),
@@ -168,6 +172,9 @@ final class LegacyChronoReads implements ChronoReads, OwnApiTimeEntryKindReads, 
             $holidays = $this->rows($pdo, 'SELECT datum,name FROM Feiertage WHERE datum>=? AND datum<? ORDER BY datum', [
                 $range['start']->format('Y-m-d'), $range['end']->format('Y-m-d'),
             ]);
+            $weekPlan = \planned_minutes_snapshot($pdo, $user, $range['start']->format('Y-m-d'),
+                $range['end']->modify('-1 day')->format('Y-m-d'), requireValidMinutes: true);
+            $weekOverview = WeekOverview::build($range['start'], $today, $records, $days, $conflicts, $weekPlan);
             $weekHours = report_period_minutes($days, $weekStart, $weekEnd) / 60;
             $monthHours = report_period_minutes($days, ...$periods['month']) / 60;
             $yearHours = report_period_minutes($days, ...$periods['year']) / 60;
@@ -230,7 +237,7 @@ final class LegacyChronoReads implements ChronoReads, OwnApiTimeEntryKindReads, 
 
             return [
                 'current_date' => $today, 'range' => $range, 'records' => $calendarRecords,
-                'holidays' => $holidays, 'statistics' => $statistics,
+                'holidays' => $holidays, 'statistics' => $statistics, 'week_overview' => $weekOverview,
                 'invalid_records' => $invalidRecords, 'absence_conflicts' => $conflicts,
                 'report_finality' => $finality, 'report_incomplete' => $incomplete,
                 'status' => ['success' => true, 'report_finality' => $finality,

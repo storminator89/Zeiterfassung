@@ -18,12 +18,6 @@ function acknowledgedStartMetadata(body, data) {
 }
 
 
-function escapeHTML(value) {
-    const node = document.createElement('span');
-    node.textContent = String(value ?? '');
-    return node.innerHTML;
-}
-
 // Both bundles use the same controller; only their existing storage API differs.
 const extensionStorage = typeof browser !== 'undefined' ? browser.storage.local : null;
 const sessionKeys = ['authToken', 'authApiUrl', 'authUserId', 'password', 'latestEntryId'];
@@ -32,6 +26,8 @@ const allowedActions = {absent: ['start'], working: ['pause_start', 'end'], paus
 let apiUrl = null, authToken = null, currentUser = null;
 let attendanceState = null, attendanceRecordId = null, statusKnown = false, supportsRecordBinding = false, supportsStartMetadata = false;
 let pendingEvent = null, busy = false, refreshing = null, sessionVersion = 0;
+let pendingLookupFailed = false;
+let latestReadVersion = 0;
 let storageQueue = Promise.resolve();
 const requests = new Set();
 
@@ -66,8 +62,13 @@ function removeSaved(keys) {
     });
 }
 function validateApiUrl(value) {
+    const input = String(value).trim();
+    // Check the typed path before URL normalizes dot segments or backslashes.
+    if (!/^https:\/\/[^\s/?#@\\]+\/api\.php\/?$/i.test(input)) {
+        throw new Error('Bitte die HTTPS-Adresse mit /api.php am Ende eingeben.');
+    }
     let url;
-    try { url = new URL(String(value).trim()); }
+    try { url = new URL(input); }
     catch (error) { throw new Error('Bitte eine gültige HTTPS-API-Adresse eingeben.'); }
     if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash
         || url.pathname.replace(/\/$/, '') !== '/api.php') {
@@ -116,15 +117,16 @@ async function request(endpoint, options = {}, authenticated = true, context = s
     }
 }
 
-function setColorScheme() {
-    document.body.classList.toggle('dark-mode', window.matchMedia('(prefers-color-scheme: dark)').matches);
-}
 function setAuthNotice(message) { document.getElementById('authNotice').textContent = message; }
-function showError(message) { M.toast({html: escapeHTML(message), classes: 'red', displayLength: 5000}); }
-function showSuccess(message) { M.toast({html: escapeHTML(message), classes: 'green', displayLength: 4000}); }
+function feedback(message, type) {
+    const box = document.getElementById('feedback');
+    box.textContent = message;
+    box.className = type;
+    box.hidden = !message;
+}
+function showError(message) { feedback(message, 'error'); }
+function showSuccess(message) { feedback(message, 'success'); }
 function handleError(error) { if (!error.stale) showError(error.message || 'Die Anfrage konnte nicht bestätigt werden.'); }
-function switchToZeitbuchungTab() { M.Tabs.getInstance(document.querySelector('.tabs')).select('zeitbuchungTab'); }
-function switchToLoginTab() { M.Tabs.getInstance(document.querySelector('.tabs')).select('loginTab'); }
 
 async function loadSavedData(version = sessionVersion) {
     // Never read or populate the old saved password. Purge it before any login.
@@ -148,24 +150,30 @@ async function loadSavedData(version = sessionVersion) {
         document.getElementById('apiUrl').value = apiUrl;
     }
     document.getElementById('username').value = saved.username || '';
-    if (saved.authToken && saved.authApiUrl === apiUrl) authToken = saved.authToken;
+    if (apiUrl && saved.authToken && saved.authApiUrl === apiUrl) authToken = saved.authToken;
     else if (saved.authToken) {
         await removeSaved([...sessionKeys, pendingKey]);
         if (version !== sessionVersion) throw staleError();
         setAuthNotice('Gespeicherte Anmeldung wurde bereinigt. Bitte am bestätigten HTTPS-Ziel erneut anmelden.');
     }
-    M.updateTextFields();
     renderAttendance();
 }
 function setupEventListeners() {
-    const handlers = {saveUrlButton: saveApiUrl, loginButton: manualLogin, kommButton: sendStartTime,
+    for (const [id, handler] of [['serverForm', saveApiUrl], ['loginForm', manualLogin]]) {
+        document.getElementById(id).addEventListener('submit', event => {
+            event.preventDefault();
+            handler().catch(handleError);
+        });
+    }
+    const handlers = {kommButton: sendStartTime,
         gehenButton: sendEndTime, pauseButton: sendPauseTime, retryButton: retryPending,
-        refreshButton: refreshAll, logoutButton: logout};
+        refreshButton: () => { feedback('', ''); return refreshAll(); }, logoutButton: logout};
     for (const [id, handler] of Object.entries(handlers)) {
         document.getElementById(id).addEventListener('click', () => { Promise.resolve(handler()).catch(handleError); });
     }
 }
 async function saveApiUrl() {
+    if (busy) return;
     const nextUrl = validateApiUrl(document.getElementById('apiUrl').value);
     if (nextUrl !== apiUrl) {
         await clearSession(true);
@@ -173,8 +181,8 @@ async function saveApiUrl() {
     }
     await writeSaved({apiUrl: nextUrl});
     document.getElementById('apiUrl').value = nextUrl;
-    setAuthNotice(`Anmeldeziel: ${new URL(nextUrl).origin}. Passwörter werden nicht gespeichert.`);
-    showSuccess('API URL gespeichert.');
+    setAuthNotice(`Anmeldung bei ${new URL(nextUrl).origin}`);
+    showSuccess('Serveradresse gespeichert.');
 }
 async function autoLogin() { if (authToken) await fetchUserInfo(); }
 async function manualLogin() {
@@ -217,8 +225,11 @@ async function clearSession(clearPending) {
     document.getElementById('beschreibung').value = '';
     busy = true; refreshing = null; pendingEvent = null;
     document.getElementById('password').value = '';
-    document.getElementById('latestEntry').innerHTML = '';
-    updateUserInfoDisplay(); renderAttendance(); switchToLoginTab();
+    pendingLookupFailed = false;
+    clearLatestEntry();
+    feedback('', '');
+    updateUserInfoDisplay();
+    renderAttendance();
     await removeSaved([...sessionKeys, ...(clearPending ? [pendingKey, 'username'] : [])]);
     if (version === sessionVersion) {
         if (clearPending) document.getElementById('username').value = '';
@@ -227,31 +238,37 @@ async function clearSession(clearPending) {
     return version;
 }
 async function logout() {
+    if ((pendingEvent || pendingLookupFailed) && !window.confirm(
+        'Die Buchung ist noch unbestätigt. Beim Abmelden wird die lokale Wiederholung gelöscht. Abmelden?'
+    )) return;
     await clearSession(true);
     setAuthNotice('Abgemeldet. Gespeicherte Anmeldedaten und unbestätigte Vorgänge wurden entfernt.');
-    showSuccess('Erfolgreich ausgeloggt.');
+    feedback('', '');
 }
 async function fetchUserInfo() {
     const context = snapshot();
     const {ok, data} = await request('users', {}, true, context);
     const user = data?.data?.[0];
-    if (!ok || !data.success || !user || !Number.isSafeInteger(Number(user.id)) || Number(user.id) < 1) {
+    if (!ok || !data?.success || !user || !['number', 'string'].includes(typeof user.id)
+        || !recordString(String(user.id)) || !Number.isSafeInteger(Number(user.id))) {
         throw new Error('Keine gültigen Benutzerdaten empfangen. Bitte erneut anmelden.');
     }
+    await writeSaved({authUserId: Number(user.id)});
+    if (!isCurrent(context)) throw staleError();
     currentUser = {...user, id: Number(user.id)};
-    await writeSaved({authUserId: currentUser.id});
-    if (!isCurrent(context)) throw staleError();
-    await restorePending(context);
-    if (!isCurrent(context)) throw staleError();
-    updateUserInfoDisplay(); switchToZeitbuchungTab();
+    pendingLookupFailed = true;
+    feedback('', '');
+    updateUserInfoDisplay();
     await refreshAll();
 }
 function updateUserInfoDisplay() {
-    document.getElementById('userInfo').innerHTML = currentUser ? `
-        <p><strong>Angemeldet als:</strong> ${escapeHTML(currentUser.username)}</p>
-        <p><strong>E-Mail:</strong> ${escapeHTML(currentUser.email)}</p>
-        <p><strong>Rolle:</strong> ${escapeHTML(currentUser.role)}</p>`
-        : '<p>Bitte melden Sie sich an, um Ihre Benutzerinformationen zu sehen.</p>';
+    const roles = {admin: 'Verwaltung', supervisor: 'Teamleitung', user: 'Mitarbeitende'};
+    document.getElementById('userInfo').textContent = currentUser?.username || '';
+    document.getElementById('accountEmail').textContent = currentUser?.email || '';
+    document.getElementById('accountRole').textContent = Object.hasOwn(roles, currentUser?.role)
+        ? roles[currentUser.role] : currentUser?.role || '';
+    document.getElementById('accountDetails').open = false;
+    document.getElementById('serverName').textContent = currentUser ? new URL(apiUrl).host : '';
 }
 function recordString(value) {
     return typeof value === 'string' && /^[1-9][0-9]*$/.test(value)
@@ -269,7 +286,7 @@ function responseRecordId(data) {
 function validPending(saved) {
     const body = saved?.body;
     return saved?.apiUrl === apiUrl && saved.userId === currentUser.id
-        && /^[A-Za-z0-9_-]{16,80}$/.test(body?.event_id)
+        && typeof body?.event_id === 'string' && /^[A-Za-z0-9_-]{16,80}$/.test(body.event_id)
         && ['start', 'pause_start', 'pause_end', 'end'].includes(body.action)
         && typeof body.confirm_end_pause === 'boolean'
         && (body.action === 'end' ? saved.endpoint === 'setendzeit'
@@ -282,15 +299,19 @@ function validPending(saved) {
 async function restorePending(context) {
     let saved;
     try { saved = (await readSaved([pendingKey]))[pendingKey]; }
-    catch (error) { await removeSaved([pendingKey]); return; }
+    catch (error) {
+        if (!isCurrent(context)) throw staleError();
+        throw new Error('Gespeicherte Buchung nicht lesbar. Bitte erneut aktualisieren.');
+    }
     if (!isCurrent(context)) throw staleError();
-    if (saved && validPending(saved)) pendingEvent = saved;
-    else if (saved?.apiUrl === apiUrl && saved.userId === currentUser.id && saved.body
-        && (Object.hasOwn(saved.body, 'expected_record') || typeof saved.body.id === 'string'
-            || Object.hasOwn(saved.body, 'location') || Object.hasOwn(saved.body, 'note'))) {
-        pendingEvent = saved; // Preserve malformed NEW binding shapes; do not discard an uncertain event.
-    } else await removeSaved([pendingKey]);
-    renderAttendance();
+    if (saved && (saved.apiUrl !== apiUrl || saved.userId !== currentUser.id)) {
+        await removeSaved([pendingKey]);
+        if (!isCurrent(context)) throw staleError();
+    } else {
+        // Even a malformed event for this account must block a second punch.
+        pendingEvent = saved ?? null;
+    }
+    pendingLookupFailed = false;
 }
 function applyStatus(data) {
     if (!data?.success || !Object.hasOwn(allowedActions, data.state)) {
@@ -309,29 +330,38 @@ function applyStatus(data) {
 }
 function renderAttendance() {
     const signedIn = Boolean(authToken && currentUser);
-    const labels = {absent: 'Nicht angemeldet', working: 'Arbeitszeit läuft', paused: 'Pause läuft'};
-    document.getElementById('attendanceStatus').textContent = pendingEvent
-        ? validPending(pendingEvent) ? 'Unbestätigte Buchung: bitte denselben Vorgang erneut versuchen.'
-            : 'Unbestätigte Buchung mit nicht prüfbarer Sitzungsbindung unverändert gespeichert. Bitte ursprünglichen Vorgang klären.'
-        : statusKnown ? labels[attendanceState] + (supportsRecordBinding ? '' : ' (Altserver: Pausen ohne Sitzungsbindung)')
-            : 'Serverstatus nicht verfügbar. Bitte aktualisieren oder anmelden.';
+    document.getElementById('loginTab').hidden = signedIn;
+    document.getElementById('zeitbuchungTab').hidden = !signedIn;
+    document.getElementById('logoutButton').hidden = !authToken;
+    const labels = {absent: 'Ausgestempelt', working: 'Arbeitszeit läuft', paused: 'Pause läuft'};
+    const status = document.getElementById('attendanceStatus');
+    status.className = pendingEvent || pendingLookupFailed ? 'pending' : statusKnown ? attendanceState : '';
+    if (pendingLookupFailed) status.textContent = 'Gespeicherte Buchung prüfen';
+    else if (pendingEvent) status.textContent = validPending(pendingEvent)
+        ? 'Bestätigung ausstehend' : 'Buchung unklar. Bitte in Chrono prüfen.';
+    else if (statusKnown) status.textContent = labels[attendanceState]
+        + (supportsRecordBinding ? '' : ' (Altserver: Pausen ohne Sitzungsbindung)');
+    else status.textContent = 'Status unbekannt. Bitte aktualisieren.';
     for (const [id, action] of [['kommButton', 'start'], ['gehenButton', 'end'], ['pauseButton', attendanceState === 'paused' ? 'pause_end' : 'pause_start']]) {
         const button = document.getElementById(id);
-        button.disabled = !signedIn || busy || !statusKnown || Boolean(pendingEvent) || !allowedActions[attendanceState]?.includes(action);
+        button.hidden = !signedIn || !statusKnown || pendingLookupFailed || Boolean(pendingEvent)
+            || !allowedActions[attendanceState]?.includes(action);
+        button.disabled = button.hidden || busy;
     }
+    const showStartFields = signedIn && !pendingLookupFailed && statusKnown && !pendingEvent
+        && attendanceState === 'absent' && supportsStartMetadata;
+    document.getElementById('startFields').hidden = !showStartFields;
     for (const id of ['standort', 'beschreibung']) {
         const field = document.getElementById(id);
-        field.disabled = !signedIn || busy || !statusKnown || Boolean(pendingEvent) || attendanceState !== 'absent' || !supportsStartMetadata;
-        if (pendingEvent?.body.action === 'start') field.value = id === 'standort' ? pendingEvent.body.location ?? 'office' : pendingEvent.body.note ?? '';
+        field.disabled = !showStartFields || busy;
+        if (pendingEvent?.body?.action === 'start') field.value = id === 'standort' ? pendingEvent.body.location ?? 'office' : pendingEvent.body.note ?? '';
     }
-    // Materialize mirrors select.disabled into its own input only at initialization.
-    const locationSelect = document.getElementById('standort');
-    if (M.FormSelect) { M.FormSelect.getInstance(locationSelect)?.destroy(); M.FormSelect.init(locationSelect); }
     document.getElementById('pauseButton').textContent = attendanceState === 'paused' ? 'Pause beenden' : 'Pause beginnen';
-    document.getElementById('retryButton').hidden = !pendingEvent;
+    document.getElementById('retryButton').hidden = !pendingEvent || !validPending(pendingEvent);
     document.getElementById('retryButton').disabled = !signedIn || busy || Boolean(pendingEvent && !validPending(pendingEvent));
     document.getElementById('refreshButton').disabled = !signedIn || busy;
     document.getElementById('loginButton').disabled = busy;
+    document.getElementById('saveUrlButton').disabled = busy;
 }
 async function refreshAttendance() {
     if (!currentUser || !authToken) return;
@@ -339,6 +369,7 @@ async function refreshAttendance() {
     const context = snapshot();
     statusKnown = false; renderAttendance();
     const operation = (async () => {
+        if (pendingLookupFailed) await restorePending(context);
         const {ok, data} = await request('attendance', {}, true, context);
         if (!ok) throw new Error(data?.message || 'Serverstatus konnte nicht geladen werden.');
         applyStatus(data);
@@ -348,38 +379,70 @@ async function refreshAttendance() {
     finally { if (refreshing === operation) refreshing = null; }
 }
 async function refreshAll() {
+    if (!currentUser || !authToken) return;
+    clearLatestEntry();
     await refreshAttendance();
     await fetchLatestTimeEntry();
 }
 async function fetchLatestTimeEntry() {
+    const version = ++latestReadVersion;
     const context = snapshot();
     const {ok, data} = await request('timeentries?limit=1', {}, true, context);
-    if (!ok || !data.success || !Array.isArray(data.data)) throw new Error('Letzter Zeiteintrag konnte nicht geladen werden.');
+    if (version !== latestReadVersion) return;
+    if (!ok || !data?.success || !Array.isArray(data.data)) throw new Error('Letzter Zeiteintrag konnte nicht geladen werden.');
     if (data.data.length) displayLatestTimeEntry(data.data[0]);
-    else document.getElementById('latestEntry').textContent = 'Keine Einträge gefunden.';
+    else clearLatestEntry();
 }
 
+const berlinClock = new Intl.DateTimeFormat('de-DE', {
+    timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit'
+});
+function formatBookingTime(value) {
+    if (typeof value !== 'string') return '–';
+    // Offset-free historical values are Berlin wall times, even on a travelling device.
+    const local = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::\d{2})?$/.exec(value);
+    if (local) return `${local[3]}.${local[2]}.${local[1]}, ${local[4]}:${local[5]}`;
+    const instant = bookingInstant(value);
+    return instant === null ? '–' : berlinClock.format(instant);
+}
+function bookingInstant(value) {
+    if (typeof value !== 'string' || !/(?:Z|[+-]\d{2}:?\d{2})$/.test(value)) return null;
+    const instant = Date.parse(value.replace(' ', 'T'));
+    return Number.isFinite(instant) ? instant : null;
+}
+function clearLatestEntry() {
+    ++latestReadVersion;
+    document.getElementById('latestEntry').hidden = true;
+    for (const id of ['entryStart', 'entryEnd', 'entryDuration', 'entryKind', 'entryNote']) {
+        document.getElementById(id).textContent = '';
+    }
+}
 function displayLatestTimeEntry(entry) {
-    const formatDate = value => new Date(value).toLocaleString('de-DE');
-    const duration = entry.endzeit ? Math.max(0, new Date(entry.endzeit) - new Date(entry.startzeit)) : null;
-    document.getElementById('latestEntry').innerHTML = `
-        <div class="entry-header"><span class="entry-title">Letzter Zeiteintrag</span><span class="entry-date">${formatDate(entry.startzeit)}</span></div>
-        <div class="entry-details">
-            <div class="entry-item"><div class="entry-label">Startzeit</div><div class="entry-value">${formatDate(entry.startzeit)}</div></div>
-            <div class="entry-item"><div class="entry-label">Endzeit</div><div class="entry-value">${entry.endzeit ? formatDate(entry.endzeit) : 'Noch aktiv'}</div></div>
-            <div class="entry-item"><div class="entry-label">Dauer (brutto)</div><div class="entry-value">${duration === null ? 'Noch aktiv' : `${Math.floor(duration / 3600000)}h ${Math.floor(duration % 3600000 / 60000)}m`}</div></div>
-            <div class="entry-item"><div class="entry-label">Standort</div><div class="entry-value">${escapeHTML(entry.standort || '-')}</div></div>
-            <div class="entry-item"><div class="entry-label">Beschreibung</div><div class="entry-value">${escapeHTML(entry.beschreibung || '-')}</div></div>
-        </div>`;
+    const start = bookingInstant(entry.startzeit);
+    const end = bookingInstant(entry.endzeit);
+    const minutes = start !== null && end !== null && end >= start ? Math.floor((end - start) / 60000) : null;
+    const location = {office: 'Büro', home_office: 'Homeoffice', business_trip: 'Dienstreise'};
+    const absence = entry.absence_kind || (['Urlaub', 'Krankheit', 'Feiertag'].includes(entry.beschreibung) ? entry.beschreibung : '');
+    document.getElementById('entryKind').textContent = absence || (Object.hasOwn(location, entry.standort)
+        ? location[entry.standort] : entry.standort || '');
+    document.getElementById('entryNote').textContent = absence ? '' : entry.beschreibung || '';
+    const label = formatBookingTime(entry.startzeit);
+    document.getElementById('entryStart').textContent = absence ? label.split(',')[0] : label;
+    document.getElementById('entryEnd').textContent = absence ? '–' : entry.endzeit ? formatBookingTime(entry.endzeit) : 'Offen';
+    document.getElementById('entryDuration').textContent = absence || minutes === null ? '–'
+        : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
+    document.getElementById('latestEntry').hidden = false;
 }
 
 async function sendStartTime() { await sendTimeEntry('start'); }
 async function sendEndTime() { await sendTimeEntry('end'); }
 async function sendPauseTime() { await sendTimeEntry(attendanceState === 'paused' ? 'pause_end' : 'pause_start'); }
-async function retryPending() { if (pendingEvent) await sendTimeEntry(pendingEvent.body.action); }
+async function retryPending() { if (pendingEvent && validPending(pendingEvent)) await sendTimeEntry(pendingEvent.body.action); }
 async function sendTimeEntry(action) {
     if (busy || refreshing) return;
     if (!currentUser || !authToken) throw new Error('Bitte zuerst anmelden.');
+    if (pendingLookupFailed) throw new Error('Gespeicherte Buchung zuerst prüfen.');
     if (pendingEvent && !validPending(pendingEvent)) throw new Error('Unbestätigte Buchung unverändert gespeichert; Sitzungsbindung zuerst klären.');
     if (pendingEvent && pendingEvent.body.action !== action) throw new Error('Unbestätigte Buchung zuerst erneut versuchen.');
     if (!pendingEvent) {
@@ -407,7 +470,7 @@ async function sendTimeEntry(action) {
         const {ok, status, data} = await request(event.endpoint, {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(event.body)}, true, context);
         if (!ok) {
-            if (status >= 400 && status < 500) {
+            if (status >= 400 && status < 500 && ![408, 425, 429].includes(status)) {
                 await removeSaved([pendingKey]);
                 if (!isCurrent(context)) throw staleError();
                 pendingEvent = null; rejected = true; statusKnown = false; attendanceRecordId = null; supportsRecordBinding = false;
@@ -428,7 +491,7 @@ async function sendTimeEntry(action) {
         if (!isCurrent(context)) throw staleError();
         if (event.body.action === 'start') { document.getElementById('standort').value = 'office'; document.getElementById('beschreibung').value = ''; }
         pendingEvent = null; acknowledged = true;
-        showSuccess([data.message || 'Buchung bestätigt.', data.local_time].filter(Boolean).join(' '));
+        showSuccess([data.message || 'Buchung bestätigt.', data.local_time && formatBookingTime(data.local_time)].filter(Boolean).join(' · '));
     } catch (error) {
         if (!error.stale) showError(`${error.message}${pendingEvent ? ' Denselben Vorgang erneut versuchen.' : ''}`);
     } finally {
@@ -444,7 +507,8 @@ async function sendTimeEntry(action) {
 
 document.addEventListener('DOMContentLoaded', async () => {
     const version = sessionVersion;
-    M.AutoInit(); setupEventListeners(); setColorScheme(); renderAttendance();
+    setupEventListeners();
+    renderAttendance();
     try {
         await loadSavedData(version);
         if (version !== sessionVersion) throw staleError();
@@ -452,4 +516,3 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     catch (error) { handleError(error); }
 });
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setColorScheme);

@@ -9,6 +9,12 @@ Selbst gehostete Zeiterfassung für Beschäftigte, Führungskräfte und Verwaltu
 
 [![Quodara Chrono Tutorial](https://img.youtube.com/vi/vh1hj4rqv88/0.jpg)](https://www.youtube.com/watch?v=vh1hj4rqv88)
 
+## Schnellzugriff im Web
+
+Mit **Strg + K** oder **⌘ + K** findest du Seiten und Aktionen für deine Rolle. Auf dem Handy öffnet die Lupe die Suche. Unter **Heute → Meine Woche** zeigt jeder Tag Sollzeit, abgeschlossene Buchungen und offene Prüfungen. Ein Klick öffnet die Buchungen des Tages. In **Meine Buchungen** kannst du auch nach Notiz, Arbeitsort und Zeitraum suchen.
+
+Geht eine Serverantwort beim Stempeln verloren, fragt die App die Bestätigung beim nächsten Verbindungsaufbau erneut ab. Freigegebenen eigenen Urlaub kannst du als private Kalenderdatei (.ics) herunterladen. Änderungen im Antrag aktualisieren einen importierten Termin nicht automatisch.
+
 ## Funktionsumfang
 
 - **Kommen, Pause, Gehen:** serverseitige Zeitstempel, bestätigte Buchungen und Schutz vor Doppelbuchung bei Wiederholung derselben `event_id` mit identischem Inhalt; Arbeitsort und Notiz optional beim Start. Keine automatisch abgezogenen Mindestpausen.

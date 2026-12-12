@@ -5,28 +5,11 @@
 {{-- Native supervisor UI only. Route/chrome and existing Chart asset admission remain separate; no executable CDN is added. --}}
 
 <div class="chrono-supervisor">
-    <div class="container mx-auto px-4 py-8">
+    <div class="container mx-auto px-0">
             <header class="chrono-page-intro chrono-page-banner"><h1 class="page-title">Team</h1><x-chrono-page-art name="team" /></header>
 
             @if (in_array($page->role, ['supervisor', 'admin'], true) && isset($supervisor->report['team_status']))
-                <section class="card mb-4" aria-labelledby="teamStatusTitle">
-                    <div class="card-header"><h2 id="teamStatusTitle" class="card-title">{{ $supervisor->text('TEAM_STATUS_TITLE') }}</h2><x-chrono-help><p class="text-sm opacity-70">{{ $supervisor->text('TEAM_STATUS_SNAPSHOT_NOTE') }} <time datetime="{{ $supervisor->report['team_status']['loaded_at'] }}">{{ \App\View\ExistingUi\HumanTime::full($supervisor->report['team_status']['loaded_at']) }}</time></p></x-chrono-help></div><div class="card-body">
-
-                        <ul class="chrono-team-presence" aria-label="{{ $supervisor->text('TEAM_STATUS_TITLE') }}">
-                            @forelse ($supervisor->report['team_status']['people'] as $person)
-                                @php
-                                    $stateLabel = match ($person['state']) {
-                                        'working' => 'TEAM_STATUS_WORKING', 'paused' => 'TEAM_STATUS_PAUSED',
-                                        'absent' => 'TEAM_STATUS_ABSENT', default => 'TEAM_STATUS_UNKNOWN',
-                                    };
-                                @endphp
-                                <li><span>{{ $person['username'] }}</span><span class="chrono-presence-label" data-presence="{{ $person['state'] }}">{{ $supervisor->text($stateLabel) }}</span></li>
-                            @empty
-                                <li class="text-secondary">{{ $supervisor->text('TEAM_STATUS_EMPTY') }}</li>
-                            @endforelse
-                        </ul>
-                    </div>
-                </section>
+                @include('chrono.partials.team-presence', ['status' => $supervisor->report['team_status']])
             @endif
 
             @if (! in_array($page->role, ['supervisor', 'admin'], true))
@@ -97,14 +80,19 @@
                                     </thead>
                                     <tbody id="timeRecordsBody">
                                         @forelse ($supervisor->report['groups'] as $group)
-                                            <tr class="group-header hover:bg-base-200 cursor-pointer" data-user-id="{{ $group['user_id'] }}" data-date="{{ $group['date'] }}">
+                                            <tr class="group-header hover:bg-base-200" data-user-id="{{ $group['user_id'] }}" data-date="{{ $group['date'] }}">
                                                 <td><button type="button" class="btn btn-outline-secondary btn-sm chrono-team-expand" aria-expanded="false" aria-controls="{{ $group['detail_id'] }}" aria-label="Buchungen von {{ $group['username'] }} am {{ $group['date_formatted'] }}"><i class="fas fa-chevron-right transition-transform duration-200" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></i></button></td>
                                                 <td>{{ $group['username'] }}</td>
                                                 <td>{{ $group['date_formatted'] }}</td>
-                                                <td class="chrono-table-primary chrono-table-value">{{ $group['duration_formatted'] }}</td>
-                                                <td>{{ $group['total_break'] }} min</td>
+                                                <td class="chrono-table-primary chrono-table-value">
+                                                    @if ($group['completed']){{ $group['duration_formatted'] }}@endif
+                                                    @if (collect($group['entries'])->contains(fn ($entry) => empty($entry['endzeit'])))
+                                                        <span class="chrono-presence-label" data-presence="working">{{ $supervisor->text('TEAM_RUNNING') }}</span>
+                                                    @endif
+                                                </td>
+                                                <td>{{ $group['completed'] ? $group['total_break'].' min' : '—' }}</td>
                                                 <td>{{ $supervisor->groupLocation($group) }}</td>
-                                                <td class="{{ $group['overtime_minutes'] >= 0 ? 'text-success' : 'text-error' }}">{{ $group['overtime_formatted'] }}</td>
+                                                <td @class(['text-success' => $group['completed'] && $group['overtime_minutes'] > 0, 'text-error' => $group['completed'] && $group['overtime_minutes'] < 0])>{{ $group['completed'] ? $group['overtime_formatted'] : '—' }}</td>
                                             </tr>
                                             <tr id="{{ $group['detail_id'] }}" class="detail-row hidden" data-parent="{{ $group['user_id'] }}_{{ $group['date'] }}" hidden>
                                                 <td colspan="7" class="p-0">
@@ -122,9 +110,9 @@
                                                                 @foreach ($group['entries'] as $entry)
                                                                 <tr>
                                                                     <td>{{ $entry['start_formatted'] }}</td>
-                                                                    <td>{{ $entry['end_formatted'] }}</td>
-                                                                    <td>{{ $entry['duration_formatted'] }}</td>
-                                                                    <td>{{ $entry['pause'] }} min</td>
+                                                                    <td>{{ empty($entry['endzeit']) ? $supervisor->text('TEAM_RUNNING') : \App\View\ExistingUi\HumanTime::clock($entry['endzeit'], $entry['startzeit']) }}</td>
+                                                                    <td>{{ empty($entry['endzeit']) ? '—' : $entry['duration_formatted'] }}</td>
+                                                                    <td>{{ empty($entry['endzeit']) ? '—' : $entry['pause'].' min' }}</td>
                                                                     <td>{{ $supervisor->locationLabel($entry['standort']) }}</td>
                                                                     <td>{{ $entry['beschreibung'] }}</td>
                                                                 </tr>
@@ -190,7 +178,7 @@
                         <div class="table-responsive"><table class="table table-vcenter mb-0 chrono-data-table"><thead><tr><th>Person</th><th class="chrono-table-primary text-end">Saldo</th><th class="text-end">Std. / Tag</th><th class="text-end">Aktionen</th></tr></thead>
                             <tbody id="overtimeCards">
                             @forelse ($supervisor->report['overtime'] as $userId => $data)
-                                <tr class="stats-card" data-overtime-minutes="{{ $data['overtime_minutes'] }}"><td class="chrono-team-person">{{ $data['username'] }}</td><td @class(['chrono-table-primary chrono-table-value text-end', 'chrono-value-negative' => $data['overtime_minutes'] < 0, 'chrono-value-positive' => $data['overtime_minutes'] > 0])>{{ $data['ueberstunden'] }}</td><td class="text-end">{{ $supervisor->report['details'][$userId]['regelarbeitszeit'] ?? '—' }}</td><td class="text-end"><button type="button" class="btn btn-outline-secondary btn-sm" onclick="showDetails('{{ $userId }}')">Details</button></td></tr>
+                                <tr class="stats-card" data-overtime-minutes="{{ $data['overtime_minutes'] }}"><td class="chrono-team-person">{{ $data['username'] }}</td><td @class(['chrono-table-primary chrono-table-value text-end', 'chrono-value-negative' => $data['overtime_minutes'] < 0, 'chrono-value-positive' => $data['overtime_minutes'] > 0])>{{ $data['ueberstunden'] }}</td><td class="text-end">{{ $supervisor->report['details'][$userId]['regelarbeitszeit'] ?? '—' }}</td><td class="text-end"><button type="button" class="btn btn-outline-secondary btn-sm" data-team-detail="{{ $userId }}" aria-haspopup="dialog" aria-controls="details_modal">Details</button></td></tr>
                             @empty
                                 <tr><td colspan="4" class="text-secondary">{{ $supervisor->text('NO_ENTRIES_FOUND') }}</td></tr>
                             @endforelse
@@ -252,7 +240,7 @@
 
     @if (in_array($page->role, ['supervisor', 'admin'], true) && $supervisor->report['available'])
     <!-- Enhanced Modal -->
-    <dialog id="details_modal" class="modal">
+    <dialog id="details_modal" class="modal" aria-labelledby="modal_title">
         <div class="modal-box">
             <div class="modal-header d-flex justify-content-between align-items-center mb-3">
                 <h3 class="modal-title" id="modal_title">Detaillierte Übersicht</h3>
@@ -408,6 +396,20 @@ function escapeHTML(value) {
 
         // JavaScript only enhances existing server-rendered cards and detail rows.
         document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('[data-team-detail]').forEach(button => {
+                button.addEventListener('click', () => showDetails(button.dataset.teamDetail));
+            });
+
+            const period = document.querySelector('.chrono-team-filters input[name="period"]');
+            const dates = document.querySelectorAll('.chrono-team-date input[type="date"]');
+            const updateRequired = () => dates.forEach(date => { date.required = period.checked; });
+            period.addEventListener('change', updateRequired);
+            dates.forEach(date => date.addEventListener('input', () => {
+                period.checked = [...dates].some(field => field.value);
+                updateRequired();
+            }));
+            updateRequired();
+
             const searchInput = document.getElementById('searchInput');
             if (searchInput) {
                 cardSearchTerm = searchInput.value.toLowerCase();

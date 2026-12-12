@@ -21,11 +21,8 @@ try {
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
     $assets = [
         '/assets/kolibri_icon.png' => [$root.'/assets/kolibri_icon.png', 'image/png'],
-        '/assets/css/main.css' => [$root.'/assets/css/main.css', 'text/css; charset=UTF-8'],
-        '/assets/css/app_ui.css' => [$root.'/assets/css/app_ui.css', 'text/css; charset=UTF-8'],
-        '/assets/js/attendance.js' => [$root.'/assets/js/attendance.js', 'text/javascript; charset=UTF-8'],
-        '/assets/js/main.js' => [$root.'/assets/js/main.js', 'text/javascript; charset=UTF-8'],
-        '/assets/js/chrono-local-web.js' => [$root.'/framework/resources/js/chrono-local-web.js', 'text/javascript; charset=UTF-8'],
+        '/assets/vendor/tabler/1.7.1/tabler.min.css' => [$root.'/framework/public/assets/vendor/tabler/1.7.1/tabler.min.css', 'text/css; charset=UTF-8'],
+        '/site.webmanifest' => [$root.'/framework/public/site.webmanifest', 'application/manifest+json'],
         '/assets/vendor/chartjs/4.6.1/chart.umd.min.js' => [$root.'/framework/public/assets/vendor/chartjs/4.6.1/chart.umd.min.js', 'text/javascript; charset=UTF-8'],
         '/vendor/fullcalendar/7.1.3/all/global.js' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/all/global.js', 'text/javascript; charset=UTF-8'],
         '/vendor/fullcalendar/7.1.3/themes/classic/global.js' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/themes/classic/global.js', 'text/javascript; charset=UTF-8'],
@@ -36,6 +33,24 @@ try {
         '/vendor/fullcalendar/7.1.3/themes/classic/palette.css' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/themes/classic/palette.css', 'text/css; charset=UTF-8'],
         '/assets/js/chrono-calendar.js' => [$root.'/framework/public/assets/js/chrono-calendar.js', 'text/javascript; charset=UTF-8'],
     ];
+    // Keep this synthetic browser fixture on the same local files as Blade.
+    foreach (['main', 'app_ui', 'tokens', 'base', 'chrono-date-fields', 'chrono-records', 'chrono-workspace', 'supervisor_ui', 'terminal_ui', 'vacation_ui'] as $name) {
+        $css = '/assets/css/'.$name.'.css';
+        $assets[$css] = [$root.'/framework/public'.$css, 'text/css; charset=UTF-8'];
+    }
+    foreach (['main', 'attendance', 'chrono-local-web', 'chrono-date-fields', 'chrono-navigation'] as $name) {
+        $js = '/assets/js/'.$name.'.js';
+        $assets[$js] = [$root.'/framework/public'.$js, 'text/javascript; charset=UTF-8'];
+    }
+    foreach (['brand/app-icon-192', 'brand/app-icon-512', 'brand/favicon-16', 'brand/favicon-32', 'brand/apple-touch-icon',
+        'illustrations/day-complete', 'illustrations/focus-work', 'illustrations/calm-break'] as $name) {
+        $png = '/assets/'.$name.'.png';
+        $assets[$png] = [$root.'/framework/public'.$png, 'image/png'];
+    }
+    foreach (['scene-clock', 'scene-sign-in', 'scene-planning', 'scene-contactless'] as $name) {
+        $scene = '/assets/illustrations/'.$name.'.webp';
+        $assets[$scene] = [$root.'/framework/public'.$scene, 'image/webp'];
+    }
     foreach (['time', 'leave', 'team', 'review', 'terminal', 'settings'] as $name) {
         $illustration = '/assets/illustrations/ui-'.$name.'.webp';
         $assets[$illustration] = [$root.'/framework/public'.$illustration, 'image/webp'];

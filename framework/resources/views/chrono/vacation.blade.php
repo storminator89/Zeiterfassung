@@ -119,6 +119,11 @@
             @endif
             @if ($vacation['scope']==='review' && $request['state']==='cancel_pending')@php($actions=['approve_cancel','reject_cancel'])@endif
             <div class="chrono-vacation-request-actions">
+                @if ($vacation['scope'] === 'own' && $request['state'] === 'approved')
+                    <a class="btn btn-primary text-wrap" href="vacation.php?calendar={{ $request['id'] }}">
+                        <x-chrono-icon name="calendar-check" size="18" /> {{ $vacationCopy->text('calendar_download') }}
+                    </a>
+                @endif
                 @if ($vacation['scope']==='review' && $request['state']==='pending')<a class="{{ $vacation['approval_request_id']===$request['id'] ? 'chrono-vacation-refresh' : 'btn btn-outline-secondary' }}" href="{{ $base.'&preview='.$request['id'].'#vacation-'.$request['id'] }}">{{ $vacationCopy->text($vacation['approval_request_id']===$request['id'] ? 'refresh' : 'preview') }}</a>@endif
                 @foreach ($actions as $action)
                 @php($dialogId='vacation-action-'.$request['id'].'-'.$action)

@@ -2,25 +2,43 @@
 # One-command new local installation; never reset or adopt existing data.
 set -euo pipefail
 umask 077
-chrono_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+chrono_root="$(dirname -- "$(realpath -e -- "${BASH_SOURCE[0]}")")"
+chrono_uid="$(id -u)"
+[ "$chrono_uid" -ne 0 ] || { echo 'Run as your normal Docker-enabled user.' >&2; exit 1; }
 if [ -z "${CHRONO_DATA_DIR:-}" ] && [ -f "$chrono_root/.chrono-data-dir" ]; then
     IFS= read -r CHRONO_DATA_DIR < "$chrono_root/.chrono-data-dir"
 fi
 chrono_data="${CHRONO_DATA_DIR:-$HOME/.local/share/quodara-chrono}"
 case "$chrono_data" in /*) ;; *) echo 'CHRONO_DATA_DIR must be absolute.' >&2; exit 1;; esac
-case "$chrono_data/" in "$chrono_root/"*) echo 'Private data must be outside the checkout.' >&2; exit 1;; esac
+# Resolve existing parent links and .. before creating anything. Keep the
+# canonical path as the Compose bind source, including on an existing install.
+IFS= read -r -d '' chrono_data < <(realpath -zm -- "$chrono_data")
+case "$chrono_data/" in
+    "$chrono_root/"*) echo 'Private data must be outside the checkout.' >&2; exit 1;;
+    *$'\n'*|*$'\r'*) echo 'Private data path must fit on one line.' >&2; exit 1;;
+esac
+check_chrono_data_directory() {
+    if [ ! -d "$chrono_data" ] || [ "$(realpath -e -- "$chrono_data")" != "$chrono_data" ]; then
+        echo 'Private data directory changed during startup.' >&2
+        exit 1
+    fi
+    if [ "$(stat -c '%u:%a' -- "$chrono_data")" != "$chrono_uid:700" ]; then
+        echo 'Private data directory must belong to the current user and have mode 700.' >&2
+        exit 1
+    fi
+}
 mkdir -p -- "$chrono_data"
-chrono_data="$(cd -- "$chrono_data" && pwd -P)"
+check_chrono_data_directory
+export CHRONO_LARAVEL_PRIVATE_PARENT="$chrono_data"
 chrono_env="$chrono_data/local.env"
 chrono_image="${CHRONO_LARAVEL_IMAGE:-chrono-laravel:local}"
-[ "$(id -u)" -ne 0 ] || { echo 'Run as your normal Docker-enabled user.' >&2; exit 1; }
-[ "$(stat -c %a "$chrono_data")" = 700 ] || { echo 'Private data directory must have mode 700.' >&2; exit 1; }
 if [ -e "$chrono_env" ] && [ ! -f "$chrono_data/installation-ready" ]; then
     echo 'An incomplete installation exists. Inspect it; nothing has been reset or retried.' >&2; exit 1
 fi
 chrono_build_network="${CHRONO_BUILD_NETWORK:-default}"
 case "$chrono_build_network" in default|host|none) ;; *) echo "Unsupported CHRONO_BUILD_NETWORK." >&2; exit 1;; esac
 docker build --network "$chrono_build_network" -t "$chrono_image" "$chrono_root"
+check_chrono_data_directory
 if [ ! -e "$chrono_env" ]; then
     [ -z "$(find "$chrono_data" -mindepth 1 -maxdepth 1 -print -quit)" ] || { echo "Nonempty private directory without local.env: refusing adoption." >&2; exit 1; }
     mkdir "$chrono_data/.installing" || exit 1
@@ -59,5 +77,7 @@ fi
 docker compose --env-file "$chrono_env" -f "$chrono_root/compose.yaml" up -d --wait --wait-timeout 90
 # Private compiled views survive container replacement; source mtimes alone are insufficient.
 docker compose --env-file "$chrono_env" -f "$chrono_root/compose.yaml" exec -T web php artisan view:clear
-printf '%s\n' "$chrono_data" > "$chrono_root/.chrono-data-dir"
+chrono_pointer="$(mktemp -- "$chrono_root/.chrono-data-dir.XXXXXXXX")"
+printf '%s\n' "$chrono_data" > "$chrono_pointer"
+mv -fT -- "$chrono_pointer" "$chrono_root/.chrono-data-dir"
 sed -n 's/^CHRONO_LARAVEL_ORIGIN=/Open: /p' "$chrono_env"

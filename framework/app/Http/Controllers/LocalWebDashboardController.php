@@ -86,6 +86,7 @@ final class LocalWebDashboardController extends Controller
                 reportInvalidCount: count($snapshot['invalid_records']),
                 reportUnresolved: $snapshot['report_finality']['all'],
             ),
+            'weekOverview' => $snapshot['week_overview'] ?? null,
             'dashboard' => new DashboardPage(
                 $snapshot['statistics'], $snapshot['range'],
                 \calendar_range_events($snapshot['records'], $snapshot['holidays'], $snapshot['range'], $labels),

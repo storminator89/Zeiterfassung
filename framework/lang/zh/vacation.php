@@ -6,6 +6,8 @@ return [
     'open' => '管理休假申请',
     'own' => '我的申请',
     'review' => '审核他人申请',
+    'calendar_download' => '添加到日历 (.ics)',
+    'calendar_unavailable' => '无法下载日历文件。请查看休假申请状态。',
     'new' => '申请休假',
     'from' => '开始日期',
     'through' => '结束日期',

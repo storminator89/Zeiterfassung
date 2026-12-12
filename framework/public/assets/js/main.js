@@ -10,6 +10,77 @@
     let tableRequest = 0;
     let requestedReview = null, requestedPage = null;
     let recordsRetry = null;
+    let confirmedFilters = {period: '', kind: '', search: ''};
+    let requestedFilters = confirmedFilters;
+
+    function prepareRecordFilters() {
+        const form = document.getElementById('record-filters');
+        if (!form) return;
+        const period = form.querySelector('#record-period');
+        const kind = form.querySelector('#record-kind');
+        const search = form.querySelector('#record-search');
+        const from = form.querySelector('#record-from');
+        const to = form.querySelector('#record-to');
+        const reset = form.querySelector('[data-record-reset]');
+        const dates = form.querySelector('[data-record-dates]');
+
+        function updateDates() {
+            dates.hidden = period.value !== 'custom';
+            from.disabled = to.disabled = dates.hidden;
+            to.min = from.value || '0001-01-01';
+        }
+        function showReset() {
+            reset.hidden = !period.value && !kind.value && !search.value && requestedReview !== 'review'
+                && !confirmedFilters.period && !confirmedFilters.kind && !confirmedFilters.search;
+        }
+        function apply() {
+            if (!form.reportValidity()) return;
+            const filters = {period: period.value, kind: kind.value, search: search.value.trim()};
+            if (!dates.hidden) {
+                filters.from = from.value;
+                filters.to = to.value;
+            }
+            void window.updateTimeRecordsTable(1, undefined, filters);
+        }
+        function selectDay(day) {
+            if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+            from.value = to.value = day;
+            if (!from.value) return false;
+            search.value = kind.value = '';
+            period.value = 'custom';
+            updateDates();
+            from.dispatchEvent(new Event('chrono-date-sync'));
+            to.dispatchEvent(new Event('chrono-date-sync'));
+            void window.updateTimeRecordsTable(1, 'all', {period: 'custom', kind: '', search: '', from: day, to: day});
+            showReset();
+            return true;
+        }
+
+        form.addEventListener('submit', event => { event.preventDefault(); apply(); });
+        form.addEventListener('input', showReset);
+        form.addEventListener('chrono-records-updated', showReset);
+        from.addEventListener('input', updateDates);
+        kind.addEventListener('change', apply);
+        period.addEventListener('change', () => {
+            updateDates();
+            if (dates.hidden) requestAnimationFrame(apply);
+            else requestAnimationFrame(() => (document.getElementById('record-from-display') || from).focus());
+        });
+        reset.addEventListener('click', () => {
+            form.reset();
+            updateDates();
+            search.focus();
+            void window.updateTimeRecordsTable(1, 'all', {period: '', kind: '', search: ''});
+        });
+        document.addEventListener('chrono-record-day', event => {
+            if (selectDay(event.detail?.day)) search.focus();
+        });
+        form.hidden = false;
+        updateDates();
+        const day = new URLSearchParams(location.search).get('record_day');
+        if (location.hash === '#record-search') search.focus();
+        return selectDay(day);
+    }
 
     function prepareTimeRecords(container) {
         container.querySelectorAll('.summary-row').forEach(row => {
@@ -67,7 +138,7 @@
     }
 
     // Used by the existing server-rendered pagination buttons and attendance.js.
-    window.updateTimeRecordsTable = async function(page, review) {
+    window.updateTimeRecordsTable = async function(page, review, filters = requestedFilters) {
         const container = document.getElementById('timeRecordsContainer');
         if (!container) return true;
         const confirmedReview = container.dataset.review ?? 'all';
@@ -78,10 +149,11 @@
         }
         // A refresh or old pagination click must not replace an in-flight
         // filter choice with the last confirmed view or an old-view page.
-        const switchingView = selectedReview !== confirmedReview;
+        const switchingView = selectedReview !== confirmedReview || filters !== confirmedFilters;
         const selectedPage = Math.max(1, Number.parseInt(switchingView ? '1'
             : page ?? requestedPage ?? container.dataset.page ?? '1', 10) || 1);
         requestedReview = selectedReview;
+        requestedFilters = filters;
         requestedPage = selectedPage;
         const request = ++tableRequest;
         const retryButton = document.getElementById('time-records-retry');
@@ -89,7 +161,13 @@
         retryButton?.setAttribute('aria-disabled', 'true');
         container.setAttribute('aria-busy', 'true');
         try {
-            const response = await fetch(`get_time_records.php?page=${selectedPage}${selectedReview === 'review' ? '&review=1' : ''}`, {cache: 'no-store', redirect: 'error'});
+            const query = new URLSearchParams({page: selectedPage});
+            if (selectedReview === 'review') query.set('review', '1');
+            for (const field of ['period', 'kind', 'from', 'to']) {
+                if (filters[field]) query.set(field, filters[field]);
+            }
+            const headers = filters.search ? {'X-Chrono-Record-Search': encodeURIComponent(filters.search)} : {};
+            const response = await fetch(`get_time_records.php?${query}`, {headers, cache: 'no-store', redirect: 'error'});
             if (!response.ok) throw new Error();
             const html = await response.text();
             if (request !== tableRequest) return true;
@@ -121,6 +199,8 @@
             container.dataset.review = selectedReview;
             requestedReview = selectedReview;
             requestedPage = container.dataset.page;
+            confirmedFilters = filters;
+            document.getElementById('record-filters')?.dispatchEvent(new Event('chrono-records-updated'));
             prepareTimeRecords(container);
             if (restorePaginationFocus) container.querySelector('[aria-current="page"]')?.focus();
             if (restoreFilterFocus) reviewControl?.focus();
@@ -132,11 +212,12 @@
                 const reviewControl = container.querySelector('[data-record-review-filter]');
                 if (reviewControl) reviewControl.value = container.dataset.review ?? 'all';
                 requestedReview = container.dataset.review ?? 'all';
+                requestedFilters = confirmedFilters;
                 requestedPage = container.dataset.page ?? '1';
                 const loading = container.querySelector('[data-records-loading]');
                 if (loading) loading.hidden = true;
                 tableMessage(container, 'Buchungen konnten nicht geladen werden.', {
-                    page: selectedPage, review: selectedReview,
+                    page: selectedPage, review: selectedReview, filters,
                 });
             }
             return false;
@@ -202,7 +283,7 @@
         const container = document.getElementById('timeRecordsContainer');
         if (container) {
             document.getElementById('time-records-retry')?.addEventListener('click', () => {
-                if (recordsRetry) void window.updateTimeRecordsTable(recordsRetry.page, recordsRetry.review);
+                if (recordsRetry) void window.updateTimeRecordsTable(recordsRetry.page, recordsRetry.review, recordsRetry.filters);
             });
             container.addEventListener('change', event => {
                 if (event.target.matches('[data-record-review-filter]')) {
@@ -229,6 +310,7 @@
                     event.target.click();
                 }
             });
+            if (prepareRecordFilters()) return;
             if (container.querySelector('table')) prepareTimeRecords(container);
             else void window.updateTimeRecordsTable(1);
         }

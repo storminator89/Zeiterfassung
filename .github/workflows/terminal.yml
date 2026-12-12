@@ -9,7 +9,9 @@ jobs:
   integration:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Start isolated PHP fixture
         run: |
           mkdir -p "$RUNNER_TEMP/chrono-data"
@@ -17,7 +19,7 @@ jobs:
             --user "$(id -u):$(id -g)" \
             -e APP_DATA_DIR=/data -e APP_TERMINAL_ENABLED=1 -e PHP_CLI_SERVER_WORKERS=4 \
             -v "$RUNNER_TEMP/chrono-data:/data" -v "$GITHUB_WORKSPACE:/app:ro" -w /app \
-            php:8.5.12-cli-trixie@sha256:635a4b998025ab269194639a5549c6fdcd9b4f88ec8cd761b092de8653d40663 php -S 0.0.0.0:8080 router.php
+            php:8.5.13-cli-trixie@sha256:e33c9c494e41d56e18c4e9609b98dbdeac68682916cd7d2917582492a6e15618 php -S 0.0.0.0:8080 router.php
           docker exec -e APP_TEST_MODE=1 chrono-test php tests/seed.php
       - name: PHP syntax and clock boundaries
         run: |
@@ -28,8 +30,15 @@ jobs:
           docker exec chrono-test php tests/api_booking_day.php
           docker exec chrono-test php tests/api_pagination.php
           python3 -m py_compile terminal-agent/agent.py tests/terminal_http.py
+          python3 tests/start_private_directory.py
           node --check assets/js/attendance.js
           node --check terminal-agent/kiosk.js
+          node --check framework/public/assets/js/chrono-navigation.js
+          node --check framework/public/assets/js/main.js
+          node --check framework/public/assets/js/chrono-calendar.js
+          node tests/attendance_event_id.cjs
+          node tests/calendar_hours.cjs
+          node --test tests/extension_contract.mjs
       - name: Existing and terminal HTTP checks
         run: |
           python3 tests/security_http.py http://127.0.0.1:8084 "$RUNNER_TEMP/chrono-data/timetracking.sqlite"

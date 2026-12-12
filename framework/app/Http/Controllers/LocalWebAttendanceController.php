@@ -37,8 +37,12 @@ final class LocalWebAttendanceController extends Controller
     public function page(Request $request): View|JsonResponse
     {
         if ($request->query('format') === 'status') {
-            return $this->json(function () use ($request): array {
-                $status=$this->reads->attendanceStatus();
+            $reference = $request->header('X-Chrono-Receipt');
+            if ($reference !== null && !hash_equals($request->session()->token(), $request->header('X-CSRF-Token', ''))) {
+                return new JsonResponse(['success' => false, 'message' => 'Bitte die Anmeldung prüfen.'], 403);
+            }
+            return $this->json(function () use ($request, $reference): array {
+                $status = $this->reads->attendanceStatus($reference);
                 if ($this->interactions->home && $request->query('home_balance') === '1') {
                     $summary=$this->reads->homeSummary();
                     $status['home_balance']=[
@@ -146,7 +150,7 @@ final class LocalWebAttendanceController extends Controller
             reportInvalidCount: count($summary['invalid_records'] ?? []),
             reportInvalidRecordIds: $summary['invalid_record_ids'] ?? [],
             reportUnresolved: $summary['report_finality']['all'] ?? false,
-        ), 'ownOpenReview' => $ownOpenReview, 'ownOpenReviewUnavailable' => $ownOpenReviewUnavailable, 'ownMonthReview' => $ownMonthReview, 'ownPeriodComparison' => $ownPeriodComparison, 'ownCorrectionDecisions' => $ownCorrectionDecisions]);
+        ), 'today' => $summary['current_date'] ?? null, 'ownOpenReview' => $ownOpenReview, 'ownOpenReviewUnavailable' => $ownOpenReviewUnavailable, 'ownMonthReview' => $ownMonthReview, 'ownPeriodComparison' => $ownPeriodComparison, 'ownCorrectionDecisions' => $ownCorrectionDecisions]);
     }
 
     public function transition(Request $request): JsonResponse

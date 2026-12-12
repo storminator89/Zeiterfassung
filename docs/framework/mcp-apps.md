@@ -10,7 +10,7 @@ registriert keine zusätzliche HTTP-Route.
 
 ## Protokoll und Grenzen
 
-Die Oberfläche verwendet ausschließlich Laravels mit `laravel/mcp` **v1.1.2**
+Die Oberfläche verwendet ausschließlich Laravels mit `laravel/mcp` **v1.4.0**
 gebündelten `createMcpApp`-Client aus `<x-mcp::app>`. Der Host vermittelt alle
 Aufrufe mit `app.callServerTool`; Browser-Fetch, direkte APIaufrufe und
 zusätzliche Backendaktionen gibt es nicht. Eine APIadresse oder ein Bearertoken
@@ -29,7 +29,7 @@ Clientzustand; allein diese klassische Aushandlung aktiviert die UI daher nicht.
 Die Ressource setzt auf `resources/list` und jedem `resources/read`-Inhalt eine
 explizite leere CSP-Allowlist für Verbindungen, Ressourcen, Frames und Basis-URLs
 sowie leere Browserberechtigungen. Die leeren Felder werden explizit erhalten,
-weil Laravels v1.1.2-Builder leere Listen sonst entfernt. Eine zusätzliche
+weil Laravels v1.4.0-Builder leere Listen sonst entfernt. Eine zusätzliche
 HTML-CSP sperrt Netzwerkzugriffe, externe Ressourcen, Formnavigation und
 verschachtelte Frames. Nur das gebündelte Inline-JavaScript und die lokalen
 Inline-Stile werden benötigt. Die verpflichtende Isolation und endgültige
@@ -120,7 +120,7 @@ Freigabe eines bestimmten externen MCP-Clients und keinen Lauf gegen reale
 Konten, APIzugänge oder Datenbanken. Die zusammengehörige PHP-/Blade- und
 Kernprüfung ist separat auszuführen. Kein Deployment oder Runtimecutover.
 
-Quellen: [Laravel v1.1.2 AppResource](https://github.com/laravel/mcp/blob/v1.1.2/src/Server/AppResource.php),
-[gebündelte Blade-Komponente](https://github.com/laravel/mcp/blob/v1.1.2/resources/views/mcp/components/app.blade.php),
-[gebündeltes SDK](https://github.com/laravel/mcp/blob/v1.1.2/resources/js/mcp-sdk.js),
+Quellen: [Laravel v1.4.0 AppResource](https://github.com/laravel/mcp/blob/v1.4.0/src/Server/AppResource.php),
+[gebündelte Blade-Komponente](https://github.com/laravel/mcp/blob/v1.4.0/resources/views/mcp/components/app.blade.php),
+[gebündeltes SDK](https://github.com/laravel/mcp/blob/v1.4.0/resources/js/mcp-sdk.js),
 [stabile MCP-Apps-Spezifikation 2026-01-26](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx).

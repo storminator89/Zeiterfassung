@@ -84,6 +84,33 @@ function attendance_event_payload_hash(int $user, string $action, bool $confirm,
     return hash('sha256',json_encode($payload,JSON_THROW_ON_ERROR));
 }
 /**
+ * Read an existing web receipt in the same authenticated status snapshot.
+ * Only opaque IDs, the action and confirmation bit travel in the request header.
+ * The client compares any original start metadata to its own pending copy.
+ */
+function attendance_web_receipt(PDO $db, int $user, string $reference): ?array {
+    if (!preg_match('~\A([A-Za-z0-9_-]{16,80})/(start|pause_start|pause_end|end)/([01])/([1-9][0-9]{0,18})?\z~', $reference, $parts)) {
+        throw new AttendanceError('Ungültige Buchungsreferenz.', 400);
+    }
+    [, $eventId, $action, $confirm] = $parts;
+    $expected = isset($parts[4]) ? attendance_expected_record(['expected_record' => $parts[4]]) : null;
+    $event = att_one($db, 'SELECT payload_hash, response FROM attendance_events WHERE source=? AND event_id=? AND user_id=? AND kind=?',
+        ['web:'.$user, $eventId, $user, $action]);
+    if ($event === null) { return null; }
+
+    $receipt = json_decode($event['response'], true, 32, JSON_THROW_ON_ERROR);
+    if (($receipt['success'] ?? false) !== true || ($receipt['event_id'] ?? null) !== $eventId) { return null; }
+    $metadata = isset($receipt['start_metadata']) ? attendance_start_metadata($receipt['start_metadata']) : null;
+    $hash = attendance_event_payload_hash($user, $action, $confirm === '1', $expected, $metadata);
+    if (!hash_equals($event['payload_hash'], $hash)) { return null; }
+
+    // A previous state or balance must never replace today's live status.
+    return ['event_id' => $eventId, 'action' => $action, 'start_metadata' => $metadata,
+        'local_time' => $receipt['local_time'], 'pause_warning' => $receipt['pause_warning'] ?? null,
+        'overlap_warning' => isset($receipt['overlap_warning'])];
+}
+
+/**
  * Caller owns the active transaction. A trusted optional runner receives only
  * the derived actor/reason and this fixed mutation continuation, after native
  * validation and replay decisions. Native fallback preserves audit globals.

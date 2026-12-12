@@ -27,6 +27,13 @@ return [
     'TEAM_STATUS_PAUSED' => 'On break',
     'TEAM_STATUS_ABSENT' => 'Not present',
     'TEAM_STATUS_UNKNOWN' => 'Status unknown',
+    'TEAM_STATUS_ALL' => 'Everyone',
+    'TEAM_STATUS_SEARCH' => 'Find a team member',
+    'TEAM_STATUS_REFRESH' => 'Refresh',
+    'TEAM_STATUS_NO_MATCH' => 'No team members match.',
+    'TEAM_STATUS_RESET' => 'Reset filters',
+    'TEAM_STATUS_MATCHES' => '%d of %d people',
+    'TEAM_RUNNING' => 'Running',
     'TEAM_STATUS_EMPTY' => 'No assigned team members.',
     // Generic recorded absence planning; no health reason or detailed record fields.
     'TEAM_ABSENCE_TITLE' => 'Team absences',

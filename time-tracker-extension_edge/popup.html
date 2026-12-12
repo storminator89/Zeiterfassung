@@ -3,101 +3,75 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quodara Chrono - Zeiterfassung</title>
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    <link rel="stylesheet" href="materialize.min.css">
+    <title>Quodara Chrono</title>
     <link rel="stylesheet" href="popup.css">
+    <script defer src="popup.js"></script>
 </head>
 <body>
-    <h4 class="center-align">Quodara Chrono</h4>
-    
-    <div class="row">
-        <div class="col s12">
-            <ul class="tabs">
-                <li class="tab col s6"><a class="active" href="#loginTab">Login</a></li>
-                <li class="tab col s6"><a href="#zeitbuchungTab">Zeitbuchung</a></li>
-            </ul>
-        </div>
-        
-        <div id="loginTab" class="col s12">
-            <p id="authNotice" role="status">Nur HTTPS-Ziele. Passwörter werden nicht gespeichert.</p>
-            <div class="card-panel">
-                <div class="input-field">
-                    <input id="apiUrl" type="text">
-                    <label for="apiUrl">API URL</label>
+    <header>
+        <img src="images/icon48.png" width="32" height="32" alt="">
+        <h1>Quodara Chrono</h1>
+        <button id="logoutButton" class="quiet" type="button" hidden>Abmelden</button>
+    </header>
+    <p id="feedback" role="status" aria-live="polite" hidden></p>
+    <main>
+        <section id="loginTab" aria-label="Anmeldung">
+            <form id="serverForm" class="panel">
+                <label for="apiUrl">Serveradresse</label>
+                <div class="server">
+                    <input id="apiUrl" type="url" autocomplete="off" placeholder="https://praxis.de/api.php" required>
+                    <button id="saveUrlButton" type="submit" class="secondary">Speichern</button>
                 </div>
-                <button id="saveUrlButton" class="btn waves-effect waves-light">
-                    API URL Speichern
-                    <i class="material-icons right">save</i>
-                </button>
-            </div>
-
-            <div class="card-panel">
-                <div class="input-field">
-                    <input id="username" type="text">
-                    <label for="username">Benutzername</label>
+                <p id="authNotice" role="status">HTTPS-Adresse mit /api.php am Ende</p>
+            </form>
+            <form id="loginForm" class="panel">
+                <label for="username">Benutzername</label>
+                <input id="username" type="text" autocomplete="username" required>
+                <label for="password">Passwort</label>
+                <input id="password" type="password" autocomplete="off" required>
+                <button id="loginButton" type="submit" disabled>Anmelden</button>
+            </form>
+        </section>
+        <section id="zeitbuchungTab" aria-label="Zeitbuchung" hidden>
+            <div class="panel">
+                <div class="account">
+                    <details id="accountDetails">
+                        <summary><strong id="userInfo"></strong></summary>
+                        <div id="accountEmail"></div>
+                        <div id="accountRole"></div>
+                    </details>
+                    <button id="refreshButton" class="quiet" type="button">Aktualisieren</button>
                 </div>
-                <div class="input-field">
-                    <input id="password" type="password" autocomplete="off">
-                    <label for="password">Passwort</label>
+                <p id="serverName"></p>
+                <p id="attendanceStatus" role="status">Status wird geladen …</p>
+                <div id="startFields" hidden>
+                    <label for="standort">Arbeitsort</label>
+                    <select id="standort" disabled>
+                        <option value="office" selected>Büro</option>
+                        <option value="home_office">Homeoffice</option>
+                        <option value="business_trip">Dienstreise</option>
+                    </select>
+                    <label for="beschreibung">Notiz <span>optional</span></label>
+                    <input id="beschreibung" type="text" maxlength="1000" autocomplete="off" disabled>
                 </div>
-                <button id="loginButton" class="btn waves-effect waves-light">
-                    Login
-                    <i class="material-icons right">login</i>
-                </button>
-            </div>
-        </div>
-
-        <div id="zeitbuchungTab" class="col s12">
-            <div id="userInfo" class="user-info card-panel">
-                <p>Bitte melden Sie sich an, um Ihre Benutzerinformationen zu sehen.</p>
-            </div>
-            
-            <div class="card">
-                <div class="card-content">
-                    <span class="card-title">Neue Zeitbuchung</span>
-                    <p id="attendanceStatus" role="status" aria-live="polite">Serverstatus wird geladen.</p>
-                    <p>Buchungen verwenden Serverzeit und tatsächliche Pausen. Arbeitsort und Notiz gelten nur beim Kommen; benötigt einen unterstützenden Server. Keine sensiblen persönlichen Angaben.</p>
-                    <div class="input-field">
-                        <select id="standort" disabled>
-                            <option value="office" selected>Büro</option>
-                            <option value="home_office">Home Office</option>
-                            <option value="business_trip">Dienstreise</option>
-                        </select>
-                        <label>Standort</label>
-                    </div>
-                    <div class="input-field">
-                        <input id="beschreibung" type="text" maxlength="1000" disabled>
-                        <label for="beschreibung">Notiz (maximal 1000 UTF-8-Bytes)</label>
-                    </div>
-                </div>
-                <div class="card-action">
-                    <div class="btn-container">
-                        <button id="kommButton" class="btn waves-effect waves-light">
-                            Kommen
-                            <i class="material-icons right">access_time</i>
-                        </button>
-                        <button id="pauseButton" class="btn waves-effect waves-light">Pause beginnen</button>
-                        <button id="gehenButton" class="btn waves-effect waves-light red">
-                            Gehen
-                            <i class="material-icons right">exit_to_app</i>
-                        </button>
-                        <button id="retryButton" class="btn waves-effect waves-light" hidden>Denselben Vorgang erneut versuchen</button>
-                        <button id="refreshButton" class="btn-flat waves-effect">Status aktualisieren</button>
-                    </div>
+                <div class="btn-container">
+                    <button id="kommButton" type="button" disabled>Kommen</button>
+                    <button id="pauseButton" type="button" disabled>Pause beginnen</button>
+                    <button id="gehenButton" class="secondary" type="button" disabled>Gehen</button>
+                    <button id="retryButton" type="button" hidden>Dieselbe Buchung wiederholen</button>
                 </div>
             </div>
-            
-            <div id="latestEntry" class="card"></div>
-            
-            <button id="logoutButton" class="btn waves-effect waves-light red" style="width: 100%; margin-top: 20px;">
-                Logout
-                <i class="material-icons right">logout</i>
-            </button>
-        </div>
-    </div>
-
-    <script src="materialize.min.js"></script>
-    <script src="popup.js"></script>
+            <div id="latestEntry" class="panel" hidden>
+                <h2>Letzte Buchung</h2>
+                <p id="entryKind"></p>
+                <dl>
+                    <dt>Beginn</dt><dd id="entryStart"></dd>
+                    <dt>Ende</dt><dd id="entryEnd"></dd>
+                    <dt>Dauer (brutto)</dt><dd id="entryDuration"></dd>
+                </dl>
+                <p id="entryNote"></p>
+            </div>
+        </section>
+    </main>
 </body>
 </html>

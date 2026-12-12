@@ -4,6 +4,10 @@ if (!isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 $user=(int)$_SESSION['user_id'];
 if ($_SERVER['REQUEST_METHOD']==='GET' && ($_GET['format']??'')==='status') {
     attendance_json(function() use($conn,$user) {
+        $reference = $_SERVER['HTTP_X_CHRONO_RECEIPT'] ?? null;
+        if ($reference !== null && !hash_equals($_SESSION['csrf_token'], $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
+            throw new AttendanceError('Bitte die Anmeldung prüfen.', 403);
+        }
         $conn->beginTransaction();
         try {
             $s=$conn->prepare('SELECT id,CAST(id AS TEXT) AS id_string,startzeit,endzeit,pause,absence_kind,planned_minutes FROM zeiterfassung WHERE user_id=? ORDER BY id DESC LIMIT 30');$s->execute([$user]);$records=$s->fetchAll(PDO::FETCH_ASSOC);$s->closeCursor();
@@ -20,6 +24,9 @@ if ($_SERVER['REQUEST_METHOD']==='GET' && ($_GET['format']??'')==='status') {
             $status=attendance_status($conn,$user);
             $snapshot=['success'=>true,'start_metadata_version'=>1,'records'=>$records,'report_finality'=>$finality,
                 'expected_record'=>$status['record_id']===null?null:(string)$status['record_id']]+$status;
+            if ($reference !== null) {
+                $snapshot['receipt'] = attendance_web_receipt($conn, $user, $reference);
+            }
             $conn->commit();return $snapshot;
         } catch(Throwable $e) { if($conn->inTransaction()) { $conn->rollBack(); } throw $e; }
     });

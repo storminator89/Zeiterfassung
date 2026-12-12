@@ -9,12 +9,14 @@ jobs:
   mcp:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.5'
           extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pdo_sqlite, sqlite3, xml
-          tools: composer:2.10.3
+          tools: composer:2.11.4
           coverage: none
       - name: Locked dependency and syntax checks
         working-directory: framework

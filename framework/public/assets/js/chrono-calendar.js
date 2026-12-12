@@ -7,8 +7,12 @@
             throw new Error('The pinned Calendar asset is unavailable.');
         }
         const timeOptions = {timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit'};
-        const time = value => new Date(value).toLocaleTimeString('de-DE', timeOptions);
-        const modalTime = value => new Date(value).toLocaleTimeString('de-DE', timeOptions);
+        const clock = new Intl.DateTimeFormat('de-DE', timeOptions);
+        const time = value => clock.format(value);
+        // Keep ordinary weeks compact, but never clip a night shift or an open entry.
+        const showNight = options.events.some(({allDay, extendedProps: {chrono}}) =>
+            !allDay && (chrono.startDate !== chrono.endDate || time(chrono.start) < '06:00'
+                || time(chrono.displayEnd) >= '22:00'));
         const dayHeader = new Intl.DateTimeFormat('de-DE', {
             timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric',
         });
@@ -29,8 +33,9 @@
             height: '100%',
             eventMinHeight: 28,
             eventShortHeight: 28,
-            slotMinTime: '06:00:00',
-            slotMaxTime: '22:00:00',
+            slotMinTime: showNight ? '00:00:00' : '06:00:00',
+            slotMaxTime: showNight ? '24:00:00' : '22:00:00',
+            scrollTime: showNight ? '00:00:00' : '06:00:00',
             allDaySlot: true,
             editable: false,
             selectable: false,
@@ -59,10 +64,10 @@
             },
             eventClick: function (info) {
                 const values = info.event.extendedProps.chrono;
-                document.getElementById('startTime').textContent = values.startDate + (info.event.allDay ? '' : ' ' + modalTime(values.start));
+                document.getElementById('startTime').textContent = values.startDate + (info.event.allDay ? '' : ' ' + time(values.start));
                 document.getElementById('endTime').textContent = !info.event.allDay && values.end === null
                     ? options.missingEndLabel
-                    : values.endDate + (info.event.allDay ? '' : ' ' + modalTime(values.displayEnd));
+                    : values.endDate + (info.event.allDay ? '' : ' ' + time(values.displayEnd));
                 document.getElementById('eventTitle').textContent = info.event.allDay ? info.event.title : 'Arbeitszeit';
                 document.getElementById('eventDescription').textContent = values.note || '—';
                 document.getElementById('eventDurationRow').hidden = values.durationLabel == null;

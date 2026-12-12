@@ -6,6 +6,8 @@ return [
     'open' => 'Manage vacation requests',
     'own' => 'My requests',
     'review' => 'Review other requests',
+    'calendar_download' => 'Add to calendar (.ics)',
+    'calendar_unavailable' => 'Calendar file unavailable. Check your vacation status.',
     'new' => 'Request vacation',
     'from' => 'From',
     'through' => 'Through',
