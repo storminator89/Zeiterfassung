@@ -184,3 +184,9 @@
     .chrono-local-ui .chrono-today-account .chrono-account-goal {margin-top: 10px;}
     .chrono-local-ui .chrono-today-workspace .card-body {padding: 18px;}
 }
+
+/* The credential pages only allow same-origin images, including select arrows. */
+html .form-select {
+    --tblr-control-select-bg: url("/assets/icons/select-chevron.svg");
+    --tblr-control-select-bg-dark: var(--tblr-control-select-bg);
+}
