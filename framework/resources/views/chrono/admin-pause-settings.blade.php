@@ -32,11 +32,11 @@
     @include('chrono.admin.system')
 </main>
 @include('chrono.admin.dialogs')
-<script src="assets/js/chrono-admin.js?v={{ substr(hash_file('sha256', public_path('assets/js/chrono-admin.js')), 0, 12) }}"
+<script src="{{ \App\Http\PublicAssets::versioned('assets/js/chrono-admin.js') }}"
     @if ($page->cspNonce !== null) nonce="{{ $page->cspNonce }}" @endif
     data-delete-department="{{ $page->copy->text('CONFIRM_DELETE_DEPARTMENT') }}" defer></script>
 @if ($adminPauseSettings->localSecurityControls)
-    <script src="assets/js/chrono-admin-users.js?v={{ substr(hash_file('sha256', public_path('assets/js/chrono-admin-users.js')), 0, 12) }}"
+    <script src="{{ \App\Http\PublicAssets::versioned('assets/js/chrono-admin-users.js') }}"
         @if ($page->cspNonce !== null) nonce="{{ $page->cspNonce }}" @endif
         data-managed-users="{{ $managedUsersEnabled ? '1' : '0' }}"
         data-delete-user="{{ $page->copy->text('CONFIRM_DELETE_USER') }}"

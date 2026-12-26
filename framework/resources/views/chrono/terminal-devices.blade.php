@@ -1,7 +1,7 @@
 @extends('chrono.layouts.app')
 
 @section('content')
-<link rel="stylesheet" href="assets/css/terminal_ui.css?v={{ substr(hash_file('sha256', public_path('assets/css/terminal_ui.css')),0,12) }}">
+<link rel="stylesheet" href="{{ \App\Http\PublicAssets::versioned('assets/css/terminal_ui.css') }}">
 @php
     $terminalSection = request()->query('section', 'devices');
     if (!is_string($terminalSection) || !in_array($terminalSection, ['devices', 'access', 'sites'], true)) {

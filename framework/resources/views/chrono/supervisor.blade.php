@@ -1,7 +1,7 @@
 @extends('chrono.layouts.app')
 
 @section('content')
-<link rel="stylesheet" href="assets/css/supervisor_ui.css?v={{ substr(hash_file('sha256', public_path('assets/css/supervisor_ui.css')), 0, 12) }}">
+<link rel="stylesheet" href="{{ \App\Http\PublicAssets::versioned('assets/css/supervisor_ui.css') }}">
 {{-- Native supervisor UI only. Route/chrome and existing Chart asset admission remain separate; no executable CDN is added. --}}
 
 <div class="chrono-supervisor">

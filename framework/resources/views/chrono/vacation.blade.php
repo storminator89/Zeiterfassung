@@ -1,7 +1,7 @@
 @extends('chrono.layouts.app')
 
 @section('content')
-<link rel="stylesheet" href="assets/css/vacation_ui.css?v={{ substr(hash_file('sha256', public_path('assets/css/vacation_ui.css')),0,12) }}">
+<link rel="stylesheet" href="{{ \App\Http\PublicAssets::versioned('assets/css/vacation_ui.css') }}">
 <main class="container mx-auto px-4 py-8 chrono-page chrono-vacation">
     @php($vacationRequestDraft = $vacationError && request()->isMethod('POST') && request()->input('action') === 'request')
     @php($vacationDraftReason = $vacationError && request()->isMethod('POST') && is_string(request()->input('reason')) && strlen(request()->input('reason')) <= 2000 ? request()->input('reason') : '')

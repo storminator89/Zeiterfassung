@@ -15,9 +15,9 @@
     }
 @endphp
 {{-- Pinned official FullCalendar Standard assets, local to the public webroot. --}}
-<link rel="stylesheet" href="vendor/fullcalendar/7.1.3/skeleton.css" />
-<link rel="stylesheet" href="vendor/fullcalendar/7.1.3/themes/classic/theme.css" />
-<link rel="stylesheet" href="vendor/fullcalendar/7.1.3/themes/classic/palette.css" />
+<link rel="stylesheet" href="{{ \App\Http\PublicAssets::CALENDAR }}skeleton.css" />
+<link rel="stylesheet" href="{{ \App\Http\PublicAssets::CALENDAR }}themes/classic/theme.css" />
+<link rel="stylesheet" href="{{ \App\Http\PublicAssets::CALENDAR }}themes/classic/palette.css" />
     <div class="container mx-auto chrono-dashboard">
         <header class="chrono-page-intro chrono-page-banner chrono-banner-time">
             <div class="d-flex align-items-center gap-2">
@@ -161,11 +161,11 @@
         <footer class="chrono-dialog-footer"><a class="btn btn-outline-secondary" id="eventCorrection" hidden>Korrektur beantragen</a><button class="btn btn-primary" type="button" data-calendar-close>{{ $page->copy->text('BUTTON_CLOSE') }}</button></footer>
     </dialog>
 
-    <script src="vendor/fullcalendar/7.1.3/all/global.js"></script>
-    <script src="vendor/fullcalendar/7.1.3/themes/classic/global.js"></script>
-    <script src="vendor/fullcalendar/7.1.3/locales/de/global.js"></script>
-    <script src="vendor/fullcalendar/7.1.3/locales/zh-tw/global.js"></script>
-    <script src="assets/js/chrono-calendar.js?v={{ substr(hash_file('sha256', public_path('assets/js/chrono-calendar.js')),0,12) }}"></script>
+    <script src="{{ \App\Http\PublicAssets::CALENDAR }}all/global.js"></script>
+    <script src="{{ \App\Http\PublicAssets::CALENDAR }}themes/classic/global.js"></script>
+    <script src="{{ \App\Http\PublicAssets::CALENDAR }}locales/de/global.js"></script>
+    <script src="{{ \App\Http\PublicAssets::CALENDAR }}locales/zh-tw/global.js"></script>
+    <script src="{{ \App\Http\PublicAssets::versioned('assets/js/chrono-calendar.js') }}"></script>
     <script>
         (function () {
         const calendarRoot = document.getElementById('calendar');

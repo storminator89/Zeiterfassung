@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli-server' || ! in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127
 }
 
 use App\Fixtures\LocalWebFixture;
+use App\Http\PublicAssets;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 
@@ -19,41 +20,21 @@ try {
     $manifest = getenv('CHRONO_LOCAL_WEB_FIXTURE_MANIFEST');
     $fixture = LocalWebFixture::fromManifest(is_string($manifest) ? $manifest : '', $root);
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
-    $assets = [
-        '/assets/kolibri_icon.png' => [$root.'/assets/kolibri_icon.png', 'image/png'],
-        '/assets/vendor/tabler/1.7.1/tabler.min.css' => [$root.'/framework/public/assets/vendor/tabler/1.7.1/tabler.min.css', 'text/css; charset=UTF-8'],
-        '/site.webmanifest' => [$root.'/framework/public/site.webmanifest', 'application/manifest+json'],
-        '/assets/vendor/chartjs/4.6.1/chart.umd.min.js' => [$root.'/framework/public/assets/vendor/chartjs/4.6.1/chart.umd.min.js', 'text/javascript; charset=UTF-8'],
-        '/vendor/fullcalendar/7.1.3/all/global.js' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/all/global.js', 'text/javascript; charset=UTF-8'],
-        '/vendor/fullcalendar/7.1.3/themes/classic/global.js' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/themes/classic/global.js', 'text/javascript; charset=UTF-8'],
-        '/vendor/fullcalendar/7.1.3/locales/de/global.js' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/locales/de/global.js', 'text/javascript; charset=UTF-8'],
-        '/vendor/fullcalendar/7.1.3/locales/zh-tw/global.js' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/locales/zh-tw/global.js', 'text/javascript; charset=UTF-8'],
-        '/vendor/fullcalendar/7.1.3/skeleton.css' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/skeleton.css', 'text/css; charset=UTF-8'],
-        '/vendor/fullcalendar/7.1.3/themes/classic/theme.css' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/themes/classic/theme.css', 'text/css; charset=UTF-8'],
-        '/vendor/fullcalendar/7.1.3/themes/classic/palette.css' => [$root.'/framework/public/vendor/fullcalendar/7.1.3/themes/classic/palette.css', 'text/css; charset=UTF-8'],
-        '/assets/js/chrono-calendar.js' => [$root.'/framework/public/assets/js/chrono-calendar.js', 'text/javascript; charset=UTF-8'],
-    ];
-    // Keep this synthetic browser fixture on the same local files as Blade.
-    foreach (['main', 'app_ui', 'tokens', 'base', 'chrono-date-fields', 'chrono-records', 'chrono-workspace', 'supervisor_ui', 'terminal_ui', 'vacation_ui'] as $name) {
-        $css = '/assets/css/'.$name.'.css';
-        $assets[$css] = [$root.'/framework/public'.$css, 'text/css; charset=UTF-8'];
-    }
-    foreach (['main', 'attendance', 'chrono-local-web', 'chrono-date-fields', 'chrono-navigation', 'chrono-admin', 'chrono-admin-users'] as $name) {
-        $js = '/assets/js/'.$name.'.js';
-        $assets[$js] = [$root.'/framework/public'.$js, 'text/javascript; charset=UTF-8'];
-    }
-    foreach (['brand/app-icon-192', 'brand/app-icon-512', 'brand/favicon-16', 'brand/favicon-32', 'brand/apple-touch-icon',
-        'illustrations/day-complete', 'illustrations/focus-work', 'illustrations/calm-break'] as $name) {
-        $png = '/assets/'.$name.'.png';
-        $assets[$png] = [$root.'/framework/public'.$png, 'image/png'];
-    }
-    foreach (['scene-clock', 'scene-sign-in', 'scene-planning', 'scene-contactless'] as $name) {
-        $scene = '/assets/illustrations/'.$name.'.webp';
-        $assets[$scene] = [$root.'/framework/public'.$scene, 'image/webp'];
-    }
-    foreach (['time', 'leave', 'team', 'review', 'terminal', 'settings'] as $name) {
-        $illustration = '/assets/illustrations/ui-'.$name.'.webp';
-        $assets[$illustration] = [$root.'/framework/public'.$illustration, 'image/webp'];
+    $assets = [];
+    foreach (PublicAssets::paths() as $name) {
+        $mime = match (pathinfo($name, PATHINFO_EXTENSION)) {
+            'css' => 'text/css; charset=UTF-8',
+            'js' => 'text/javascript; charset=UTF-8',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            'svg' => 'image/svg+xml',
+            'ico' => 'image/x-icon',
+            'webmanifest' => 'application/manifest+json',
+            default => null,
+        };
+        if ($mime !== null) {
+            $assets['/'.$name] = [$root.'/framework/public/'.$name, $mime];
+        }
     }
     if (is_string($path) && isset($assets[$path]) && in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true)) {
         if (! is_file($assets[$path][0]) || ! is_readable($assets[$path][0])) {
