@@ -2,17 +2,15 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
-use App\Auth\ExistingAccountUserProvider;
-use Illuminate\Auth\SessionGuard;
 use App\Auth\AccountLifecycleWebIdentity;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory;
 use InvalidArgumentException;
-use LogicException;
 
 /** Current local guard boundary; the fixed writer rechecks Admin under its lock. */
 final class LegacyLocalWebHolidayRefill implements LocalWebHolidayRefill
@@ -23,15 +21,7 @@ final class LegacyLocalWebHolidayRefill implements LocalWebHolidayRefill
 
     public function apply(array $command): array
     {
-        $guard = $this->auth->guard('web');
-        $actor = $guard->user();
-        $provider = $guard instanceof SessionGuard ? $guard->getProvider() : null;
-        $profile = $provider instanceof ExistingAccountUserProvider;
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1
-            || (! $profile && $actor->auth_source !== 'local')
-            || ! in_array($actor->role, ['user', 'supervisor', 'admin'], true)) {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        [$actor, $provider] = WebWriteIdentity::forProfile($this->auth);
         if ($actor->role !== 'admin' || $actor->auth_source !== 'local') {
             throw new AuthorizationException('Nur lokale Verwaltung darf Feiertage ergänzen.');
         }
@@ -44,12 +34,9 @@ final class LegacyLocalWebHolidayRefill implements LocalWebHolidayRefill
         \chrono_holiday_refill_stage($command['holiday_year'] ?? null, $command['confirm_bw_source'] ?? null, $command['holiday_json'] ?? null);
 
         // Never resolve a writer for nonadmins or an unsupported/mixed command.
-        $context = $profile ? $provider->context($actor) : null;
+        $context = $provider?->context($actor);
         $authority = $this->lifecycle?->capture($actor);
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('A trusted admitted operation-scoped attendance writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer);
         try {
             return $writer->holidayRefill(
                 (int) $actor->getKey(), $command['holiday_year'] ?? null, $command['confirm_bw_source'] ?? null,

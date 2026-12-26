@@ -6,8 +6,9 @@ use App\Accounts\AccountLifecycleAuthority;
 use App\Accounts\AccountLifecycleChange;
 use App\Accounts\AccountLifecycleTransitionResult;
 use App\Auth\AccountLifecycleWebIdentity;
-use App\Auth\LegacyUser;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use App\LegacyDatabase\RuntimeDatabase;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -122,8 +123,8 @@ final readonly class LegacyLocalWebAccountLifecycle implements LocalWebAccountLi
         // inside the existing sole lock; no read-to-write transaction upgrade.
         $change = new AccountLifecycleChange($target, $ticket['expected_status'],
             $ticket['expected_generation'], $ticket['next_status'], $command['reason']);
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) { throw new LogicException('An admitted lifecycle writer is required.'); }
+        $writer = OperationWriter::resolve($this->writer,
+            'An admitted lifecycle writer is required.');
         try { return $writer->changeAccountLifecycle($authority, $change); }
         catch (\AttendanceError $error) {
             if ($error->status === 401) { throw new AuthenticationException('Unauthenticated.', ['web']); }
@@ -136,11 +137,7 @@ final readonly class LegacyLocalWebAccountLifecycle implements LocalWebAccountLi
         if (! $this->runtime->hasGenerationBoundAccountAuthority() || ! $this->identity->requiresGeneration()) {
             throw new LogicException('The separate V5 account lifecycle profile is required.');
         }
-        $actor = $this->auth->guard('web')->user();
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1 || $actor->auth_source !== 'local'
-            || ! is_string($actor->getAuthPassword()) || $actor->getAuthPassword() === '') {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        $actor = WebWriteIdentity::localWithPassword($this->auth);
         if ($actor->role !== 'admin') { throw new AuthorizationException('Nur die lokale Verwaltung darf den Kontostatus ändern.'); }
         $authority = $this->identity->capture($actor);
         if ($authority === null || ! AccountLifecycleAuthority::locallyLoginEligibleAdmin($actor->getAttributes())) {

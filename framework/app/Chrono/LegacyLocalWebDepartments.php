@@ -2,17 +2,15 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
-use App\Auth\ExistingAccountUserProvider;
-use Illuminate\Auth\SessionGuard;
 use App\Auth\AccountLifecycleWebIdentity;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory;
 use InvalidArgumentException;
-use LogicException;
 
 /** Current business Admin first; the fixed writer rechecks under its own lock. */
 final class LegacyLocalWebDepartments implements LocalWebDepartments
@@ -23,15 +21,7 @@ final class LegacyLocalWebDepartments implements LocalWebDepartments
 
     public function apply(array $command): bool
     {
-        $guard = $this->auth->guard('web');
-        $actor = $guard->user();
-        $provider = $guard instanceof SessionGuard ? $guard->getProvider() : null;
-        $profile = $provider instanceof ExistingAccountUserProvider;
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1
-            || (! $profile && $actor->auth_source !== 'local')
-            || ! in_array($actor->role, ['user', 'supervisor', 'admin'], true)) {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        [$actor, $provider] = WebWriteIdentity::forProfile($this->auth);
         if ($actor->role !== 'admin') {
             throw new AuthorizationException('Nur die Verwaltung darf Abteilungen ändern.');
         }
@@ -48,12 +38,9 @@ final class LegacyLocalWebDepartments implements LocalWebDepartments
         }
 
         // Never resolve a writer for a nonadmin or an unsupported/mixed command.
-        $context = $profile ? $provider->context($actor) : null;
+        $context = $provider?->context($actor);
         $authority = $this->lifecycle?->capture($actor);
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('A trusted admitted operation-scoped attendance writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer);
         $operation = match ($actions[0]) {
             'add_department' => 'create',
             'edit_department' => 'rename',

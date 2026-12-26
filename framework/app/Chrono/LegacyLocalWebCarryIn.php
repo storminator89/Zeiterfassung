@@ -2,16 +2,14 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
-use App\Auth\ExistingAccountUserProvider;
-use Illuminate\Auth\SessionGuard;
 use App\Auth\AccountLifecycleWebIdentity;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory;
-use LogicException;
 
 /** Current own business Admin only, before writer resolution; fixed writer checks again. */
 final class LegacyLocalWebCarryIn implements LocalWebCarryIn
@@ -22,27 +20,16 @@ final class LegacyLocalWebCarryIn implements LocalWebCarryIn
 
     public function replace(mixed $raw): string
     {
-        $guard = $this->auth->guard('web');
-        $actor = $guard->user();
-        $provider = $guard instanceof SessionGuard ? $guard->getProvider() : null;
-        $profile = $provider instanceof ExistingAccountUserProvider;
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1
-            || (! $profile && $actor->auth_source !== 'local')
-            || ! in_array($actor->role, ['user', 'supervisor', 'admin'], true)) {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        [$actor, $provider] = WebWriteIdentity::forProfile($this->auth);
         if ($actor->role !== 'admin') {
             throw new AuthorizationException('Nur die Verwaltung darf den eigenen Überstunden-Übertrag ändern.');
         }
         require_once dirname(__DIR__, 3).'/lib/settings_carry_in.php';
         \settings_carry_in_value($raw);
 
-        $context = $profile ? $provider->context($actor) : null;
+        $context = $provider?->context($actor);
         $authority = $this->lifecycle?->capture($actor);
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('A trusted admitted operation-scoped attendance writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer);
 
         try {
             return $writer->ownCarryIn((int) $actor->getKey(), $raw, $authority, $context);

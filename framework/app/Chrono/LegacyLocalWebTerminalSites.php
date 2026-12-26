@@ -2,15 +2,15 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
 use App\Auth\AccountLifecycleWebIdentity;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory;
 use InvalidArgumentException;
-use LogicException;
 
 /** Current local Admin only; the fixed site writer rechecks under its lock. */
 final class LegacyLocalWebTerminalSites implements LocalWebTerminalSites
@@ -21,12 +21,7 @@ final class LegacyLocalWebTerminalSites implements LocalWebTerminalSites
 
     public function create(array $command): void
     {
-        $actor = $this->auth->guard('web')->user();
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1
-            || $actor->auth_source !== 'local'
-            || ! in_array($actor->role, ['user', 'supervisor', 'admin'], true)) {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        $actor = WebWriteIdentity::local($this->auth);
         if ($actor->role !== 'admin') {
             throw new AuthorizationException('Nur die Verwaltung darf Terminal-Standorte anlegen.');
         }
@@ -35,10 +30,8 @@ final class LegacyLocalWebTerminalSites implements LocalWebTerminalSites
             throw new InvalidArgumentException('Diese Terminalaktion ist in der Laravel-Ansicht nicht verbunden.');
         }
         $authority = $this->lifecycle?->capture($actor);
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('An admitted operation-scoped terminal site writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer,
+            'An admitted operation-scoped terminal site writer is required.');
 
         try {
             $writer->createTerminalSite((int) $actor->getKey(), $command['name'] ?? null, $authority);

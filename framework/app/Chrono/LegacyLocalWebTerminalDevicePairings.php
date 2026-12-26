@@ -2,15 +2,15 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
 use App\Auth\AccountLifecycleWebIdentity;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory;
 use InvalidArgumentException;
-use LogicException;
 
 /** Fresh local Admin; one fixed enrollment command without any signing-key dependency. */
 final class LegacyLocalWebTerminalDevicePairings implements LocalWebTerminalDevicePairings
@@ -21,11 +21,7 @@ final class LegacyLocalWebTerminalDevicePairings implements LocalWebTerminalDevi
 
     public function create(array $command): TerminalDevicePairing
     {
-        $actor = $this->auth->guard('web')->user();
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1 || $actor->auth_source !== 'local'
-            || ! is_string($actor->getAuthPassword()) || $actor->getAuthPassword() === '') {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        $actor = WebWriteIdentity::localWithPassword($this->auth);
         if ($actor->role !== 'admin') {
             throw new AuthorizationException('Nur die lokale Verwaltung darf Terminal-Geräte anlegen.');
         }
@@ -40,10 +36,8 @@ final class LegacyLocalWebTerminalDevicePairings implements LocalWebTerminalDevi
 
         $version = hash('sha256', $actor->getAuthPassword());
         $authority = $this->lifecycle?->capture($actor);
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('An admitted operation-scoped terminal device enrollment writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer,
+            'An admitted operation-scoped terminal device enrollment writer is required.');
         try {
             // No result leaves the writer before confirmed COMMIT and idle state.
             return $writer->createTerminalDevicePairing((int) $actor->getKey(), $version, $command['name'], $command['site_id'], $authority);

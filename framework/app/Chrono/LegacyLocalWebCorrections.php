@@ -2,15 +2,12 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
 use App\Auth\AccountLifecycleWebIdentity;
-use App\Auth\ExistingAccountUserProvider;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use Closure;
-use Illuminate\Auth\SessionGuard;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory;
-use LogicException;
 
 /** Guard boundary only; the shared core owns correction permissions and SQL. */
 final class LegacyLocalWebCorrections implements LocalWebCorrections
@@ -23,26 +20,12 @@ final class LegacyLocalWebCorrections implements LocalWebCorrections
     {
         // Mandatory before a later HTTP use: #76 RefreshLocalAccount,
         // auth:web and auth.session, plus the existing web/CSRF middleware.
-        $guard = $this->auth->guard('web');
-        $actor = $guard->user();
-        $provider = $guard instanceof SessionGuard ? $guard->getProvider() : null;
-        $profile = $provider instanceof ExistingAccountUserProvider;
-        $context = null;
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1
-            || (! $profile && $actor->auth_source !== 'local')
-            || ! in_array($actor->role, ['user', 'supervisor', 'admin'], true)) {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
-        if ($profile) {
-            $context = $provider->context($actor);
-        }
+        [$actor, $provider] = WebWriteIdentity::forProfile($this->auth);
+        $context = $provider?->context($actor);
 
         $authority = $this->lifecycle?->capture($actor);
 
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('A trusted admitted operation-scoped attendance writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer);
 
         if ($authority !== null) {
             $writer->correctionWeb($authority, $command);

@@ -7,7 +7,7 @@ use App\Api\Management\{AdmittedApiPolicyOperations,ApiAdminBudget,ApiPolicyOper
 use App\Auth\AccountLifecycleWebIdentity;
 use App\Chrono\{LocalWebApiManagement,ManagedLocalWebApiManagement};
 use App\FreshWeb\FreshWebConfiguration;
-use App\LegacyDatabase\{AttendanceWriter,RuntimeDatabase};
+use App\LegacyDatabase\RuntimeDatabase;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
@@ -30,10 +30,7 @@ final class ApiManagementServiceProvider extends ServiceProvider
             $app->make(CacheFactory::class)->store('file')));
         $this->app->scoped(ApiPolicyOperations::class, fn ($app) => new AdmittedApiPolicyOperations(
             $app->make(ManagedApiCapability::class),
-            function () use ($app): AttendanceWriter {
-                if (! $app->bound(AttendanceWriter::class)) { throw new LogicException('Admitted policy writer required.'); }
-                return $app->make(AttendanceWriter::class);
-            },
+            OperationBindings::writer($app, 'Admitted policy writer required.'),
             function () use ($app) {
                 if (! $app->bound(AdmittedLegacyApiConfiguration::class)) { throw new LogicException('Original admitted API source required.'); }
                 $profile = $app->make(AdmittedLegacyApiConfiguration::class);

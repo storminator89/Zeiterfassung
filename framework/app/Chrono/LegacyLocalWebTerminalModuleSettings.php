@@ -2,15 +2,15 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
 use App\Auth\AccountLifecycleWebIdentity;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory;
 use InvalidArgumentException;
-use LogicException;
 
 /** Local Admin and hash-bound fixed operation; no host-setting mutation, pairing-code or signing-key dependency. */
 final class LegacyLocalWebTerminalModuleSettings implements LocalWebTerminalModuleSettings
@@ -21,11 +21,7 @@ final class LegacyLocalWebTerminalModuleSettings implements LocalWebTerminalModu
 
     public function save(array $command): void
     {
-        $actor = $this->auth->guard('web')->user();
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1 || $actor->auth_source !== 'local'
-            || ! is_string($actor->getAuthPassword()) || $actor->getAuthPassword() === '') {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        $actor = WebWriteIdentity::localWithPassword($this->auth);
         if ($actor->role !== 'admin') {
             throw new AuthorizationException('Nur die lokale Verwaltung darf den optionalen Terminal-Betrieb ändern.');
         }
@@ -39,10 +35,8 @@ final class LegacyLocalWebTerminalModuleSettings implements LocalWebTerminalModu
         // actor/version, generation, pairing code, credential or key is accepted.
         $version = hash('sha256', $actor->getAuthPassword());
         $authority = $this->lifecycle?->capture($actor);
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('An admitted operation-scoped terminal module settings writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer,
+            'An admitted operation-scoped terminal module settings writer is required.');
         try {
             $writer->saveTerminalModuleSettings((int) $actor->getKey(), $version, isset($command['enabled']), $authority);
         } catch (\AttendanceError $error) {
