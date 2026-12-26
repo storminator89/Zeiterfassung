@@ -483,6 +483,8 @@ final readonly class FreshWebConfiguration
             'assets/css/chrono-date-fields.css' => 'bfc0803f107613d360fb9f3427f6ec95b786acc586a41715b60ade644c236820',
             'assets/js/chrono-date-fields.js' => 'ef208ae9aa66bfd9004e47bd7455b117ab8d3d9d4d7600562feb949480f44eb7',
             'assets/js/main.js' => '003d858a697325f8497a4e7fceed88ec7eb6863802475cb3ddd351c46fc46fa1',
+            'assets/js/chrono-admin.js' => '11978829351b33deab4d880800947aea372724b443db14cdba633460e17711bb',
+            'assets/js/chrono-admin-users.js' => 'bb48fc422deef18006ccf5b4df6918ceda5ef92d997650f5bd465375bc87a1c0',
             'assets/js/chrono-navigation.js' => 'de18d7eb27c0af41f6029e12becb36509938a82fd4e2c688859a8b9abc242106',
             'assets/js/attendance.js' => 'c57a940f2f29e8fa041aa3b2c42d42d31d018e200b7e67e2e02b78c28ce292c2',
             'assets/js/chrono-local-web.js' => '7c2d604dbb88920f6d9c6f1b0307bbb368b6e703d2b5d64b5831865c37ead831',

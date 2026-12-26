@@ -38,7 +38,7 @@ try {
         $css = '/assets/css/'.$name.'.css';
         $assets[$css] = [$root.'/framework/public'.$css, 'text/css; charset=UTF-8'];
     }
-    foreach (['main', 'attendance', 'chrono-local-web', 'chrono-date-fields', 'chrono-navigation'] as $name) {
+    foreach (['main', 'attendance', 'chrono-local-web', 'chrono-date-fields', 'chrono-navigation', 'chrono-admin', 'chrono-admin-users'] as $name) {
         $js = '/assets/js/'.$name.'.js';
         $assets[$js] = [$root.'/framework/public'.$js, 'text/javascript; charset=UTF-8'];
     }
