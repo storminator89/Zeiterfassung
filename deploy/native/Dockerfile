@@ -1,7 +1,8 @@
-FROM php:8.5.13-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1
-# PDO SQLite and mbstring are included in the official image.
+# syntax=docker/dockerfile:1
+FROM php:8.6.1-apache-trixie@sha256:e3165d36189834070b41574d388dbd831cc5ecfefe0e925e2bcc49dfdf42fca5
+RUN --mount=type=bind,source=deploy/php/install-mbstring.sh,target=/install-mbstring.sh sh /install-mbstring.sh
 WORKDIR /var/www/html
-COPY . /var/www/html
+COPY --exclude=deploy . /var/www/html
 RUN find /var/www/html -type d -exec chmod 755 {} + \
     && find /var/www/html -type f -exec chmod 644 {} + \
     && mkdir -p /var/lib/chrono && chown www-data:www-data /var/lib/chrono \

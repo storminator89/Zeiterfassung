@@ -248,7 +248,7 @@ try {
     $writer->transition(1, 'proof:next-job', 'synthetic-next-scope-end-0001', 'end');
     proofRequire(array_key_exists('audit_actor', $GLOBALS) && $GLOBALS['audit_actor'] === null
         && $GLOBALS['audit_reason'] === 'proof:previous-global', 'Legacy audit globals leaked between jobs.');
-    proofRequire($pdo->query('SELECT actor FROM audit_log ORDER BY id DESC LIMIT 1')->fetchColumn() === 'proof:next-job:user:1', 'Fresh writer did not install scoped PHP8.5 UDFs.');
+    proofRequire($pdo->query('SELECT actor FROM audit_log ORDER BY id DESC LIMIT 1')->fetchColumn() === 'proof:next-job:user:1', 'Fresh writer did not install scoped SQLite UDFs.');
     proofRefused(fn () => $pdo->query('SELECT audit_reason()'), LogicException::class);
     unset($GLOBALS['audit_actor'], $GLOBALS['audit_reason'], $writer, $pdo);
 

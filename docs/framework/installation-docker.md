@@ -17,7 +17,7 @@ point both applications at the same database. Publishing this packet creates
 
 ## What is supplied
 
-- `deploy/laravel/Dockerfile`: the same digest-pinned official PHP **8.5.13**
+- `deploy/laravel/Dockerfile`: the same digest-pinned official PHP **8.6.1**
   Apache runtime already selected by the repository; Composer **2.11.4** is
   downloaded from its official release URL and verified by the published SHA256.
   Dependencies install from `framework/composer.lock`, not `update`. Only the

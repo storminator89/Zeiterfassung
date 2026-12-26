@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One coarse real STDIO -> verified HTTPS -> native API integration journey.
 
-Requires PHP 8.5 with curl/mbstring/pdo_sqlite, framework Composer dependencies,
+Requires PHP 8.5 or 8.6 with curl/mbstring/pdo_sqlite, framework Composer dependencies,
 Python 3 and openssl. Run: python3 tests/mcp_journey.py [--php /path/to/php]
 Only a freshly marked private temporary directory is used. No real credentials.
 --http-client-only runs the production HTTP client/projection without the MCP SDK;

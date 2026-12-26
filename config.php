@@ -8,7 +8,7 @@ if (file_exists(__DIR__ . '/assets/db/timetracking.sqlite')) {
 
 
 try {
-    // The driver subclass exposes non-deprecated SQLite audit-function registration on PHP 8.5.
+    // The driver subclass exposes non-deprecated SQLite audit-function registration on PHP 8.5 and later.
     $conn = PDO::connect("sqlite:{$database}", null, null, [
         \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_OBJ,
         \PDO::ATTR_ERRMODE           => \PDO::ERRMODE_EXCEPTION

@@ -1,6 +1,6 @@
 # Quodara Chrono · Zeiterfassung
 
-[![PHP](https://img.shields.io/badge/PHP-8.5-777BB4)](docs/PHP85.md)
+[![PHP](https://img.shields.io/badge/PHP-8.6.1-777BB4)](docs/PHP86.md)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-green)](LICENSE)
 
 Selbst gehostete Zeiterfassung für Beschäftigte, Führungskräfte und Verwaltung: Arbeitszeit, tatsächliche Pausen, Abwesenheiten und nachvollziehbare Korrekturen in einer Webanwendung.

@@ -52,7 +52,7 @@ final class AttendanceWriter
             || ($configuration['transaction_mode'] ?? null) !== 'IMMEDIATE'
             || ($configuration['busy_timeout'] ?? null) !== 5000
             || $pdo->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION) {
-            throw new LogicException('A dedicated admitted PHP 8.5 SQLite writer with IMMEDIATE/5000 is required.');
+            throw new LogicException('A dedicated admitted Pdo\Sqlite writer with IMMEDIATE/5000 is required.');
         }
         if ($this->vacationAdmission !== null && $configuration !== $this->vacationAdmission->configuration(true)) {
             throw new LogicException('Vacation writer configuration differs from its admitted source.');

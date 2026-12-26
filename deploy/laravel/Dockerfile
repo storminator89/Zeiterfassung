@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
 # Explicit operator/candidate image; the root Dockerfile is the Laravel web default.
-FROM php:8.5.13-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1 AS dependencies
+FROM php:8.6.1-apache-trixie@sha256:e3165d36189834070b41574d388dbd831cc5ecfefe0e925e2bcc49dfdf42fca5 AS runtime
+RUN --mount=type=bind,source=deploy/php/install-mbstring.sh,target=/install-mbstring.sh sh /install-mbstring.sh
+
+FROM runtime AS dependencies
 WORKDIR /opt/chrono/framework
 ENV APP_ENV=production APP_DEBUG=false \
     FRAMEWORK_FRESH_WEB_ENABLED=false \
@@ -22,7 +25,7 @@ RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sess
     && COMPOSER_ALLOW_SUPERUSER=1 php /usr/local/bin/composer.phar install --no-dev --prefer-dist --no-interaction --no-progress --no-plugins \
     && php /usr/local/bin/composer.phar check-platform-reqs --no-dev
 
-FROM php:8.5.13-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1
+FROM runtime
 WORKDIR /opt/chrono/framework
 ENV APP_ENV=production APP_DEBUG=false \
     FRAMEWORK_FRESH_WEB_ENABLED=false \

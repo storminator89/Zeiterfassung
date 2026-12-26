@@ -106,7 +106,7 @@ function native_own_password_change(PDO $db,int $actor,string $role,#[SensitiveP
     // Hash outside both short writer locks, matching the current native convention.
     $nextHash=password_hash($next,PASSWORD_DEFAULT);
     if ((password_get_info($nextHash)['algoName']??'unknown')!=='bcrypt') {
-        throw new LogicException('Own password changes require the native PHP8.5 bcrypt default.');
+        throw new LogicException('Own password changes require the native PHP bcrypt default.');
     }
     if ($db->inTransaction()) { throw new LogicException('Own password replacement requires an idle connection.'); }
     $saved=[];
