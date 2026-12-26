@@ -296,8 +296,7 @@ final class RuntimeDatabase
 
     private function vacationReferences(): VacationWorkflowV7References|VacationPlanningV8References
     {
-        $mapping = json_decode(file_get_contents(dirname(__DIR__, 3).'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
-        return VacationWorkflowV7References::forAdmission($mapping, $this->admission);
+        return RuntimeSchemaReference::forAdmission($this->admission);
     }
 
     private function requireVacationProfile(PDO $pdo): void

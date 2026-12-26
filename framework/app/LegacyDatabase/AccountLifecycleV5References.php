@@ -3,10 +3,6 @@
 namespace App\LegacyDatabase;
 
 use App\Accounts\IntakePolicy;
-use Illuminate\Database\ConnectionResolver;
-use Illuminate\Database\Connectors\SQLiteConnector;
-use Illuminate\Database\Migrations\DatabaseMigrationRepository;
-use Illuminate\Database\SQLiteConnection;
 use PDO;
 use RuntimeException;
 
@@ -23,16 +19,19 @@ final class AccountLifecycleV5References
     /** Trusted unchanged source inventory, not request/configuration mapping. */
     public static function build(array $mapping): self
     {
+        return self::fromLineage(new SchemaLineage($mapping));
+    }
+
+    /** @internal Reuse the canonical predecessor for both signature and fixture checks. */
+    public static function fromLineage(SchemaLineage $lineage): self
+    {
+        $mapping = $lineage->mapping;
         $preflight = new V2Preflight($mapping);
-        $predecessors = IntakePolicyV4References::build($mapping)->signatures();
-        $v5 = (new SQLiteConnector)->connect(['database' => ':memory:', 'busy_timeout' => 5000]);
-        MemoryOnly::connection($v5);
+        $predecessors = $lineage->intake()->signatures();
+        $v5 = ReferenceDatabase::create();
         $build = require dirname(__DIR__, 2).'/database/fixtures/account_lifecycle_v5.php';
-        $build($v5, $mapping);
-        $connection = new SQLiteConnection($v5, ':memory:', '', ['name' => 'chrono_lifecycle_reference']);
-        $repository = new DatabaseMigrationRepository(new ConnectionResolver(['chrono_lifecycle_reference' => $connection]), V2Preflight::LEDGER);
-        $repository->setSource('chrono_lifecycle_reference');
-        $repository->createRepository();
+        $build($v5, $lineage);
+        ReferenceDatabase::createLedger($v5);
         $signatures = [
             'base_schema_signature' => $predecessors['base_schema_signature'],
             'user_audit_schema_signature' => $predecessors['user_audit_schema_signature'],
@@ -82,39 +81,8 @@ final class AccountLifecycleV5References
     /** NEW budget-ready producer only; generic absent/empty compatibility stays exact. */
     public function requireFreshLoginBudget(PDO $target): array
     {
-        // Includes full canonical structural preflight for a PRESENT table, not
-        // merely the signature that historically normalizes absent vs empty.
         $checked = $this->requireFresh($target);
-        $statement = null;
-        try {
-            $statement = $target->query("SELECT type FROM main.sqlite_schema WHERE name='login_attempts'");
-            if ($statement === false || $statement->fetchColumn() !== 'table'
-                || $statement->fetchColumn() !== false) {
-                throw new RuntimeException('The physical canonical fresh login-budget table is required.');
-            }
-        } finally {
-            try {
-                if ($statement !== null && $statement !== false && ! $statement->closeCursor()) {
-                    throw new RuntimeException('Fresh login-budget presence cursor was not closed.');
-                }
-            } finally {
-                $statement = null;
-            }
-        }
-        try {
-            $statement = $target->query('SELECT 1 FROM main.login_attempts LIMIT 1');
-            if ($statement === false || $statement->fetchColumn() !== false) {
-                throw new RuntimeException('A fresh login-budget table must be empty.');
-            }
-        } finally {
-            try {
-                if ($statement !== null && $statement !== false && ! $statement->closeCursor()) {
-                    throw new RuntimeException('Fresh login-budget emptiness cursor was not closed.');
-                }
-            } finally {
-                $statement = null;
-            }
-        }
+        FreshLoginBudgetTable::requireEmpty($target);
 
         return $checked;
     }
