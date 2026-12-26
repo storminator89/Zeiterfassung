@@ -12,19 +12,18 @@ use App\Chrono\ApiAttendance;
 use App\LegacyDatabase\AttendanceWriter;
 use App\LegacyDatabase\AuditContext;
 use App\LegacyDatabase\AuditFunctions;
-use App\LegacyDatabase\OfflineFiles;
 use App\LegacyDatabase\SourceSnapshot;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Cache\Repository as Cache;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel;
-use Illuminate\Database\Connectors\SQLiteConnector;
 use Illuminate\Http\Request;
 
 umask(0077);
 $root = dirname(__DIR__, 2);
 require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/support/LegacyWriterFixture.php';
 $app = require dirname(__DIR__).'/bootstrap/app.php';
 $app->make(ConsoleKernel::class)->bootstrap();
 $config = $app->make('config');
@@ -61,25 +60,11 @@ try {
         && $database->getConnections() === []);
 
     $phase = 'fresh synthetic admitted known-v2 private copy';
-    $directory = sys_get_temp_dir().'/chrono-api-attendance-'.bin2hex(random_bytes(8));
-    $ensure(mkdir($directory, 0700));
-    $mapping = json_decode(file_get_contents($root.'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
-    $source = (new SQLiteConnector)->connect(['database' => ':memory:', 'busy_timeout' => 5000]);
-    $build = require dirname(__DIR__).'/database/fixtures/legacy_v2.php';
-    $build($source, $mapping, true);
-    $source->exec('VACUUM INTO '.$source->quote($directory.'/original.sqlite'));
+    $mapping = LegacyWriterFixture::mapping();
+    $source = LegacyWriterFixture::source($mapping);
+    $fixture = LegacyWriterFixture::adopt($app->make(ConsoleKernel::class), $source);
     $source = null;
-    $ensure(copy($directory.'/original.sqlite', $directory.'/target.sqlite') && copy($directory.'/original.sqlite', $directory.'/backup.sqlite'));
-    $originalHash = hash_file('sha256', $directory.'/original.sqlite');
-    $path = $directory.'/target.sqlite';
-    $ensure($app->make(ConsoleKernel::class)->call('chrono:legacy-v2', [
-        'action' => 'adopt', '--target' => $path, '--backup' => $directory.'/backup.sqlite', '--offline' => true,
-    ]) === 0);
-    $open = static function () use ($root, $path): array {
-        $files = new OfflineFiles([$root, $root.'/framework/public']);
-        $configuration = $files->readWriteConfiguration($path, $files->snapshot($path));
-        return [(new SQLiteConnector)->connect($configuration), $configuration];
-    };
+    $open = $fixture->open(...);
     [$observer, $configuration] = $open();
     $app->make(AuditFunctions::class)->register($observer);
     $username = ' Synthetic member ';
@@ -180,8 +165,7 @@ try {
         && $limited->getContent() === json_encode(['success' => false, 'message' => 'Too many login attempts. Try again later.']));
     $ensure(array_keys($database->getConnections()) === ['chrono'] && ! $observer->inTransaction()
         && $database->connection('chrono')->transactionLevel() === 0 && $app->make('auth')->getDefaultDriver() === 'web'
-        && hash_file('sha256', $directory.'/original.sqlite') === $originalHash
-        && hash_file('sha256', $directory.'/backup.sqlite') === $originalHash
+        && $fixture->backupsUnchanged()
         && ! defined('CHRONO_SECURITY_LOADED') && ! defined('JWT_SECRET')
         && array_intersect_key($GLOBALS, array_flip(['audit_actor', 'audit_reason', '_SESSION'])) === $globals);
     echo json_encode([

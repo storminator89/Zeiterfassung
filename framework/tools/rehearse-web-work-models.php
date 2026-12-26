@@ -8,16 +8,15 @@ use App\Chrono\LocalWebWorkModels;
 use App\LegacyDatabase\AttendanceWriter;
 use App\LegacyDatabase\AuditContext;
 use App\LegacyDatabase\AuditFunctions;
-use App\LegacyDatabase\OfflineFiles;
 use App\LegacyDatabase\SourceSnapshot;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Database\Connectors\SQLiteConnector;
 
 umask(0077);
 $root = dirname(__DIR__, 2);
 require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/support/LegacyWriterFixture.php';
 require $root.'/lib/attendance.php';
 require $root.'/lib/practice.php';
 require_once $root.'/lib/reporting.php';
@@ -60,12 +59,8 @@ try {
     $refuses(fn () => $service->apply([]), LogicException::class);
 
     $phase = 'native fallback and synthetic offline admission';
-    $directory = sys_get_temp_dir().'/chrono-web-work-models-'.bin2hex(random_bytes(8));
-    $ensure(mkdir($directory, 0700));
-    $mapping = json_decode(file_get_contents($root.'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
-    $source = (new SQLiteConnector)->connect(['database' => ':memory:', 'busy_timeout' => 5000]);
-    $build = require dirname(__DIR__).'/database/fixtures/legacy_v2.php';
-    $build($source, $mapping, true);
+    $mapping = LegacyWriterFixture::mapping();
+    $source = LegacyWriterFixture::source($mapping);
     $command = ['user_id' => '1', 'valid_from' => '2026-10-26', 'reason' => 'Synthetic native model',
         'day1' => '240', 'day2' => '360', 'day3' => '0', 'day4' => '300', 'day5' => '180', 'day6' => '120', 'day7' => '1440',
         'role' => 'user', 'actor_id' => 1, 'source' => 'untrusted', 'audit_actor' => 'untrusted', 'audit_reason' => 'untrusted'];
@@ -86,19 +81,9 @@ try {
     $nativeModel = att_one($source, 'SELECT * FROM work_models WHERE id=3');
     $ensure(planned_minutes($source, 1, '2026-10-29') === 300
         && report_period_minutes(report_days($projections), '2026-10-29', '2026-10-29') === 300);
-    $source->exec('VACUUM INTO '.$source->quote($directory.'/original.sqlite'));
+    $fixture = LegacyWriterFixture::adopt($app->make(Kernel::class), $source);
     $source = null;
-    $ensure(copy($directory.'/original.sqlite', $directory.'/target.sqlite') && copy($directory.'/original.sqlite', $directory.'/backup.sqlite'));
-    $originalHash = hash_file('sha256', $directory.'/original.sqlite');
-    $path = $directory.'/target.sqlite';
-    $ensure($app->make(Kernel::class)->call('chrono:legacy-v2', [
-        'action' => 'adopt', '--target' => $path, '--backup' => $directory.'/backup.sqlite', '--offline' => true,
-    ]) === 0);
-    $open = static function () use ($root, $path): array {
-        $files = new OfflineFiles([$root, $root.'/framework/public']);
-        $configuration = $files->readWriteConfiguration($path, $files->snapshot($path));
-        return [(new SQLiteConnector)->connect($configuration), $configuration];
-    };
+    $open = $fixture->open(...);
     $failAudit = false;
     $lastPdo = null;
     // Only this synthetic composition binds fresh already-admitted #75 writers.
@@ -166,8 +151,7 @@ try {
     $refuses(fn () => $context->actor(), LogicException::class);
     $ensure($GLOBALS['audit_actor'] === null && $GLOBALS['audit_reason'] === 'synthetic previous native reason'
         && $GLOBALS['_SESSION'] === ['synthetic_marker' => 'unchanged'] && $database->getConnections() === []
-        && ! $config->has('database.connections.chrono') && hash_file('sha256', $directory.'/original.sqlite') === $originalHash
-        && hash_file('sha256', $directory.'/backup.sqlite') === $originalHash);
+        && ! $config->has('database.connections.chrono') && $fixture->backupsUnchanged());
     echo json_encode(['passed' => true, 'groups' => ['inactive trusted-admin/admission boundary and native fallback',
         'model validation/history and exact audit identity', 'backdated report target without repricing stored absence',
         'model/audit/sequence rollback and context restoration'], 'synthetic_private_files_only' => true,

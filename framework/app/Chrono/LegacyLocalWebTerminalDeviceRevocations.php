@@ -6,6 +6,7 @@ use App\Auth\AccountLifecycleWebIdentity;
 use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
 use App\LegacyDatabase\OperationWriter;
+use App\Terminal\TerminalForm;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -27,9 +28,7 @@ final class LegacyLocalWebTerminalDeviceRevocations implements LocalWebTerminalD
         }
         if (($command['action'] ?? null) !== 'revoke_device'
             || array_diff(array_keys($command), self::COMMAND_FIELDS) !== []
-            || ! is_string($command['id'] ?? null)
-            || preg_match('/\A[1-9][0-9]*\z/', $command['id']) !== 1
-            || filter_var($command['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+            || TerminalForm::identifier($command['id'] ?? null) === null) {
             throw new InvalidArgumentException('Ungültige Terminalaktion.');
         }
 

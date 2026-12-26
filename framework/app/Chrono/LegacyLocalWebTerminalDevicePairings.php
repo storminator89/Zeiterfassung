@@ -6,6 +6,7 @@ use App\Auth\AccountLifecycleWebIdentity;
 use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
 use App\LegacyDatabase\OperationWriter;
+use App\Terminal\TerminalForm;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -27,10 +28,8 @@ final class LegacyLocalWebTerminalDevicePairings implements LocalWebTerminalDevi
         }
         if (($command['action'] ?? null) !== 'device'
             || array_diff(array_keys($command), self::COMMAND_FIELDS) !== []
-            || ! is_string($command['name'] ?? null) || trim($command['name']) === '' || strlen(trim($command['name'])) > 100
-            || ! is_string($command['site_id'] ?? null)
-            || preg_match('/\A[1-9][0-9]*\z/', $command['site_id']) !== 1
-            || filter_var($command['site_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+            || TerminalForm::name($command['name'] ?? null) === null
+            || TerminalForm::identifier($command['site_id'] ?? null) === null) {
             throw new InvalidArgumentException('Name und Standort prüfen.');
         }
 

@@ -6,6 +6,7 @@ use App\Auth\AccountLifecycleWebIdentity;
 use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
 use App\LegacyDatabase\OperationWriter;
+use App\Terminal\TerminalForm;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -27,9 +28,7 @@ final class LegacyLocalWebTerminalCredentialRevocations implements LocalWebTermi
         }
         if (($command['action'] ?? null) !== 'revoke_credential'
             || array_diff(array_keys($command), self::COMMAND_FIELDS) !== []
-            || ! is_string($command['user_id'] ?? null)
-            || preg_match('/\A[1-9][0-9]*\z/', $command['user_id']) !== 1
-            || filter_var($command['user_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+            || TerminalForm::identifier($command['user_id'] ?? null) === null) {
             throw new InvalidArgumentException('Ungültige Terminalaktion.');
         }
 
