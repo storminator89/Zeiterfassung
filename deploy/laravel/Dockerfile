@@ -13,17 +13,11 @@ ADD --checksum=sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f8
 RUN apt-get update \
     && apt-get install -y --no-install-recommends unzip \
     && rm -rf /var/lib/apt/lists/*
-COPY framework/ /opt/chrono/framework/
-COPY lib/ /opt/chrono/lib/
-COPY languages/ /opt/chrono/languages/
-COPY docs/framework/schema-map.json /opt/chrono/docs/framework/schema-map.json
-COPY LICENSE /opt/chrono/LICENSE
-# Only maintained Composer autoload/package discovery hooks. No .env, keys,
-# migration, seed, database or configuration/route-cache creation.
-RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
-    && COMPOSER_ALLOW_SUPERUSER=1 php /usr/local/bin/composer.phar validate --strict \
-    && COMPOSER_ALLOW_SUPERUSER=1 php /usr/local/bin/composer.phar install --no-dev --prefer-dist --no-interaction --no-progress --no-plugins \
-    && php /usr/local/bin/composer.phar check-platform-reqs --no-dev
+COPY --parents framework lib languages docs/framework/schema-map.json LICENSE /opt/chrono/
+RUN --mount=type=bind,source=deploy/php/install-dependencies.sh,target=/install-dependencies.sh \
+    --mount=type=secret,id=composer_ca \
+    --mount=type=cache,target=/tmp/chrono-composer \
+    COMPOSER_CACHE_DIR=/tmp/chrono-composer sh /install-dependencies.sh
 
 FROM runtime
 WORKDIR /opt/chrono/framework

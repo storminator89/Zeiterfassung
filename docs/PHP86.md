@@ -32,6 +32,25 @@ entsprechende CLI-Version. Alle Dockerfiles legen die Prüfsumme des jeweiligen
    der dazugehörigen Sicherung starten. Zwei Versionen dürfen niemals
    gleichzeitig auf dieselbe Datenbank schreiben.
 
+## Build hinter einem Unternehmensproxy
+
+Wenn der Proxy die TLS-Verbindung mit einer eigenen Zertifizierungsstelle
+signiert, benötigt Composer das vollständige vertrauenswürdige CA-Bündel
+im PEM-Format. Docker BuildKit erhält die Datei nur für den Installationsschritt.
+Die Zertifikatsprüfung bleibt aktiv. Für öffentliche Zertifizierungsstellen
+genügt der normale Start ohne Zusatzoption.
+
+```sh
+CHRONO_COMPOSER_CAFILE=/etc/ssl/certs/ca-certificates.crt ./start.sh
+docker build --secret id=composer_ca,src=/etc/ssl/certs/ca-certificates.crt -t chrono-laravel:local .
+```
+
+Der Docker-Daemon braucht für den Zugriff auf die Image-Registry und
+getcomposer.org weiterhin seine eigenen vertrauenswürdigen Zertifikate.
+Web- und Operator-Image verwenden dasselbe
+[Installationsskript](../deploy/php/install-dependencies.sh) und denselben
+Composer-Cache. Der Cache und die CA-Datei bleiben außerhalb des Laufzeitimages.
+
 ## Entwicklung
 
 Im Verzeichnis `framework` prüfen `composer validate --strict`,
