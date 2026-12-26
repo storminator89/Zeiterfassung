@@ -3,10 +3,6 @@
 namespace App\LegacyDatabase;
 
 use App\Accounts\IntakePolicy;
-use Illuminate\Database\ConnectionResolver;
-use Illuminate\Database\Connectors\SQLiteConnector;
-use Illuminate\Database\Migrations\DatabaseMigrationRepository;
-use Illuminate\Database\SQLiteConnection;
 use PDO;
 use RuntimeException;
 
@@ -29,8 +25,7 @@ final class IntakePolicyV4References
         $references = [];
         $tables = array_column($mapping['tables'], null, 'name');
         foreach ([2, 3, 4] as $version) {
-            $pdo = (new SQLiteConnector)->connect(['database' => ':memory:', 'busy_timeout' => 5000]);
-            MemoryOnly::connection($pdo);
+            $pdo = ReferenceDatabase::create();
             if ($version === 4) {
                 $build = require dirname(__DIR__, 2).'/database/fixtures/intake_policy_v4.php';
                 $build($pdo, $mapping);
@@ -47,10 +42,7 @@ final class IntakePolicyV4References
             // Canonical optional-table shape, independent of whether the new
             // source has ever needed an empty lazy login-attempt table.
             $pdo->exec($tables['login_attempts']['create_sql']);
-            $connection = new SQLiteConnection($pdo, ':memory:', '', ['name' => 'chrono_intake_reference']);
-            $repository = new DatabaseMigrationRepository(new ConnectionResolver(['chrono_intake_reference' => $connection]), V2Preflight::LEDGER);
-            $repository->setSource('chrono_intake_reference');
-            $repository->createRepository();
+            ReferenceDatabase::createLedger($pdo);
             $references[$version] = $pdo;
         }
         $signatures = [
@@ -101,39 +93,8 @@ final class IntakePolicyV4References
     /** NEW budget-ready producer only; generic absent/empty compatibility stays exact. */
     public function requireFreshLoginBudget(PDO $target): array
     {
-        // Includes full canonical structural preflight for a PRESENT table, not
-        // merely the signature that historically normalizes absent vs empty.
         $checked = $this->requireFresh($target);
-        $statement = null;
-        try {
-            $statement = $target->query("SELECT type FROM main.sqlite_schema WHERE name='login_attempts'");
-            if ($statement === false || $statement->fetchColumn() !== 'table'
-                || $statement->fetchColumn() !== false) {
-                throw new RuntimeException('The physical canonical fresh login-budget table is required.');
-            }
-        } finally {
-            try {
-                if ($statement !== null && $statement !== false && ! $statement->closeCursor()) {
-                    throw new RuntimeException('Fresh login-budget presence cursor was not closed.');
-                }
-            } finally {
-                $statement = null;
-            }
-        }
-        try {
-            $statement = $target->query('SELECT 1 FROM main.login_attempts LIMIT 1');
-            if ($statement === false || $statement->fetchColumn() !== false) {
-                throw new RuntimeException('A fresh login-budget table must be empty.');
-            }
-        } finally {
-            try {
-                if ($statement !== null && $statement !== false && ! $statement->closeCursor()) {
-                    throw new RuntimeException('Fresh login-budget emptiness cursor was not closed.');
-                }
-            } finally {
-                $statement = null;
-            }
-        }
+        FreshLoginBudgetTable::requireEmpty($target);
 
         return $checked;
     }

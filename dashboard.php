@@ -36,11 +36,10 @@ $eventLabels = ['Arbeit' => WORK, 'Urlaub' => EVENT_VACATION, 'Krankheit' => EVE
 // BEGIN checked native calendar input
 // Header keeps the original rows, visible diagnostics and own correction links.
 // Match calendarWeek(): an invalid row has no trustworthy calendar projection.
-$calendarEventRecords = array_values(array_filter(
-    $records,
-    static fn(array $record): bool => report_record_calculation($record)['status'] !== 'invalid'
-));
-$events = calendar_range_events($calendarEventRecords, $stmt->fetchAll(PDO::FETCH_ASSOC), $calendarRange, $eventLabels);
+$dashboardRows = ChronoDashboardRows::fromRecords(
+    $records, $firstDayOfWeek, $lastDayOfWeek, $currentMonthStart, $currentMonthEnd,
+);
+$events = calendar_range_events($dashboardRows->records, $stmt->fetchAll(PDO::FETCH_ASSOC), $calendarRange, $eventLabels);
 $calendarLink = static fn(string $day): string => 'dashboard.php?calendar_date=' . rawurlencode($day) . '#calendar';
 $holidayYear = holiday_inventory_year($_GET['holiday_year'] ?? null, (int)$currentYear);
 $holidayInventory = holiday_inventory($conn, $holidayYear['year']);
@@ -71,7 +70,7 @@ $weeklyProductivityScore=report_percentage($totalHoursThisWeek,$weeklyExpectedHo
 $userRegularWorkingHours=planned_minutes($conn,(int)$user_id,date('Y-m-d'))/60;
 
 // BEGIN native dashboard presentation: already-authorized rows, no SQL or accounting.
-$nativeDashboardComponents = chrono_dashboard_components($records, $firstDayOfWeek, $lastDayOfWeek, $currentMonthStart, $currentMonthEnd);
+$nativeDashboardComponents = $dashboardRows->components;
 $nativeDashboardPresentation = [];
 foreach (['all' => $reportTotalUnresolved, 'week' => $reportWeekUnresolved,
     'month' => $reportMonthUnresolved, 'year' => $reportYearUnresolved] as $period => $unresolved) {
@@ -121,7 +120,7 @@ function calculateRemainingHours($workedHours, $expectedHours)
     <link rel="icon" href="assets/brand/favicon-32.png?v=chrono-q1" type="image/png">
 
     <!-- DaisyUI and Tailwind CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@3.9.4/dist/full.css" rel="stylesheet" type="text/css" />
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@3.9.4/dist/full.css" integrity="sha384-4Qs/mIQb5GwPcwji6XaJ13KKUQBHdxy1lUIOyYdw5ZtIpFffnfv+pDddDJXAISSq" crossorigin="anonymous" rel="stylesheet" type="text/css" />
     <script src="https://cdn.tailwindcss.com"></script>
 
     <!-- Font Awesome -->

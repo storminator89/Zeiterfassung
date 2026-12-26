@@ -12,6 +12,8 @@
 !docs/framework/schema-map.json
 !deploy/
 !deploy/laravel/
+!deploy/php/install-mbstring.sh
+!deploy/php/install-dependencies.sh
 !deploy/laravel/apache.conf
 !deploy/laravel/php.ini
 !deploy/laravel/web-entrypoint.sh

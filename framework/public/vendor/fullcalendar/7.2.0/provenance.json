@@ -1,0 +1,149 @@
+{
+  "package": {
+    "name": "fullcalendar",
+    "version": "7.2.0",
+    "edition": "Standard",
+    "license": "MIT",
+    "tarball": "https://registry.npmjs.org/fullcalendar/-/fullcalendar-7.2.0.tgz",
+    "integrity": "sha512-s+/yUgRiBFfaPJXHt5soWkKSxygYnYnVrIwmUlmy0mD336iwEbNuJw991Wq3klv+Se0WjYubNNLD6LHT4KanFA=="
+  },
+  "source": {
+    "repository": "https://github.com/fullcalendar/fullcalendar",
+    "release": "v7.2.0",
+    "commit": "d61a2e1ce2cf227856ce9b1a37a4b1b60213d922",
+    "dependency_lock_url": "https://raw.githubusercontent.com/fullcalendar/fullcalendar/d61a2e1ce2cf227856ce9b1a37a4b1b60213d922/pnpm-lock.yaml",
+    "dependency_lock_sha256": "33646ab272813a6587efd6ec4e5558842fb7847d3030deff93a29ac78fa0e735"
+  },
+  "acquisition": "Official prebuilt registry files copied byte-for-byte; no npm install, lifecycle, rebuild, minification or runtime CDN.",
+  "bundled_component_provenance": "Versions recorded by the exact upstream release dependency lock, not a local dependency resolution or independently rebuilt byte match.",
+  "bundled_components": [
+    {
+      "name": "@full-ui/headless-calendar",
+      "version": "7.2.0",
+      "license": "MIT",
+      "license_file": "LICENSE.md"
+    },
+    {
+      "name": "@fullcalendar/core",
+      "version": "7.2.0",
+      "license": "MIT",
+      "license_file": "LICENSE.md"
+    },
+    {
+      "name": "preact",
+      "version": "11.3.0",
+      "license": "MIT",
+      "license_file": "licenses/preact-LICENSE",
+      "tarball": "https://registry.npmjs.org/preact/-/preact-11.3.0.tgz",
+      "integrity": "sha512-wVrk8JgYg6prRFvdGssPI+ZDFNKc5sAlihtovQ/9ZiLYgqctQMGCzlXuPUeYuAO7WwjTPLhvsrD+xMrHZqdKfg==",
+      "note": "Included in the stock browser bundle; no separate runtime request."
+    },
+    {
+      "name": "temporal-polyfill",
+      "version": "1.0.9",
+      "license": "MIT",
+      "license_file": "licenses/temporal-polyfill-LICENSE",
+      "tarball": "https://registry.npmjs.org/temporal-polyfill/-/temporal-polyfill-1.0.9.tgz",
+      "integrity": "sha512-DPZZyb4Q8fwVUtWCN0Ugj4ZEHC0BfNHJxqRkNKpCSC9A0m7KowVRBz6mq8SjVvafMG+f7y8uioOICCNmj+j84Q==",
+      "note": "Included in the stock browser bundle; no separate runtime request."
+    },
+    {
+      "name": "temporal-utils",
+      "version": "1.0.5",
+      "license": "MIT",
+      "license_file": "licenses/temporal-utils-LICENSE",
+      "tarball": "https://registry.npmjs.org/temporal-utils/-/temporal-utils-1.0.5.tgz",
+      "integrity": "sha512-8gRTzLbYDO3e4riWZ+wbKQ70Q8A5j8EI7fpSPgni151f/dDg26mPwfin1d/xk0TssDGuPE3hNfUwWsZf9DZi3A==",
+      "note": "Included in the stock browser bundle; no separate runtime request."
+    },
+    {
+      "name": "temporal-spec",
+      "version": "1.0.1",
+      "license": "Apache-2.0",
+      "license_file": "licenses/temporal-spec-LICENSE",
+      "tarball": "https://registry.npmjs.org/temporal-spec/-/temporal-spec-1.0.1.tgz",
+      "integrity": "sha512-wxVoanmDeavXie1vu2JaQ3WIc3JZnWAOYFBsJyATaVsXsycKYUflGsyBmrRSnoCpZJpwPyr38VpgSUlQ8CbFxg==",
+      "note": "Transitive TypeScript declaration package; notice retained conservatively, not separately executed."
+    }
+  ],
+  "files": [
+    {
+      "path": "LICENSE.md",
+      "bytes": 1066,
+      "sha256": "000882c713ee4c9729c7eeafbebb04a98a633517c2e95f1258fc488853124df3",
+      "source": "official fullcalendar tarball"
+    },
+    {
+      "path": "all/global.js",
+      "bytes": 964316,
+      "sha256": "aa5f9e0dbe4ff296f4ac4d0b58b7cc36385a6d62acd1d34e6336e4e69d63abb6",
+      "source": "official fullcalendar tarball"
+    },
+    {
+      "path": "licenses/Apache-2.0.txt",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "source": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+    },
+    {
+      "path": "licenses/preact-LICENSE",
+      "bytes": 1087,
+      "sha256": "1fe6958409c8c257a70c587a18b6f7f412b179b456630790d30b2ec9a8e4b7d4",
+      "source": "exact component tarball named above"
+    },
+    {
+      "path": "licenses/temporal-polyfill-LICENSE",
+      "bytes": 1066,
+      "sha256": "c29814b29591d08896b63870ffdd652785f5b2e3f902860645f00871b596068d",
+      "source": "exact component tarball named above"
+    },
+    {
+      "path": "licenses/temporal-spec-LICENSE",
+      "bytes": 751,
+      "sha256": "fea66f1be8df22727cd9750a85865270949107151b6414986c23ebe1929f66b3",
+      "source": "exact component tarball named above"
+    },
+    {
+      "path": "licenses/temporal-utils-LICENSE",
+      "bytes": 1066,
+      "sha256": "c29814b29591d08896b63870ffdd652785f5b2e3f902860645f00871b596068d",
+      "source": "exact component tarball named above"
+    },
+    {
+      "path": "locales/de/global.js",
+      "bytes": 2084,
+      "sha256": "bd83b03d856d4c29ea8451cb2d09b800097797b80965c0dfef52738709e9976a",
+      "source": "official fullcalendar tarball"
+    },
+    {
+      "path": "locales/zh-tw/global.js",
+      "bytes": 593,
+      "sha256": "f758ac986d8c0f7354183be01c4aae386cba337193d6787fcd0e610e53a4e3f7",
+      "source": "official fullcalendar tarball"
+    },
+    {
+      "path": "skeleton.css",
+      "bytes": 9229,
+      "sha256": "11ccdbeabb02f09b032116d558e5e128cfe36aa0640eebce306a6f0a0438e3e7",
+      "source": "official fullcalendar tarball"
+    },
+    {
+      "path": "themes/classic/global.js",
+      "bytes": 26346,
+      "sha256": "3de84db0d88807a691b480c42d92c0a7e9e26be7aa64e972dac714bdc8f6dbae",
+      "source": "official fullcalendar tarball"
+    },
+    {
+      "path": "themes/classic/palette.css",
+      "bytes": 1739,
+      "sha256": "485b3f677b1d6a757b5a1ac68c546c5beaac9d0d23a85dbf87a980d34d3fe8da",
+      "source": "official fullcalendar tarball"
+    },
+    {
+      "path": "themes/classic/theme.css",
+      "bytes": 16750,
+      "sha256": "054411844c6a9b10098aaa54213b74c05dc4f81fc718c88a9a26ae37d3a91211",
+      "source": "official fullcalendar tarball"
+    }
+  ]
+}

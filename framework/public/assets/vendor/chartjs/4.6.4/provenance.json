@@ -1,0 +1,48 @@
+{
+  "package": "chart.js",
+  "version": "4.6.4",
+  "license": "MIT",
+  "tarball": "https://registry.npmjs.org/chart.js/-/chart.js-4.6.4.tgz",
+  "tarball_integrity": "sha512-gY/VvLgTTN1lLn3CPDjkaNp3SGj8rYbE0mQy3DAGJO4Gi8wyRz3045j8srUntjZpJCwErHBJ/bww1X9OGnZdAQ==",
+  "tarball_sha256": "a04f842bfea01c4823062901f3ce7f7cb707cc2e8f54dce35061fe607ee15aa5",
+  "release": "https://github.com/chartjs/Chart.js/releases/tag/v4.6.4",
+  "registry_metadata": "https://registry.npmjs.org/chart.js/4.6.4",
+  "tarball_sha1": "93ff37901c9bb94580dfbbc9d1b029146dd83099",
+  "source_commit": "75ccd56ecb4f19b4ae28acec85cab66aa189c4d5",
+  "dependency_lock_sha256": "977a6fce6d44e8bd1dbd294f202af1356a1c638605cee46e9281a3ab24b72aa9",
+  "files": {
+    "chart.umd.min.js": {
+      "sha256": "372b48e7d4d88925b6209150e6089664f6fa8665bddf265d9996498c4d9f1f2f",
+      "bytes": 225797,
+      "unchanged_upstream_bytes": true
+    },
+    "LICENSE.md": {
+      "sha256": "41a84aa2caba645f966a18d9c2056b73e6d3a81d80bc0046bc0011a2634d4cce",
+      "bytes": 1093,
+      "unchanged_upstream_bytes": true
+    },
+    "LICENSE-kurkle-color.md": {
+      "sha256": "89ba0032731489153d552db918b727feb05128cf9eca20092875a9ad14147671",
+      "bytes": 1085,
+      "unchanged_upstream_bytes": true
+    }
+  },
+  "scope": {
+    "consumer": "Existing Supervisor two fixed data-only bar chart configurations",
+    "no_external_options_plugins_or_defaults_paths": true,
+    "no_date_adapter_or_extra_runtime_dependency": true,
+    "external_cdn_fallback": false
+  },
+  "bundled_package": {
+    "name": "@kurkle/color",
+    "version": "0.6.6",
+    "license": "MIT",
+    "license_file": "LICENSE-kurkle-color.md",
+    "tarball": "https://registry.npmjs.org/@kurkle/color/-/color-0.6.6.tgz",
+    "integrity": "sha512-Bd1NjGyoe27ExXRIBu13YymFP6k/wFxpUkX97Z3RlofLFV43nECB2G8vETZzcZzz2Ct2oRzwYElX65lxyi5UNg=="
+  },
+  "inspection": {
+    "tarball_sha512_and_sha1_verified_against_registry": true,
+    "registry_signatures_and_sigstore_attestation_signatures_cryptographically_verified": false
+  }
+}

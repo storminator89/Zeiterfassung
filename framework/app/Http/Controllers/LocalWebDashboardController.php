@@ -72,9 +72,14 @@ final class LocalWebDashboardController extends Controller
 
         // Reuse the own-ledger presentation; no extra query or new duration formula.
         require_once dirname(__DIR__, 4).'/lib/home_projection.php';
+        $events = \calendar_range_events($snapshot['records'], $snapshot['holidays'], $snapshot['range'], $labels);
+        $visible = array_fill_keys(array_column($events, 'id'), true);
         $calendarDetails = [];
         foreach ($snapshot['records'] as $record) {
-            $calendarDetails[(string) $record['id']] = \report_time_record_detail($record);
+            $id = (string) $record['id'];
+            if (isset($visible[$id])) {
+                $calendarDetails[$id] = \report_time_record_detail($record);
+            }
         }
 
         return view('chrono.dashboard', [
@@ -89,7 +94,7 @@ final class LocalWebDashboardController extends Controller
             'weekOverview' => $snapshot['week_overview'] ?? null,
             'dashboard' => new DashboardPage(
                 $snapshot['statistics'], $snapshot['range'],
-                \calendar_range_events($snapshot['records'], $snapshot['holidays'], $snapshot['range'], $labels),
+                $events,
                 $snapshot['report_finality'], $snapshot['report_incomplete'], $calendarDetails,
             ),
             'absenceYearSupported' => $absenceYearSupported,

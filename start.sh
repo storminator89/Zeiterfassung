@@ -37,7 +37,15 @@ if [ -e "$chrono_env" ] && [ ! -f "$chrono_data/installation-ready" ]; then
 fi
 chrono_build_network="${CHRONO_BUILD_NETWORK:-default}"
 case "$chrono_build_network" in default|host|none) ;; *) echo "Unsupported CHRONO_BUILD_NETWORK." >&2; exit 1;; esac
-docker build --network "$chrono_build_network" -t "$chrono_image" "$chrono_root"
+chrono_build_options=(--network "$chrono_build_network")
+if [ -n "${CHRONO_COMPOSER_CAFILE:-}" ]; then
+    if [[ ! -f "$CHRONO_COMPOSER_CAFILE" || ! -r "$CHRONO_COMPOSER_CAFILE" || "$CHRONO_COMPOSER_CAFILE" == *,* ]]; then
+        echo 'CHRONO_COMPOSER_CAFILE must name a readable CA bundle without commas in the path.' >&2
+        exit 1
+    fi
+    chrono_build_options+=(--secret "id=composer_ca,src=$CHRONO_COMPOSER_CAFILE")
+fi
+docker build "${chrono_build_options[@]}" -t "$chrono_image" "$chrono_root"
 check_chrono_data_directory
 if [ ! -e "$chrono_env" ]; then
     [ -z "$(find "$chrono_data" -mindepth 1 -maxdepth 1 -print -quit)" ] || { echo "Nonempty private directory without local.env: refusing adoption." >&2; exit 1; }

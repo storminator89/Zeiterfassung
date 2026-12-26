@@ -138,10 +138,10 @@ final class LocalWebRoutes
         $app->make('config')->set('chrono_terminal_admin.credential_creation_enabled', $includeTerminalCredentialCreation);
         // No opt-in page may be registered against missing or replaced chart bytes.
         if ($includeSupervisor) {
-            self::requireSupervisorChartAssets();
+            PublicAssets::requireSupervisor(dirname(__DIR__, 2).'/public');
         }
         if ($includeDashboard) {
-            self::requireDashboardCalendarAssets();
+            PublicAssets::requireDashboard(dirname(__DIR__, 2).'/public');
         }
         if ($includeDatabaseSnapshot && ! $app->bound(RuntimeDatabase::class)) {
             throw new LogicException('Database snapshots require a separately admitted runtime source.');
@@ -340,54 +340,6 @@ final class LocalWebRoutes
         // resolve its named login redirect before our exception renderer runs.
         $router->getRoutes()->refreshNameLookups();
         $router->getRoutes()->refreshActionLookups();
-    }
-
-    /** Exact reviewed public bytes only; never a request path, URL or config override. */
-    private static function requireSupervisorChartAssets(): void
-    {
-        $directory = dirname(__DIR__, 2).'/public/assets/vendor/chartjs/4.6.1/';
-        $assets = [
-            'chart.umd.min.js' => '87364cc2b2a76a6684929e7d6b80b18a897794db38400caff1fcf1791c6925d2',
-            'LICENSE.md' => '41a84aa2caba645f966a18d9c2056b73e6d3a81d80bc0046bc0011a2634d4cce',
-            'LICENSE-kurkle-color.md' => '2859c50313bad2ba77b081410c477beaf92b60ca13a77a248d89859a6dd6ac81',
-        ];
-        foreach ($assets as $name => $hash) {
-            $path = $directory.$name;
-            if (is_link($path) || ! is_file($path) || ! is_readable($path)
-                || ! hash_equals($hash, hash_file('sha256', $path) ?: '')) {
-                throw new LogicException('Pinned local Supervisor chart assets are not admitted.');
-            }
-        }
-    }
-
-    /** Exact reviewed Calendar bytes only; no mutable manifest/path/config selection. */
-    private static function requireDashboardCalendarAssets(): void
-    {
-        $directory = dirname(__DIR__, 2).'/public/';
-        $assets = [
-            'vendor/fullcalendar/7.1.3/LICENSE.md' => '000882c713ee4c9729c7eeafbebb04a98a633517c2e95f1258fc488853124df3',
-            'vendor/fullcalendar/7.1.3/all/global.js' => '14564575f16e82de18da6ccf6d21da12fdd0d0f5d50100f22daad59f2cdeb9bd',
-            'vendor/fullcalendar/7.1.3/licenses/Apache-2.0.txt' => 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
-            'vendor/fullcalendar/7.1.3/licenses/preact-LICENSE' => '1fe6958409c8c257a70c587a18b6f7f412b179b456630790d30b2ec9a8e4b7d4',
-            'vendor/fullcalendar/7.1.3/licenses/temporal-polyfill-LICENSE' => 'c29814b29591d08896b63870ffdd652785f5b2e3f902860645f00871b596068d',
-            'vendor/fullcalendar/7.1.3/licenses/temporal-spec-LICENSE' => 'fea66f1be8df22727cd9750a85865270949107151b6414986c23ebe1929f66b3',
-            'vendor/fullcalendar/7.1.3/licenses/temporal-utils-LICENSE' => 'c29814b29591d08896b63870ffdd652785f5b2e3f902860645f00871b596068d',
-            'vendor/fullcalendar/7.1.3/locales/de/global.js' => '28e51fb439c94d51ae92d27162842a7666a03c96e5d74133b5e75b566bbbbe22',
-            'vendor/fullcalendar/7.1.3/locales/zh-tw/global.js' => 'eed62343d77e5e072ac26ab84713eeebdd376b4c711c3d18c5e131acc11f07fd',
-            'vendor/fullcalendar/7.1.3/provenance.json' => '3eb6b91f243a86b4be2ab7891d8b6be8ed7b5791a2307934dca7bf735b7ed36a',
-            'vendor/fullcalendar/7.1.3/skeleton.css' => '08b1350f84d3ba970d1533a22f6f58c877d3175a68c9617d470f2421ece4a112',
-            'vendor/fullcalendar/7.1.3/themes/classic/global.js' => 'a66eb65fc730f3b662f9c1ef30f8f741c42dcfe381d089f78dac322bf4dfbd5d',
-            'vendor/fullcalendar/7.1.3/themes/classic/palette.css' => '5fa284fcef81b68bca7780f72fd110929284d0bf993b9ce5a8bffed54e3d38ee',
-            'vendor/fullcalendar/7.1.3/themes/classic/theme.css' => 'e284a8b53bc52d362d172d37fdc59fe3ae821bc11d6a85d6fab7e20bdf45f043',
-            'assets/js/chrono-calendar.js' => '5d60b0f275f3f53f167bd2c303b80cd0a97cdb40cad054bf75d5e5087590597e',
-        ];
-        foreach ($assets as $name => $hash) {
-            $path = $directory.$name;
-            if (is_link($path) || ! is_file($path) || ! is_readable($path)
-                || ! hash_equals($hash, hash_file('sha256', $path) ?: '')) {
-                throw new LogicException('Pinned local Dashboard calendar assets are not admitted.');
-            }
-        }
     }
 
     /** Admit the whole opt-in stack, including reads, before registering any route. */

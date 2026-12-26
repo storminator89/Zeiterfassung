@@ -1,7 +1,3 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Tabler 1.7.1, brand violet · redesign: full
- * nav: horizontal task navigation · signature: clock and ledger · states: full, empty, loading, error
- * axes: light/grotesk-sans/cool · posture: Restrained · v2.0.0 */
-/* Hallmark · pre-emit critique: template components replace legacy skins; no competing layout frameworks. */
 @import url("./tokens.css");
 @import url("./base.css");
 .chrono-local-ui .block { display: block; }

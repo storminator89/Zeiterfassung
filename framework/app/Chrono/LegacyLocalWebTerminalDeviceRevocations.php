@@ -2,15 +2,16 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
 use App\Auth\AccountLifecycleWebIdentity;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
+use App\Terminal\TerminalForm;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory;
 use InvalidArgumentException;
-use LogicException;
 
 /** Local Admin and hash-bound fixed operation; no pairing-code or signing-key dependency. */
 final class LegacyLocalWebTerminalDeviceRevocations implements LocalWebTerminalDeviceRevocations
@@ -21,19 +22,13 @@ final class LegacyLocalWebTerminalDeviceRevocations implements LocalWebTerminalD
 
     public function revoke(array $command): void
     {
-        $actor = $this->auth->guard('web')->user();
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1 || $actor->auth_source !== 'local'
-            || ! is_string($actor->getAuthPassword()) || $actor->getAuthPassword() === '') {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        $actor = WebWriteIdentity::localWithPassword($this->auth);
         if ($actor->role !== 'admin') {
             throw new AuthorizationException('Nur die lokale Verwaltung darf Terminal-Geräte sperren.');
         }
         if (($command['action'] ?? null) !== 'revoke_device'
             || array_diff(array_keys($command), self::COMMAND_FIELDS) !== []
-            || ! is_string($command['id'] ?? null)
-            || preg_match('/\A[1-9][0-9]*\z/', $command['id']) !== 1
-            || filter_var($command['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+            || TerminalForm::identifier($command['id'] ?? null) === null) {
             throw new InvalidArgumentException('Ungültige Terminalaktion.');
         }
 
@@ -41,10 +36,8 @@ final class LegacyLocalWebTerminalDeviceRevocations implements LocalWebTerminalD
         // generation, pairing code, module choice, credential or key is accepted.
         $version = hash('sha256', $actor->getAuthPassword());
         $authority = $this->lifecycle?->capture($actor);
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('An admitted operation-scoped terminal device revocation writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer,
+            'An admitted operation-scoped terminal device revocation writer is required.');
         try {
             $writer->revokeTerminalDevice((int) $actor->getKey(), $version, $command['id'], $authority);
         } catch (\AttendanceError $error) {

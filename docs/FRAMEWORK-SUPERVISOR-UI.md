@@ -1,5 +1,7 @@
 # FW-06 / #79 — bestehende Vorgesetztenansicht, noch inaktiv
 
+> Historischer Prüfstand. Die [aktuellen Browserpakete und Prüfungen](PHP86.md#browserpakete) sind separat dokumentiert.
+
 Basis: Main `729250b0c866fcfc899eff47b052997144cf3842`.
 Dieses Paket portiert **die vorhandene `supervisor.php`-UI**, kein neues Dashboard.
 Der ursprüngliche Prerequisite-Teil registrierte keinen Einstieg. Die unten

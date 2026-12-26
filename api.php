@@ -172,28 +172,6 @@ function setEndzeit($conn, $input, $user_id) {
 }
 
 /**
- * @OA\Get(
- *     path="/api.php/users",
- *     summary="Get the authenticated user",
- *     @OA\Response(response=200, description="List of users"),
- *     @OA\Response(response=401, description="Unauthorized"),
- *     @OA\Response(response=500, description="Internal server error")
- * )
- */
-function getUsers($conn, $user_id) {
-    try {
-        $stmt = $conn->prepare("SELECT id, username, email, role FROM users WHERE id = ?");
-        $stmt->execute([$user_id]);
-        $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        echo json_encode(['success' => true, 'data' => $users], JSON_THROW_ON_ERROR);
-    } catch (\Exception $exception) {
-        http_response_code(500);
-        if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(500); }
-        echo json_encode(['success' => false, 'message' => 'Internal server error']);
-    }
-}
-
-/**
  * @OA\Delete(
  *     path="/api.php/timeentry/{id}",
  *     summary="Delete a specific time entry",
@@ -212,87 +190,6 @@ function getUsers($conn, $user_id) {
  */
 function deleteTimeEntry($conn, $user_id, $entry_id) {
     abort_request(409,'Use an approved correction request to cancel a record.');
-}
-
-function getCorrectionStatus($conn, $user_id) {
-    header('Cache-Control: no-store');
-    require_once __DIR__.'/lib/api_correction_status.php';
-    try {
-        $page = api_correction_status_query($_GET);
-    } catch (InvalidArgumentException $error) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => $error->getMessage()]);
-        return;
-    }
-    try {
-        $conn->beginTransaction();
-        try {
-            $result = api_own_correction_status_snapshot($conn, (int) $user_id, $page['status'], $page['limit'], $page['offset'], $page['request_id'] ?? null, $page['record_id'] ?? null, $page['before'] ?? null);
-            $conn->commit();
-        } catch (Throwable $error) {
-            if ($conn->inTransaction()) { $conn->rollBack(); }
-            throw $error;
-        }
-        echo json_encode($result, JSON_THROW_ON_ERROR);
-    } catch (Throwable) {
-        http_response_code(503);
-        if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(503); }
-        echo json_encode(['success' => false, 'message' => 'Correction status unavailable.']);
-    }
-}
-
-function getWorkModel($conn, $user_id) {
-    header('Cache-Control: no-store');
-    require_once __DIR__.'/lib/api_work_model.php';
-    try {
-        $day = api_work_model_query($_GET);
-    } catch (InvalidArgumentException $error) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => $error->getMessage()]);
-        return;
-    }
-    try {
-        $conn->beginTransaction();
-        try {
-            $result = api_own_work_model_snapshot($conn, (int) $user_id, $day);
-            $conn->commit();
-        } catch (Throwable $error) {
-            if ($conn->inTransaction()) { $conn->rollBack(); }
-            throw $error;
-        }
-        echo json_encode($result, JSON_THROW_ON_ERROR);
-    } catch (Throwable) {
-        http_response_code(503);
-        if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(503); }
-        echo json_encode(['success' => false, 'message' => 'Work model unavailable.']);
-    }
-}
-
-function getWorkModelVersions($conn, $user_id) {
-    header('Cache-Control: no-store');
-    require_once __DIR__.'/lib/api_work_model.php';
-    try {
-        $page = api_work_model_versions_query($_GET);
-    } catch (InvalidArgumentException $error) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => $error->getMessage()]);
-        return;
-    }
-    try {
-        $conn->beginTransaction();
-        try {
-            $result = api_own_work_model_versions_snapshot($conn, (int) $user_id, $page['limit'], $page['offset']);
-            $conn->commit();
-        } catch (Throwable $error) {
-            if ($conn->inTransaction()) { $conn->rollBack(); }
-            throw $error;
-        }
-        echo json_encode($result, JSON_THROW_ON_ERROR);
-    } catch (Throwable) {
-        http_response_code(503);
-        if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(503); }
-        echo json_encode(['success' => false, 'message' => 'Work-model versions unavailable.']);
-    }
 }
 
 // Parse the URL path and route the request to the appropriate function

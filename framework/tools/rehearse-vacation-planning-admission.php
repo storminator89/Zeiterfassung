@@ -11,6 +11,7 @@ use App\LegacyDatabase\AuditFunctions;
 use App\LegacyDatabase\OfflineFiles;
 use App\LegacyDatabase\RuntimeAdmission;
 use App\LegacyDatabase\RuntimeDatabase;
+use App\LegacyDatabase\RuntimeSchemaReference;
 use App\LegacyDatabase\V2Preflight;
 use App\LegacyDatabase\VacationPlanningV8References;
 use App\LegacyDatabase\VacationWorkflowV7References;
@@ -91,6 +92,28 @@ try {
         'schema_profile' => PlanningSchema::PROFILE] + $v8->signatures();
     $pdo = null;
     $admission = RuntimeAdmission::fromConfiguration($manifest);
+    $reference = RuntimeSchemaReference::forAdmission($admission);
+    planning_admission_expect($reference === RuntimeSchemaReference::forAdmission($admission)
+        && $reference->signatures() === $v8->signatures(), 'Only the canonical same-admission reference is reused');
+
+    $other = RuntimeAdmission::fromConfiguration($manifest);
+    $lifetime = WeakReference::create($other);
+    planning_admission_expect($reference !== RuntimeSchemaReference::forAdmission($other), 'Independent runtime has its own reference');
+    unset($other);
+    gc_collect_cycles();
+    planning_admission_expect($lifetime->get() === null, 'Reused reference never retains the admission');
+
+    $reference->inspect($memory);
+    $memory->beginTransaction();
+    try {
+        $memory->exec('CREATE TABLE unexpected_schema_change(id INTEGER PRIMARY KEY)');
+        planning_admission_expect(planning_admission_refuses(fn () => $reference->inspect($memory)),
+            'Reused reference still rejects changes to the observed schema');
+    } finally {
+        $memory->rollBack();
+    }
+    $reference->inspect($memory);
+
     $incomplete = $manifest;
     unset($incomplete['vacation_workflow_schema_signature']);
     planning_admission_expect(planning_admission_refuses(fn () => RuntimeAdmission::fromConfiguration($incomplete)), 'Incomplete V8 manifest refused');

@@ -5,10 +5,6 @@ namespace App\LegacyDatabase;
 use App\Chrono\ContractAccountSchema;
 use App\Chrono\ContractBalanceSchema;
 use App\Vacation\PlanningSchema;
-use Illuminate\Database\ConnectionResolver;
-use Illuminate\Database\Connectors\SQLiteConnector;
-use Illuminate\Database\Migrations\DatabaseMigrationRepository;
-use Illuminate\Database\SQLiteConnection;
 use PDO;
 use RuntimeException;
 
@@ -24,20 +20,16 @@ final readonly class VacationPlanningV8References
 
     public static function build(array $mapping, int $version = 8): self
     {
+        $lineage = new SchemaLineage($mapping);
         $preflight = new V2Preflight($mapping);
-        $pdo = (new SQLiteConnector)->connect(['database' => ':memory:', 'busy_timeout' => 5000]);
-        MemoryOnly::connection($pdo);
+        $pdo = ReferenceDatabase::create();
         $createV7 = require dirname(__DIR__, 2).'/database/fixtures/vacation_workflow_v7.php';
-        $createV7($pdo, $mapping);
+        $createV7($pdo, $lineage);
 
         // The canonical signatures include the structure of the empty framework ledger
         // in preflight comparisons. Its row data never determines a schema signature.
-        $name = 'chrono_vacation_planning_reference';
-        $connection = new SQLiteConnection($pdo, ':memory:', '', ['name' => $name]);
-        $repository = new DatabaseMigrationRepository(new ConnectionResolver([$name => $connection]), V2Preflight::LEDGER);
-        $repository->setSource($name);
-        $repository->createRepository();
-        $predecessors = AccountLifecycleV5References::build($mapping)->signatures();
+        ReferenceDatabase::createLedger($pdo);
+        $predecessors = $lineage->accounts()->signatures();
         $signatures = [
             'base_schema_signature' => $predecessors['base_schema_signature'],
             'user_audit_schema_signature' => $predecessors['user_audit_schema_signature'],
@@ -68,6 +60,8 @@ final readonly class VacationPlanningV8References
             RuntimeAdmission::contractBalanceV10LedgerRows(...array_values($signatures));
         }
 
+        $pdo->exec('PRAGMA query_only=ON');
+
         return new self($preflight, $pdo, $signatures, $version);
     }
 
@@ -80,8 +74,7 @@ final readonly class VacationPlanningV8References
             throw new RuntimeException('Exact vacation planning profile admission required.');
         }
         VacationWorkflowV7References::requireSourceConnection($pdo, $admission);
-        $mapping = json_decode(file_get_contents(dirname(__DIR__, 3).'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
-        $reference = self::build($mapping, $admission->planningSchemaVersion());
+        $reference = RuntimeSchemaReference::forAdmission($admission);
         if ($reference->signatures() !== $admission->vacationSchemaSignatures()) {
             throw new RuntimeException('Canonical planning lineage required.');
         }

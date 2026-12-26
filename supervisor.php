@@ -157,10 +157,10 @@ $planReportPage = isset($_GET['page']) && is_string($_GET['page']) ? max(1, (int
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= SUPERVISOR_TIMES_TITLE ?></title>
     <link rel="icon" href="assets/brand/favicon-32.png?v=chrono-q1" type="image/png">
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@3.9.4/dist/full.css" rel="stylesheet" type="text/css" />
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@3.9.4/dist/full.css" integrity="sha384-4Qs/mIQb5GwPcwji6XaJ13KKUQBHdxy1lUIOyYdw5ZtIpFffnfv+pDddDJXAISSq" crossorigin="anonymous" rel="stylesheet" type="text/css" />
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
     <style>
         /* Remove the specific background-color from [data-theme="dark"] as it's not needed */
         [data-theme="dark"] {

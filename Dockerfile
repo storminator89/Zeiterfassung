@@ -1,8 +1,11 @@
 # syntax=docker/dockerfile:1
 # Default Laravel image. Runtime provisioning remains explicit and separate.
-FROM php:8.5.13-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1 AS dependencies
+FROM php:8.6.1-apache-trixie@sha256:e3165d36189834070b41574d388dbd831cc5ecfefe0e925e2bcc49dfdf42fca5 AS runtime
+RUN --mount=type=bind,source=deploy/php/install-mbstring.sh,target=/install-mbstring.sh sh /install-mbstring.sh
+
+FROM runtime AS dependencies
 WORKDIR /opt/chrono/framework
-ENV CHRONO_APACHE_PORT=8443 APP_ENV=production APP_DEBUG=false \
+ENV APP_ENV=production APP_DEBUG=false \
     FRAMEWORK_FRESH_WEB_ENABLED=false \
     FRAMEWORK_CHRONO_READ_ENABLED=false FRAMEWORK_CHRONO_WRITE_ENABLED=false
 # Official Composer release, hash from https://getcomposer.org/download/.
@@ -10,19 +13,13 @@ ADD --checksum=sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f8
 RUN apt-get update \
     && apt-get install -y --no-install-recommends unzip \
     && rm -rf /var/lib/apt/lists/*
-COPY framework/ /opt/chrono/framework/
-COPY lib/ /opt/chrono/lib/
-COPY languages/ /opt/chrono/languages/
-COPY docs/framework/schema-map.json /opt/chrono/docs/framework/schema-map.json
-COPY LICENSE /opt/chrono/LICENSE
-# Only maintained Composer autoload/package discovery hooks. No .env, keys,
-# migration, seed, database or configuration/route-cache creation.
-RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
-    && COMPOSER_ALLOW_SUPERUSER=1 php /usr/local/bin/composer.phar validate --strict \
-    && COMPOSER_ALLOW_SUPERUSER=1 php /usr/local/bin/composer.phar install --no-dev --prefer-dist --no-interaction --no-progress --no-plugins \
-    && php /usr/local/bin/composer.phar check-platform-reqs --no-dev
+COPY --parents framework lib languages docs/framework/schema-map.json LICENSE /opt/chrono/
+RUN --mount=type=bind,source=deploy/php/install-dependencies.sh,target=/install-dependencies.sh \
+    --mount=type=secret,id=composer_ca \
+    --mount=type=cache,target=/tmp/chrono-composer \
+    COMPOSER_CACHE_DIR=/tmp/chrono-composer sh /install-dependencies.sh
 
-FROM php:8.5.13-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1
+FROM runtime
 WORKDIR /opt/chrono/framework
 ENV CHRONO_APACHE_PORT=8443 APP_ENV=production APP_DEBUG=false \
     FRAMEWORK_FRESH_WEB_ENABLED=false \

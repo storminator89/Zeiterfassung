@@ -34,4 +34,28 @@ final readonly class AdminPauseSettingsPage
         public ?array $departmentIntegrity = null,
         public bool $departmentIntegrityRequested = false,
     ) {}
+
+    /** @return array<string, string> Fixed links for the current authenticated admin. */
+    public function sections(): array
+    {
+        $sections = [
+            'users' => 'Personen',
+            'departments' => 'Abteilungen',
+            'rules' => 'Arbeitszeit',
+            'access' => 'Zugänge',
+            'system' => 'System',
+        ];
+        if (!$this->localSecurityControls) {
+            unset($sections['users'], $sections['access']);
+        }
+
+        return $sections;
+    }
+
+    public function section(mixed $requested): string
+    {
+        $sections = $this->sections();
+
+        return is_string($requested) && isset($sections[$requested]) ? $requested : array_key_first($sections);
+    }
 }

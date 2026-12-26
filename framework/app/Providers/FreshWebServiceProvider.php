@@ -101,12 +101,7 @@ final class FreshWebServiceProvider extends ServiceProvider
                     }
                     return new LegacyLocalWebAccountLifecycle(
                         $app->make('auth'), $app->make('db'), $app->make('encrypter'),
-                        static function () use ($app): AttendanceWriter {
-                            if (! $app->bound(AttendanceWriter::class)) {
-                                throw new LogicException('An admitted operation-scoped lifecycle writer is required.');
-                            }
-                            return $app->make(AttendanceWriter::class);
-                        },
+                        OperationBindings::writer($app, 'An admitted operation-scoped lifecycle writer is required.'),
                         $identity, $runtime,
                     );
                 });

@@ -10,7 +10,7 @@ ist mit diesem Paket verbunden.
 Aus dem offiziellen MIT-Gerüst [`laravel/laravel` v13.11.0](https://github.com/laravel/laravel/tree/v13.11.0)
 (Commit `06d016a364a37430eec9cbc52209adce3d7667ce`) abgeleitet.
 `laravel/framework:^13.0` ist durch `composer.lock` auf **13.38.0** fixiert;
-PHP-Ziel ist **8.5.x**. Kein UI-Starter-Kit, neues Frontend, Node-Build oder
+Die Docker-Images verwenden [PHP 8.6.1](../docs/PHP86.md). Kein UI-Starter-Kit, neues Frontend, Node-Build oder
 zusätzlicher Dienst. Standard-Laravel-Container, Service-Provider, Middleware,
 Form Requests/Validierung, Exception Handler und Monolog stehen bereit.
 
@@ -22,9 +22,9 @@ Laravels Standard-Autoload-/Package-Discovery aus.
 
 ## Reproduzierbare Einrichtung (nur isolierte Abnahme)
 
-Voraussetzung: **PHP 8.5** samt realen Extensions, Composer 2. Getestet wurden
-PHP **8.5.12** (offizielle Docker-Library-CLI), Composer **2.10.3**, SQLite
-**3.46.1**. PHP-Runtime und Root-Dockerfile gehören separat zu #58.
+Der aktuelle Build verwendet **PHP 8.6.1**, **Composer 2.11.4** und SQLite.
+Für bestehende Installationen lässt Composer auch PHP 8.5.x zu. Die Erweiterungen
+`mbstring`, `pdo_sqlite` und `sqlite3` müssen geladen sein.
 
 ```sh
 cd framework
@@ -129,7 +129,7 @@ abgenommen. Session-/CSRF-Schutz wird nicht abgeschaltet.
    eine eigene Freigabe erforderlich. Der Scratch-Default ist **keine**
    freigegebene produktive Connection-Konfiguration.
 2. **Audit/SQLite:** Der gelockte Standard-Connector verwendet auf PHP >=8.4
-   bereits `PDO::connect`, erzeugt auf 8.5 `Pdo\Sqlite` und unterstützt
+   bereits `PDO::connect`, erzeugt `Pdo\Sqlite` und unterstützt
    `createFunction`. Dies ist einmal mit einer neuen `:memory:`-Verbindung
    geprüft; kein handgebauter Connector ist allein hierfür nötig. FW-03 muss
    `audit_actor`/`audit_reason` mit requestlokalem Kontext auf **jeder** echten

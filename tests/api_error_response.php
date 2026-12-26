@@ -1,5 +1,5 @@
 <?php
-// Two coarse CLI-only groups; load only the definitions-only abort helper.
+// CLI-only error boundaries and real read handlers against in-memory SQLite.
 // No security/config bootstrap, HTTP, login/token, session, file DB or server.
 function ensure_error_response(bool $condition, string $group): void {
     if (!$condition) { throw new RuntimeException($group); }
@@ -88,19 +88,48 @@ isolated_api_boundary('require ' . var_export($helper, true) . '; abort_request(
 isolated_api_boundary('echo "{\"success\":true,\"data\":[]}";', 200, '{"success":true,"data":[]}');
 isolated_api_boundary('throw new Error("MUST-NOT-BOOTSTRAP");', 200, '', 'OPTIONS');
 
-// Exercise both exact production success encoders and their existing Exception
-// catch bodies with invented unencodable rows, without executing their queries.
-$apiSource = file_get_contents(__DIR__ . '/../api.php');
-foreach ([
-    ["        echo json_encode(['success' => true, 'data' => \$users]", '$users = [["username" => "bad\\xff"]];'],
-    ["        echo json_encode([\n            'success' => true,\n            'data' => \$entries", '$entries = [["beschreibung" => "bad\\xff"]]; $totalCount = 1; $pagination = ["limit" => 100, "offset" => null];'],
-] as [$encoderStart, $inventedRows]) {
-    $start = strpos($apiSource, $encoderStart);
-    $finish = strpos($apiSource, "\n}\n", $start);
-    ensure_error_response($start !== false && $finish !== false, 'exact existing encoder/catch region');
-    $encoderAndCatch = substr($apiSource, $start, $finish - $start);
-    isolated_api_boundary($inventedRows . 'try {' . $encoderAndCatch, 500, $failure);
+// Invoke the same GET handlers as api.php. Invalid UTF-8 must never produce
+// partial success output. The other user's valid rows must remain readable.
+require_once __DIR__.'/../lib/native_api_time_entries.php';
+$db = PDO::connect('sqlite::memory:');
+$db->exec("CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, email TEXT, role TEXT);
+    INSERT INTO users VALUES (1, CAST(X'62ff' AS TEXT), '', 'user'), (2, 'Alice', '', 'user');
+    CREATE TABLE zeiterfassung (id INTEGER PRIMARY KEY, user_id INTEGER, startzeit TEXT, beschreibung TEXT);
+    INSERT INTO zeiterfassung VALUES (1, 1, '2026-01-01 08:00:00', CAST(X'62ff' AS TEXT)),
+                                    (2, 2, '2026-01-01 08:00:00', 'valid');");
+$_GET = [];
+$_SERVER['QUERY_STRING'] = '';
+foreach (['getUsers', 'getTimeEntries'] as $handler) {
+    ob_start();
+    http_response_code(200);
+    $handler($db, 1);
+    $body = ob_get_clean();
+    ensure_error_response(http_response_code() === 500 && $body === $failure && !$db->inTransaction(),
+        $handler.' returns only the controlled error on encoding failure');
+
+    ob_start();
+    http_response_code(200);
+    $handler($db, 2);
+    $success = json_decode(ob_get_clean(), true, flags: JSON_THROW_ON_ERROR);
+    ensure_error_response(http_response_code() === 200 && $success['success'] === true
+        && array_column($success['data'], 'id') === [2] && !$db->inTransaction(),
+        $handler.' returns only the authenticated user data after failure');
 }
+
+ob_start();
+getWorkModel($db, 2);
+$unavailable = ob_get_clean();
+ensure_error_response(http_response_code() === 503
+    && $unavailable === '{"success":false,"message":"Work model unavailable."}' && !$db->inTransaction(),
+    'missing model tables close the read transaction and preserve the 503 envelope');
+
+$db->beginTransaction();
+ob_start();
+getUsers($db, 2);
+$nested = ob_get_clean();
+ensure_error_response(http_response_code() === 500 && $nested === $failure && $db->inTransaction(),
+    'a rejected nested snapshot leaves the caller transaction intact');
+$db->rollBack();
 
 // One terminal-only bootstrap-free group: preserve the original terminal inner
 // transport, never read a request body, open a database or invoke signed rules.
@@ -134,13 +163,7 @@ $terminalUnconfirmed = json_encode(['success'=>false,'message'=>'Buchung nicht b
 isolated_terminal_boundary('echo "PRIVATE-PARTIAL"; throw new Error("PRIVATE-BOOTSTRAP-DETAIL");', 503, $terminalUnconfirmed, 1);
 isolated_terminal_boundary('require ' . var_export($helper, true) . '; abort_request(503, "Database unavailable."); echo "UNREACHABLE";',
     503, '{"success":false,"message":"Database unavailable."}', 2);
-// Load only these two exact definitions as source, not attendance/bootstrap files.
-$attendanceSource = file_get_contents(__DIR__ . '/../lib/attendance.php');
-$classStart = strpos($attendanceSource, 'class AttendanceError extends RuntimeException {');
-$classEnd = strpos($attendanceSource, 'function att_one(', $classStart);
-$jsonStart = strpos($attendanceSource, 'function attendance_json(callable $action): never {');
-ensure_error_response($classStart !== false && $classEnd !== false && $jsonStart !== false, 'exact terminal inner transport definitions');
-$innerTransport = substr($attendanceSource, $classStart, $classEnd - $classStart) . substr($attendanceSource, $jsonStart);
+$innerTransport = 'require ' . var_export(realpath(__DIR__.'/../lib/attendance.php'), true) . ';';
 isolated_terminal_boundary($innerTransport . 'attendance_json(static function () { throw new AttendanceError("POST erforderlich.", 405); }); echo "UNREACHABLE";',
     405, '{"success":false,"message":"POST erforderlich."}', 2);
 isolated_terminal_boundary($innerTransport . 'attendance_json(static fn() => ["success" => true, "time" => "invented"]); echo "UNREACHABLE";',
@@ -148,7 +171,7 @@ isolated_terminal_boundary($innerTransport . 'attendance_json(static fn() => ["s
 
 echo json_encode([
     'passed' => true,
-    'groups' => ['non-API exact text and request inputs cannot opt in', 'native controlled-error JSON, original status and termination', 'entrypoint-only unexpected-failure and encoding boundary; no bootstrap', 'terminal-only bootstrap503, inner transport and unchanged OPTIONS path; no signed rules'],
+    'groups' => ['non-API exact text and request inputs cannot opt in', 'native controlled-error JSON, original status and termination', 'entrypoint errors, real GET handlers, encoding and transaction ownership with in-memory SQLite', 'terminal-only bootstrap503, inner transport and unchanged OPTIONS path; no signed rules'],
     'runtime' => PHP_VERSION,
     'sapi' => PHP_SAPI,
     'http_headers_cors_retry_after_bootstrap_auth_db_browser_deployment_tested' => false,

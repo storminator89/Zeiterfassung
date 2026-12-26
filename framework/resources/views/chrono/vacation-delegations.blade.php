@@ -1,7 +1,7 @@
 @extends('chrono.layouts.app')
 
 @section('content')
-<link rel="stylesheet" href="assets/css/vacation_ui.css?v={{ substr(hash_file('sha256', public_path('assets/css/vacation_ui.css')),0,12) }}">
+<link rel="stylesheet" href="{{ \App\Http\PublicAssets::versioned('assets/css/vacation_ui.css') }}">
 <main class="container mx-auto px-4 py-8 chrono-page chrono-vacation">
     <header class="chrono-vacation-heading chrono-page-banner"><h1>{{ $copy['title'] }}</h1><x-chrono-page-art name="team" /></header>
     @if ($delegationError)

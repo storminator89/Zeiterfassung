@@ -6,7 +6,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 // One coarse destructive proof on freshly generated SYNTHETIC private files only.
-// Not a route, application bootstrap, CI job, or arbitrary existing-DB test runner.
+// CLI and CI only. No path arguments or application data are accepted by the parent.
 umask(0077);
 $root = dirname(__DIR__, 2);
 require $root.'/framework/vendor/autoload.php';
@@ -65,11 +65,26 @@ function proofWriter(string $path): array
 
 function proofSpawn(string $directory, string $name, string $event): array
 {
-    $process = proc_open([PHP_BINARY, '-n', '-d', 'error_reporting=E_ALL', __FILE__, '--worker', $directory, $name, $event],
-        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    // Distribution PHP builds load PDO SQLite from INI files. Keep those
+    // extensions in both processes while excluding automatic script hooks.
+    $command = [
+        PHP_BINARY, '-d', 'auto_prepend_file=', '-d', 'auto_append_file=',
+        '-d', 'error_reporting=-1', '-d', 'display_errors=stderr',
+        __FILE__, '--worker', $directory, $name, $event,
+    ];
+    $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     proofRequire(is_resource($process), 'Synthetic worker did not start.');
     fclose($pipes[0]);
     return [$process, $pipes];
+}
+
+/** Fail as soon as a child has exited before announcing readiness. */
+function proofReady(array $worker, string $signal): bool
+{
+    if (! proc_get_status($worker[0])['running']) {
+        throw new RuntimeException('Synthetic worker exited before readiness.');
+    }
+    return is_file($signal);
 }
 
 function proofJoin(array $worker): array
@@ -132,7 +147,8 @@ try {
     [$holder] = proofOpen($path);
     $events = ['synthetic-race-start-0001', 'synthetic-race-start-0002'];
     $workers = [proofSpawn($directory, 'race1', $events[0]), proofSpawn($directory, 'race2', $events[1])];
-    proofWait(fn () => is_file($directory.'/race1.ready') && is_file($directory.'/race2.ready'));
+    proofWait(fn () => proofReady($workers[0], $directory.'/race1.ready')
+        && proofReady($workers[1], $directory.'/race2.ready'));
     $holder->exec('BEGIN IMMEDIATE');
     file_put_contents($directory.'/race1.go', 'go');
     file_put_contents($directory.'/race2.go', 'go');
@@ -163,7 +179,7 @@ try {
     $phase = 'busy budget before any domain execution';
     [$holder] = proofOpen($path);
     $busy = proofSpawn($directory, 'busy', 'synthetic-busy-start-0001');
-    proofWait(fn () => is_file($directory.'/busy.ready'));
+    proofWait(fn () => proofReady($busy, $directory.'/busy.ready'));
     $before = SourceSnapshot::capture($holder, $mapping);
     $holder->exec('BEGIN IMMEDIATE');
     file_put_contents($directory.'/busy.go', 'go');
@@ -248,7 +264,7 @@ try {
     $writer->transition(1, 'proof:next-job', 'synthetic-next-scope-end-0001', 'end');
     proofRequire(array_key_exists('audit_actor', $GLOBALS) && $GLOBALS['audit_actor'] === null
         && $GLOBALS['audit_reason'] === 'proof:previous-global', 'Legacy audit globals leaked between jobs.');
-    proofRequire($pdo->query('SELECT actor FROM audit_log ORDER BY id DESC LIMIT 1')->fetchColumn() === 'proof:next-job:user:1', 'Fresh writer did not install scoped PHP8.5 UDFs.');
+    proofRequire($pdo->query('SELECT actor FROM audit_log ORDER BY id DESC LIMIT 1')->fetchColumn() === 'proof:next-job:user:1', 'Fresh writer did not install scoped SQLite UDFs.');
     proofRefused(fn () => $pdo->query('SELECT audit_reason()'), LogicException::class);
     unset($GLOBALS['audit_actor'], $GLOBALS['audit_reason'], $writer, $pdo);
 

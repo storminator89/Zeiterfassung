@@ -1,0 +1,164 @@
+{
+  "package": "@tabler/icons",
+  "version": "3.62.0",
+  "license": "MIT",
+  "tarball": "https://registry.npmjs.org/@tabler/icons/-/icons-3.62.0.tgz",
+  "tarball_integrity": "sha512-GAnd989Zdn/Vsdddi2qTyMYrAjCcdkU2+Wmct2YCU4VOJEbYO0f4jbK2GnuQLsCFCezcTV/IHe3o8WteVNgSSg==",
+  "tarball_sha256": "f29993e2339f7ab57936494bcd9b9c498e00d5a81936f17e51c42cde1c542016",
+  "library": "Tabler Icons outline",
+  "release": "https://github.com/tabler/tabler-icons/releases/tag/v3.62.0",
+  "source_commit": "169bd1f5f60ebfd2db9c9f74b8eb0f10fd860621",
+  "icons": [
+    {
+      "name": "clock",
+      "source": "icons/outline/clock.svg",
+      "source_sha256": "bb93c8284b6da432fafa0c9d210df3d43e4cc3b537aaf85cb4a2351933cd43b1"
+    },
+    {
+      "name": "calendar",
+      "source": "icons/outline/calendar.svg",
+      "source_sha256": "15f82786ddd7df6dcf1a5ea83934a67d477f7a1f36783113d4de3767c4c1ec9f"
+    },
+    {
+      "name": "calendar-stats",
+      "source": "icons/outline/calendar-stats.svg",
+      "source_sha256": "b67d91a7bdcc426d59dda4f8daa18c71907db553fb791c6ba1adf0319b0a4e43"
+    },
+    {
+      "name": "calendar-check",
+      "source": "icons/outline/calendar-check.svg",
+      "source_sha256": "6ffb48cbf83331e100678f87dc90a1c07f61f8c401d66bd85dc7c69970abc6fe"
+    },
+    {
+      "name": "calendar-off",
+      "source": "icons/outline/calendar-off.svg",
+      "source_sha256": "9064a616d335760ee4b4bcfe8b3c7d67dce73ccd9e47c1466dd382e7b3d174c8"
+    },
+    {
+      "name": "list-details",
+      "source": "icons/outline/list-details.svg",
+      "source_sha256": "0962fc59e4cdd6933d1e242d94c1920a1a56ec8c55773df67ab46b27e97c79bf"
+    },
+    {
+      "name": "chart-bar",
+      "source": "icons/outline/chart-bar.svg",
+      "source_sha256": "a1d87c710350f12cbf7b31de29074bb719ea9ebbd308ee842067cf62c1eb4fae"
+    },
+    {
+      "name": "history",
+      "source": "icons/outline/history.svg",
+      "source_sha256": "b074c73df9ee09795dc5febd84ed4c849967dfb41a90cc723ad84c2bf4b5c4f7"
+    },
+    {
+      "name": "users",
+      "source": "icons/outline/users.svg",
+      "source_sha256": "d101892f8e25d628d32a9011f75a7582878d917892c0a055ea1c80ffbf4b4340"
+    },
+    {
+      "name": "user",
+      "source": "icons/outline/user.svg",
+      "source_sha256": "89eb991dd629ba6ad556608bf70528de1e1ca7801a3c9d5566d4f1506e4404c6"
+    },
+    {
+      "name": "settings",
+      "source": "icons/outline/settings.svg",
+      "source_sha256": "f885061801bae8e3d0bcead9ee473f7831d8a5dfe78506a17f8202f7a1949505"
+    },
+    {
+      "name": "device-desktop",
+      "source": "icons/outline/device-desktop.svg",
+      "source_sha256": "a18c2a33a20de14bacbff9df97b7896006fb166379da84eb12c304abbd803286"
+    },
+    {
+      "name": "building",
+      "source": "icons/outline/building.svg",
+      "source_sha256": "0cda9851c753d44bfe5b2da46e2dfda74c471239438a2cbd515ccbb91cee9d14"
+    },
+    {
+      "name": "briefcase",
+      "source": "icons/outline/briefcase.svg",
+      "source_sha256": "8a19072f902ab86d006c58fa89b7a7e2b4a0c14b10f43da293065e543241b024"
+    },
+    {
+      "name": "plane",
+      "source": "icons/outline/plane.svg",
+      "source_sha256": "af432676f0c0d005b470ac07434f5a58401afa78b6350d508685798450c03f3d"
+    },
+    {
+      "name": "pencil",
+      "source": "icons/outline/pencil.svg",
+      "source_sha256": "61c3c827745d917f5fb153bd052209210f190af5f446284326421e5421cdbb25"
+    },
+    {
+      "name": "file-export",
+      "source": "icons/outline/file-export.svg",
+      "source_sha256": "b95c4aa38b170a84c5685cb16d8f295cf689763e9eb5bde2b73ec9d3798607cc"
+    },
+    {
+      "name": "search",
+      "source": "icons/outline/search.svg",
+      "source_sha256": "57e054b6c1508be40d5eba1ea434b702f5ff55dca04e28e5e3f22472c2f6176d"
+    },
+    {
+      "name": "plus",
+      "source": "icons/outline/plus.svg",
+      "source_sha256": "c273c746b4db19bebe87aaad5142f649c8e60cecfeb63d457ad4633d9907d17d"
+    },
+    {
+      "name": "filter",
+      "source": "icons/outline/filter.svg",
+      "source_sha256": "eb4cf4b099901c28fab2e13a70c52e3318cee10e918bd99c39373c2b19085deb"
+    },
+    {
+      "name": "chevron-right",
+      "source": "icons/outline/chevron-right.svg",
+      "source_sha256": "0142561fc2fd1b6a18b2cb0c08959b6037643aecf6adc6612aefe16ec4f39f0f"
+    },
+    {
+      "name": "chevron-down",
+      "source": "icons/outline/chevron-down.svg",
+      "source_sha256": "a3a801faaeeb084e8a96897a5e2f355870b861e9606a1b50a89011b2718cc322"
+    },
+    {
+      "name": "arrow-left",
+      "source": "icons/outline/arrow-left.svg",
+      "source_sha256": "cca229008bada786cf2f052b5374047478562cb3de0ca1fe7b2a3db61882a2c0"
+    },
+    {
+      "name": "arrow-right",
+      "source": "icons/outline/arrow-right.svg",
+      "source_sha256": "fbd84a5780a8b2c6d4efc5f3376675e999d11eb43fadf7b9cbf2848b3120a7da"
+    },
+    {
+      "name": "login",
+      "source": "icons/outline/login.svg",
+      "source_sha256": "514aa3507360ec312d49fcb6a97e6e0136a3195adc3e5ad81c3c0f237d219e36"
+    },
+    {
+      "name": "logout",
+      "source": "icons/outline/logout.svg",
+      "source_sha256": "8ecb5c05b9b0c7b21e43cac7a449c6c03c7c3834338944759186b6f8b79892c6"
+    },
+    {
+      "name": "coffee",
+      "source": "icons/outline/coffee.svg",
+      "source_sha256": "49c0c32993ea538cca0135a80912dc84391c1d145d463f8cb4dab80c9333137d"
+    },
+    {
+      "name": "check",
+      "source": "icons/outline/check.svg",
+      "source_sha256": "012d69548a769f4287e0af4c535b2cdf6e40457651de8078c4e588f0488952d6"
+    },
+    {
+      "name": "info-circle",
+      "source": "icons/outline/info-circle.svg",
+      "source_sha256": "bf4377dff0aaaddf1676a4bb7292f90f1102f19daaca7021331ba6a191317c1c"
+    },
+    {
+      "name": "shield-lock",
+      "source": "icons/outline/shield-lock.svg",
+      "source_sha256": "36b007bf29e737d320d3cbd7a816f28041cfac8e32fc6643493a2c7ec38ef64d"
+    }
+  ],
+  "sprite_sha256": "c06b94fe646c16279301bd0c34644d406db8469cc9b9dfa2bb403b009956c7a6"
+}

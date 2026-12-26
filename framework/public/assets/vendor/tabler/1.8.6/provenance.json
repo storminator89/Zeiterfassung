@@ -1,0 +1,12 @@
+{
+  "package": "@tabler/core",
+  "version": "1.8.6",
+  "license": "MIT",
+  "tarball": "https://registry.npmjs.org/@tabler/core/-/core-1.8.6.tgz",
+  "tarball_integrity": "sha512-r/iISDxfGRsKpm40RXXbhrzIVMMI4j+YkFRaBKNR1pjUqQDj9uec0p1mKXb+gs337N4QJndoHOEcrIFKH8TfWQ==",
+  "tarball_sha256": "8614da5834f16b5965b6e7f5377be3e929c823a857a9f1c832b2c7218ab734fd",
+  "source_commit": "8f40a828bb762c4d1805d575bb7f058c4f81ab6e",
+  "license_source": "https://raw.githubusercontent.com/tabler/tabler/8f40a828bb762c4d1805d575bb7f058c4f81ab6e/LICENSE",
+  "sha256": "cff61f9ab4757ffdaa68a7969c7a44141bd038338c4635eb07c972fc302328bc",
+  "usage": "Local CSS only. No Tabler JavaScript or remote fonts."
+}

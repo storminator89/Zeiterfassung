@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Api\LegacyApiResponse;
-use App\Chrono\ApiTimeEntriesQuery;
 use App\Chrono\AttendanceWorkflowStatus;
 use App\Chrono\ChronoReads;
 use App\Chrono\OwnApiCorrectionStatusReads;
@@ -14,14 +13,13 @@ use App\Chrono\OwnApiWorkModelReads;
 use App\Chrono\OwnApiWorkModelVersionsReads;
 use App\Chrono\OwnApiTimeEntryKindReads;
 use AttendanceError;
-use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 final class LegacyApiReadController
 {
-    public function __construct(private ChronoReads $reads, private Factory $validation) {}
+    public function __construct(private ChronoReads $reads) {}
 
     public function identity(): Response
     {
@@ -134,35 +132,17 @@ final class LegacyApiReadController
         // Laravel's global trimming/null normalization must not silently turn
         // an invalid legacy date into an absent filter. PHP parses this same raw
         // query into $_GET in api.php. No user_id selector is ever forwarded.
-        parse_str($request->server('QUERY_STRING', ''), $query);
-        require_once dirname(__DIR__, 5).'/lib/api_pagination.php';
+        $raw = (string) $request->server('QUERY_STRING', '');
+        parse_str($raw, $query);
+        require_once dirname(__DIR__, 5).'/lib/api_time_entries.php';
         try {
-            $pagination = api_pagination($query);
-        } catch (\InvalidArgumentException $error) {
-            return LegacyApiResponse::json(['success' => false, 'message' => $error->getMessage()], 400);
-        }
-        foreach (['start_date', 'end_date'] as $field) {
-            // Shape only, as before: not date/calendar/timezone normalization.
-            if (isset($query[$field]) && $this->validation->make([$field => $query[$field]], [
-                $field => ['bail', 'required', 'string', 'regex:/\A\d{4}-\d{2}-\d{2}\z/'],
-            ])->fails()) {
-                return LegacyApiResponse::json(['success' => false, 'message' => 'Invalid '.$field.' format. Use YYYY-MM-DD'], 400);
-            }
-        }
-        require_once dirname(__DIR__, 5).'/lib/api_time_entry_kind.php';
-        try {
-            $entryKind = \api_time_entry_kind_query((string) $request->server('QUERY_STRING', ''));
+            [$input, $entryKind] = \api_time_entries_query($query, $raw);
         } catch (\InvalidArgumentException $error) {
             return LegacyApiResponse::json(['success' => false, 'message' => $error->getMessage()], 400);
         }
         if ($entryKind !== null && ! $this->reads instanceof OwnApiTimeEntryKindReads) {
             return LegacyApiResponse::json(['success' => false, 'message' => 'Time-entry kind filtering unavailable.'], 503);
         }
-        $input = new ApiTimeEntriesQuery(
-            $query['start_date'] ?? null, $query['end_date'] ?? null,
-            $pagination['limit'], $pagination['offset'],
-            $pagination['limit'], $pagination['offset'],
-        );
         try {
             return LegacyApiResponse::json($entryKind === null
                 ? $this->reads->apiTimeEntries($input)

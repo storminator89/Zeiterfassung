@@ -5,71 +5,94 @@ namespace App\Chrono;
 use Closure;
 use DateTimeImmutable;
 
-/** Seven Berlin start days from the same authorized snapshot as the calendar. */
+/** Seven Berlin start days from one authorized report, including overnight overlaps. */
 final class WeekOverview
 {
-    public static function build(DateTimeImmutable $monday, string $today, array $records, array $totals,
-        array $conflicts, Closure $planned): array
+    private array $days = [];
+    private array $participants = [];
+    private bool $unknownDay = false;
+    private readonly int $start;
+    private readonly int $end;
+
+    public function __construct(DateTimeImmutable $monday)
     {
         require_once dirname(__DIR__, 3).'/lib/time_record_review.php';
-        $days = [];
+        $this->start = $monday->getTimestamp();
+        $this->end = $monday->modify('+7 days')->getTimestamp();
         for ($offset = 0; $offset < 7; $offset++) {
             $day = $monday->modify("+$offset days")->format('Y-m-d');
-            $days[$day] = [
-                'target' => $planned($day),
-                'booked' => $totals[$day] ?? null,
-                'open' => false,
-                'absence' => false,
-                'review' => \report_conflicts_in_period($conflicts, $day, $day),
-            ];
+            $this->days[$day] = ['open' => false, 'absence' => false, 'review' => false];
         }
+    }
 
-        $unknownDay = false;
-        $participants = [];
-        $weekStart = $monday->getTimestamp();
-        $weekEnd = $monday->modify('+7 days')->getTimestamp();
-        foreach ($records as $record) {
-            $calculation = \report_record_calculation($record);
-            $day = $calculation['day'];
-            if ($day === null) {
-                $unknownDay = true;
-                continue;
-            }
-            // Include overnight counterparts in overlap detection even if their start is outside this week.
-            if ($calculation['status'] === 'completed' && $calculation['start'] < $weekEnd
-                && ($calculation['end'] > $weekStart || isset($days[$day]))) {
-                $participants[] = $record;
-            }
-            if (!isset($days[$day])) continue;
-            if ($calculation['status'] === 'invalid' || \time_record_local_time_findings($record) !== []) {
-                $days[$day]['review'] = true;
-            } elseif ($calculation['status'] === 'open') {
-                $days[$day]['open'] = true;
-            } elseif (\booking_is_absence($record)) {
-                $days[$day]['absence'] = true;
-            }
+    /** report_days() supplies this row's checked calculation before applying any date filter. */
+    public function observe(array $record, array $calculation): void
+    {
+        $day = $calculation['day'];
+        if ($day === null) {
+            $this->unknownDay = true;
+            return;
         }
+        // A shift that starts on the previous Sunday can overlap this Monday.
+        if ($calculation['status'] === 'completed' && $calculation['start'] < $this->end
+            && ($calculation['end'] > $this->start || isset($this->days[$day]))) {
+            $this->participants[] = $record;
+        }
+        if (!isset($this->days[$day])) {
+            return;
+        }
+        if ($calculation['status'] === 'invalid' || \time_record_local_time_findings($record) !== []) {
+            $this->days[$day]['review'] = true;
+        } elseif ($calculation['status'] === 'open') {
+            $this->days[$day]['open'] = true;
+        } elseif (\booking_is_absence($record)) {
+            $this->days[$day]['absence'] = true;
+        }
+    }
 
-        $overlap = \time_record_absence_overlap_lookup($participants) + \time_record_work_overlap_lookup($participants);
-        foreach ($participants as $record) {
+    public function summary(string $today, array $totals, array $conflicts, Closure $planned): array
+    {
+        $overlap = \time_record_absence_overlap_lookup($this->participants)
+            + \time_record_work_overlap_lookup($this->participants);
+        $overlapDays = [];
+        foreach ($this->participants as $record) {
             if (isset($overlap[\report_conflict_key($record)])) {
-                $day = \report_day($record);
-                if (isset($days[$day])) $days[$day]['review'] = true;
+                $overlapDays[\report_day($record)] = true;
             }
         }
 
         $target = 0;
         $booked = 0;
-        foreach ($days as $day => &$values) {
-            $values['review'] = $values['review'] || $unknownDay;
-            if ($values['review']) $values['booked'] = null;
-            $values['empty'] = !$values['open'] && !$values['review'] && $values['booked'] === null
-                && $day < $today && $values['target'] > 0;
-            $target = $target === null || $values['target'] === null ? null : $target + $values['target'];
-            $booked = $booked === null || $values['review'] ? null : $booked + ($values['booked'] ?? 0);
+        $days = [];
+        foreach ($this->days as $day => $flags) {
+            $review = $flags['review'] || $this->unknownDay || isset($overlapDays[$day])
+                || \report_conflicts_in_period($conflicts, $day, $day);
+            $minutes = $review ? null : ($totals[$day] ?? null);
+            $goal = $planned($day);
+            $days[$day] = [
+                'target' => $goal,
+                'booked' => $minutes,
+                'open' => $flags['open'],
+                'absence' => $flags['absence'],
+                'review' => $review,
+                'empty' => !$flags['open'] && !$review && $minutes === null && $day < $today && $goal > 0,
+            ];
+            $target = $target === null || $goal === null ? null : $target + $goal;
+            $booked = $booked === null || $review ? null : $booked + ($minutes ?? 0);
         }
-        unset($values);
 
         return ['days' => $days, 'today' => $today, 'target' => $target, 'booked' => $booked];
+    }
+
+    /** Standalone consumers may already have the totals and conflict evidence. */
+    public static function build(DateTimeImmutable $monday, string $today, array $records, array $totals,
+        array $conflicts, Closure $planned): array
+    {
+        $week = new self($monday);
+        foreach ($records as $record) {
+            $week->observe($record, \report_record_calculation($record));
+        }
+
+        return $week->summary($today, $totals, $conflicts, $planned);
     }
 }

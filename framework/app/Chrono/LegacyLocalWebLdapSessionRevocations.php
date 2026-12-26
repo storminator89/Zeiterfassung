@@ -2,10 +2,12 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
-use App\Auth\AccountLifecycleWebIdentity;
 use App\Accounts\AccountLifecycleAuthority;
+use App\Auth\AccountLifecycleWebIdentity;
+use App\Auth\LegacyUser;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -136,10 +138,8 @@ final readonly class LegacyLocalWebLdapSessionRevocations implements LocalWebLda
         }
         // Actor/version and target-version CAS are rechecked inside the writer's
         // sole IMMEDIATE transaction. Replay after a committed rotation is stale.
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('An admitted operation-scoped LDAP session writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer,
+            'An admitted operation-scoped LDAP session writer is required.');
         try {
             $writer->revokeExistingLdapSessions((int) $actor->getKey(), $version,
                 $command['user_id'], $ticket['target_version'], $authority,
@@ -152,11 +152,7 @@ final readonly class LegacyLocalWebLdapSessionRevocations implements LocalWebLda
 
     private function localAdmin(): LegacyUser
     {
-        $actor = $this->auth->guard('web')->user();
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1 || $actor->auth_source !== 'local'
-            || ! is_string($actor->getAuthPassword()) || $actor->getAuthPassword() === '') {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        $actor = WebWriteIdentity::localWithPassword($this->auth);
         if ($actor->role !== 'admin') {
             throw new AuthorizationException('Nur die lokale Verwaltung darf Verzeichnissitzungen widerrufen.');
         }

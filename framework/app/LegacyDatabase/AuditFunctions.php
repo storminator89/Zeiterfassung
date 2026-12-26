@@ -15,7 +15,7 @@ final class AuditFunctions
     public function register(PDO $pdo): void
     {
         if (! $pdo instanceof Sqlite) {
-            throw new RuntimeException('PHP 8.5 SQLite driver subclass is required.');
+            throw new RuntimeException('The Pdo\Sqlite driver subclass is required.');
         }
 
         $actor = fn (): string => ($this->context)()->actor();

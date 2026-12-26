@@ -2,8 +2,8 @@
 
 namespace App\Vacation;
 
-use App\LegacyDatabase\AccountLifecycleV5References;
 use App\LegacyDatabase\MemoryOnly;
+use App\LegacyDatabase\SchemaLineage;
 use PDO;
 use LogicException;
 
@@ -96,11 +96,11 @@ SQL,
     }
 
     /** Canonical anonymous producer only; existing-file upgrade has its own offline admission. */
-    public static function initializeFreshLocked(PDO $pdo, array $mapping): void
+    public static function initializeFreshLocked(PDO $pdo, array|SchemaLineage $mapping): void
     {
         MemoryOnly::connection($pdo);
         if (!$pdo->inTransaction()) { throw new LogicException('Caller-owned fresh vacation transaction required.'); }
-        AccountLifecycleV5References::build($mapping)->requireFreshLoginBudget($pdo);
+        SchemaLineage::from($mapping)->accounts()->requireFreshLoginBudget($pdo);
         foreach (self::createStatements() as $sql) { $pdo->exec($sql); }
         $pdo->exec('INSERT INTO app_migrations(version) VALUES(7)');
     }

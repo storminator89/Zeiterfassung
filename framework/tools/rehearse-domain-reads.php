@@ -63,6 +63,8 @@ try {
             INSERT INTO users(id,username,password,email,role,regelarbeitszeit,supervisor_id) VALUES
             (3,'Synthetic admin','not-a-usable-password-hash','admin@example.invalid','admin',8,NULL),
             (4,'Synthetic outside','not-a-usable-password-hash','outside@example.invalid','user',8,3);
+            INSERT INTO users(id,username,password,email,role,auth_source)
+            VALUES(5,'Synthetic LDAP admin','not-a-usable-password-hash','ldap-admin@example.invalid','admin','ldap');
             INSERT INTO Feiertage(datum,name) VALUES('2026-10-27','Synthetic holiday');
             INSERT INTO work_models(user_id,valid_from,minutes_json,reason,created_by,created_at)
             VALUES(1,'2026-10-26','[360,360,360,360,360,0,0]','Synthetic dated model',3,1);
@@ -94,14 +96,25 @@ try {
 
     $phase = 'own status and Berlin DST/model/absence projection parity';
     $statement = $pdo->query('SELECT id,CAST(id AS TEXT) AS id_string,startzeit,endzeit,pause,absence_kind,planned_minutes FROM zeiterfassung WHERE user_id=1 ORDER BY id DESC LIMIT 30');
+    $beforeStatus = time();
+    $status = $reads->attendanceStatus();
+    $now = $status['live_timing']['as_of_epoch'];
+    $ensure(is_int($now) && $now >= $beforeStatus && $now <= time());
     $expectedStatus = ['success' => true, 'start_metadata_version' => 1, 'records' => $statement->fetchAll(PDO::FETCH_ASSOC),
+        'live_timing' => [
+            'version' => 1, 'record_id' => '9007199254740993', 'state' => 'paused',
+            'as_of_epoch' => $now, 'started_at_epoch' => 1793170800,
+            'closed_pause_seconds' => 0, 'pause_started_at_epoch' => 1793174400,
+            'elapsed_work_seconds' => 3600,
+        ],
+        'today_progress' => null, // This open session began on an earlier Berlin day.
         'report_finality' => ['all' => false, 'week' => false, 'month' => false, 'year' => false],
         'expected_record' => '9007199254740993',
     ] + attendance_status($pdo, 1);
     $statement->closeCursor();
     // Keep the additive wire contract exact, including a binding beyond JS-safe integers.
     $ensure($expectedStatus['records'][0]['id_string'] === '9007199254740993');
-    $ensure($reads->attendanceStatus() === $expectedStatus && $expectedStatus['state'] === 'paused');
+    $ensure($status === $expectedStatus && $expectedStatus['state'] === 'paused');
     $raw = $pdo->query('SELECT * FROM zeiterfassung WHERE user_id=1 ORDER BY startzeit DESC')->fetchAll(PDO::FETCH_ASSOC);
     $ensure($reads->reportRows() === $raw);
     $period = $reads->period('2026-10-23', '2026-10-28');
@@ -115,10 +128,31 @@ try {
     $ensure(count($reads->corrections()) === 1 && count($reads->workModels()) === 2);
     $ensure(array_unique(array_column($reads->history(), 'user_id')) === [1]);
 
+    $phase = 'historical week, current attendance, holiday cache and daylight savings';
+    $calendar = $reads->calendarWeek('2026-10-25');
+    $ensure($calendar['range']['start']->format('Y-m-d') === '2026-10-19'
+        && $calendar['week_overview']['days']['2026-10-25']['booked'] === 270
+        && $calendar['holidays'] === [] && $calendar['status']['expected_record'] === '9007199254740993');
+    $nextWeek = $reads->calendarWeek('2026-10-28');
+    $ensure($nextWeek['statistics'] === $calendar['statistics']
+        && $nextWeek['week_overview']['days']['2026-10-26']['absence']
+        && $nextWeek['week_overview']['days']['2026-10-28']['open']
+        && array_column($nextWeek['holidays'], 'datum') === ['2026-10-27']);
+
     $phase = 'authenticated identity, fresh role, direct-team/admin visibility';
     $refuses(fn () => $reads->period('2026-10-23', '2026-10-28', 4), AuthorizationException::class);
     $authenticate(4);
-    $ensure($reads->attendanceStatus() === ['success' => true, 'start_metadata_version' => 1, 'records' => [],
+    $beforeStatus = time();
+    $empty = $reads->attendanceStatus();
+    $now = $empty['today_progress']['as_of_epoch'];
+    $ensure(is_int($now) && $now >= $beforeStatus && $now <= time());
+    $day = booking_local_date($now)->format('Y-m-d');
+    $ensure($empty === ['success' => true, 'start_metadata_version' => 1, 'records' => [],
+        'live_timing' => null,
+        'today_progress' => [
+            'version' => 1, 'day' => $day, 'work_seconds' => 0, 'credit_seconds' => 0,
+            'target_seconds' => planned_minutes($pdo, 4, $day) * 60, 'as_of_epoch' => $now, 'advancing' => false,
+        ],
         'report_finality' => ['all' => false, 'week' => false, 'month' => false, 'year' => false],
         'expected_record' => null, 'state' => 'absent', 'record_id' => null,
     ]);
@@ -128,13 +162,38 @@ try {
     $ensure(count($reads->corrections()) === 1 && count($reads->workModels()) === 1);
     $ensure(! in_array(4, array_column($reads->history(), 'user_id'), true));
     $authenticate(3);
-    $ensure(count($reads->corrections()) === 2 && count($reads->workModels()) === 5);
+    $ensure(count($reads->corrections()) === 2 && count($reads->workModels()) === 6);
     $history = $reads->history();
     $ensure(in_array(0, array_column($history, 'user_id'), true) && in_array(4, array_column($history, 'user_id'), true));
     $cursor = $history[0]['id'];
     $ensure($reads->history($cursor)[0]['id'] < $cursor);
     $authenticate(1, 'admin');
     $refuses(fn () => $reads->period('2026-10-23', '2026-10-28', 4), AuthorizationException::class);
+    $phase = 'separate team, business admin and local admin policies';
+    $refuses(fn () => $reads->teamReport(), AuthorizationException::class);
+    $refuses(fn () => $reads->adminPauseSettings(), AuthorizationException::class);
+    $refuses(fn () => $reads->adminUsersPage(), AuthorizationException::class);
+    $refuses(fn () => $reads->adminTerminalUsers(), AuthorizationException::class);
+    $authenticate(5);
+    $ensure(is_array($reads->adminPauseSettings()) && is_array($reads->adminDepartments()));
+    $refuses(fn () => $reads->adminUsersPage(), AuthorizationException::class);
+    $refuses(fn () => $reads->adminTerminalUsers(), AuthorizationException::class);
+    $authenticate(3);
+    $ensure(array_column($reads->adminUsersPage('Synthetic LDAP')['users'], 'id') === [5]);
+    $ensure(! $pdo->inTransaction());
+
+    $phase = 'reject nested read snapshots without disturbing the caller';
+    $pdo->beginTransaction();
+    $refuses(fn () => $reads->apiIdentity(), LogicException::class);
+    $ensure($pdo->inTransaction());
+    $pdo->rollBack();
+    $connection = $database->connection('chrono');
+    $connection->beginTransaction();
+    $refuses(fn () => $reads->reportRows(), LogicException::class);
+    $ensure($connection->transactionLevel() === 1 && $pdo->inTransaction());
+    $connection->rollBack();
+
+    $phase = 'missing and unauthenticated accounts';
     $authenticate(999);
     $refuses(fn () => $reads->attendanceStatus(), AuthenticationException::class);
     $authenticate(null);
@@ -147,7 +206,8 @@ try {
     $ensure(array_intersect_key($GLOBALS, array_flip(['audit_actor', 'audit_reason', '_SESSION'])) === $globals);
     echo json_encode([
         'passed' => true,
-        'groups' => ['inactive named-connection refusal', 'status and DST/model/absence parity', 'fresh authenticated visibility', 'unchanged source/global state'],
+        'groups' => ['inactive named-connection refusal', 'status and DST/model/absence parity', 'dashboard week and holiday projection', 'fresh authenticated visibility',
+            'separate team, business admin and local admin policies', 'nested transactions refused', 'unchanged source/global state'],
         'synthetic_memory_only' => true,
         'http_ui_runtime_acceptance' => false,
     ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)."\n";

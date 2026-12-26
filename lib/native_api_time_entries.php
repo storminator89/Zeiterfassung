@@ -1,8 +1,7 @@
 <?php
-require_once __DIR__.'/api_booking_day.php';
-require_once __DIR__.'/api_pagination.php';
-require_once __DIR__.'/api_time_entry_kind.php';
-require_once __DIR__.'/report_ordering.php';
+
+require_once __DIR__.'/api_time_entries.php';
+require_once __DIR__.'/native_api_reads.php';
 
 /**
  * @OA\Get(
@@ -43,112 +42,13 @@ require_once __DIR__.'/report_ordering.php';
  *     @OA\Response(response=500, description="Internal server error")
  * )
  */
-function getTimeEntries($conn, $user_id) {
+function getTimeEntries(PDO $conn, int $user_id): void
+{
     try {
-        $pagination = api_pagination($_GET);
-    } catch (\InvalidArgumentException $exception) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => $exception->getMessage()]);
+        [$input, $kind] = api_time_entries_query($_GET, (string) ($_SERVER['QUERY_STRING'] ?? ''));
+    } catch (InvalidArgumentException $error) {
+        native_api_error(400, $error->getMessage());
         return;
     }
-    try {
-        $params = [];
-        $whereConditions = ["user_id = :user_id"];
-        $params[':user_id'] = $user_id;
-
-        // Add date filters if provided
-        if (isset($_GET['start_date'])) {
-            if (!is_string($_GET['start_date']) || !preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $_GET['start_date'])) {
-                http_response_code(400);
-                echo json_encode(['success' => false, 'message' => 'Invalid start_date format. Use YYYY-MM-DD']);
-                return;
-            }
-            $whereConditions[] = "chrono_api_booking_day(startzeit) >= :start_date";
-            $params[':start_date'] = $_GET['start_date'];
-        }
-
-        if (isset($_GET['end_date'])) {
-            if (!is_string($_GET['end_date']) || !preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $_GET['end_date'])) {
-                http_response_code(400);
-                echo json_encode(['success' => false, 'message' => 'Invalid end_date format. Use YYYY-MM-DD']);
-                return;
-            }
-            $whereConditions[] = "chrono_api_booking_day(startzeit) <= :end_date";
-            $params[':end_date'] = $_GET['end_date'];
-        }
-
-        try {
-            $entryKind = api_time_entry_kind_query((string) ($_SERVER['QUERY_STRING'] ?? ''));
-        } catch (\InvalidArgumentException $error) {
-            http_response_code(400);
-            echo json_encode(['success' => false, 'message' => $error->getMessage()]);
-            return;
-        }
-        if ($entryKind !== null) {
-            $whereConditions[] = api_time_entry_kind_predicate($conn, $entryKind);
-        }
-
-        if (isset($_GET['start_date']) || isset($_GET['end_date'])) {
-            api_register_booking_day($conn);
-        }
-
-        // Same admitted connection/helper as the own list/CSV, before paging.
-        report_register_start_order($conn);
-
-        // Build the base query
-        $query = "SELECT * FROM zeiterfassung WHERE " . implode(' AND ', $whereConditions);
-
-        // Add ORDER BY
-        $query .= " ORDER BY chrono_report_start_epoch(startzeit) DESC, id DESC";
-
-        // Only validated integers reach SQL; omitted limit has a bounded default.
-        if ($pagination['limit'] !== null) {
-            $limit = $pagination['limit'];
-            $query .= " LIMIT :limit";
-            $params[':limit'] = $limit;
-        }
-
-        if ($pagination['offset'] !== null) {
-            if (!array_key_exists(':limit', $params)) {
-                // SQLite requires LIMIT before OFFSET; -1 leaves the page unbounded.
-                $query .= " LIMIT -1";
-            }
-            $offset = $pagination['offset'];
-            $query .= " OFFSET :offset";
-            $params[':offset'] = $offset;
-        }
-
-        // Get total count for pagination
-        $countStmt = $conn->prepare("SELECT COUNT(*) FROM zeiterfassung WHERE " . implode(' AND ', $whereConditions));
-        foreach ($params as $key => $value) {
-            if (!in_array($key, [':limit', ':offset'])) {
-                $countStmt->bindValue($key, $value);
-            }
-        }
-        $countStmt->execute();
-        $totalCount = $countStmt->fetchColumn();
-
-        // Execute main query
-        $stmt = $conn->prepare($query);
-        foreach ($params as $key => $value) {
-            $stmt->bindValue($key, $value);
-        }
-        $stmt->execute();
-        $entries = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        echo json_encode([
-            'success' => true,
-            'data' => $entries,
-            'meta' => [
-                'total' => $totalCount,
-                'filtered' => count($entries),
-                'limit' => $pagination['limit'],
-                'offset' => $pagination['offset']
-            ] + ($entryKind === null ? [] : ['entry_kind' => $entryKind])
-        ], JSON_THROW_ON_ERROR);
-    } catch (\Exception $exception) {
-        http_response_code(500);
-        if (function_exists('chrono_native_error_correlation')) { chrono_native_error_correlation(500); }
-        echo json_encode(['success' => false, 'message' => 'Internal server error']);
-    }
+    native_api_read($conn, static fn() => api_own_time_entries_snapshot($conn, $user_id, $input, $kind));
 }

@@ -50,7 +50,7 @@ as described below; it is not the connection advertised to users.
 
 ## Optional legacy STDIO operator configuration
 
-Use PHP 8.5 and the existing locked Composer dependencies in `framework/`.
+Use PHP 8.6 and the existing locked Composer dependencies in `framework/`.
 The target API must already be admitted, enabled and reachable over trusted HTTPS.
 The operator supplies an existing, independently obtained own-account API token
 in an absolute private regular file with mode 0600 or 0400, outside the repository

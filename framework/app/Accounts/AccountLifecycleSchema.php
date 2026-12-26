@@ -2,8 +2,8 @@
 
 namespace App\Accounts;
 
-use App\LegacyDatabase\IntakePolicyV4References;
 use App\LegacyDatabase\MemoryOnly;
+use App\LegacyDatabase\SchemaLineage;
 use LogicException;
 use PDO;
 
@@ -37,14 +37,14 @@ final class AccountLifecycleSchema
     }
 
     /** @internal Only the fixture calls this on canonical empty V4 in its own transaction. */
-    public static function initializeFreshLocked(PDO $pdo, array $mapping): void
+    public static function initializeFreshLocked(PDO $pdo, array|SchemaLineage $mapping): void
     {
         MemoryOnly::connection($pdo);
         if (! $pdo->inTransaction()) {
             throw new LogicException('Fresh V5 creation requires a caller-owned transaction.');
         }
         // Exact empty source/seed/schema admission, not an old-data migration.
-        IntakePolicyV4References::build($mapping)->requireFreshLoginBudget($pdo);
+        SchemaLineage::from($mapping)->intake()->requireFreshLoginBudget($pdo);
         foreach (self::columns() as $name => $declaration) {
             [$table, $column] = explode('.', $name);
             $pdo->exec('ALTER TABLE '.$table.' ADD COLUMN '.$column.' '.$declaration);

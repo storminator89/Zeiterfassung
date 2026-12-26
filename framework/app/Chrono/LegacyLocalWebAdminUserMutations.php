@@ -2,15 +2,15 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
 use App\Auth\AccountLifecycleWebIdentity;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory;
 use InvalidArgumentException;
-use LogicException;
 
 /** Current local Admin and hash-bound operation only; no intake-policy dependency. */
 final class LegacyLocalWebAdminUserMutations implements LocalWebAdminUserMutations
@@ -21,11 +21,7 @@ final class LegacyLocalWebAdminUserMutations implements LocalWebAdminUserMutatio
 
     public function apply(#[\SensitiveParameter] array $command): AdminUserMutationResult
     {
-        $actor = $this->auth->guard('web')->user();
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1 || $actor->auth_source !== 'local'
-            || ! is_string($actor->getAuthPassword()) || $actor->getAuthPassword() === '') {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        $actor = WebWriteIdentity::localWithPassword($this->auth);
         if ($actor->role !== 'admin') {
             throw new AuthorizationException('Nur die lokale Verwaltung darf Benutzer ändern.');
         }
@@ -53,10 +49,8 @@ final class LegacyLocalWebAdminUserMutations implements LocalWebAdminUserMutatio
         // actor or version. The same value is checked inside the writer lock.
         $version = hash('sha256', $actor->getAuthPassword());
         $lifecycleAuthority = $this->lifecycle?->capture($actor);
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('An admitted operation-scoped user-mutation writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer,
+            'An admitted operation-scoped user-mutation writer is required.');
         try {
             return $actions[0] === 'delete_user'
                 ? $writer->deleteManagedUser((int) $actor->getKey(), $version, $command['user_id'], $lifecycleAuthority)

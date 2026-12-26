@@ -1,9 +1,9 @@
-/* Existing read-only dashboard Calendar; official FullCalendar Standard 7.1.3. */
+/* Existing read-only dashboard Calendar; official FullCalendar Standard 7.2.0. */
 (function () {
     'use strict';
 
     function mount(element, options) {
-        if (!window.FullCalendar || window.FullCalendar.version !== '7.1.3') {
+        if (!window.FullCalendar || window.FullCalendar.version !== '7.2.0') {
             throw new Error('The pinned Calendar asset is unavailable.');
         }
         const timeOptions = {timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit'};

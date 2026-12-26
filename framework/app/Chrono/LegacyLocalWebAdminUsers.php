@@ -2,15 +2,15 @@
 
 namespace App\Chrono;
 
-use App\Auth\LegacyUser;
 use App\Accounts\IntakePolicyAccess;
+use App\Auth\WebWriteIdentity;
 use App\LegacyDatabase\AttendanceWriter;
+use App\LegacyDatabase\OperationWriter;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Factory;
 use InvalidArgumentException;
-use LogicException;
 
 /** Current local Admin first; the one fixed create rechecks under its lock. */
 final class LegacyLocalWebAdminUsers implements LocalWebAdminUsers
@@ -21,12 +21,7 @@ final class LegacyLocalWebAdminUsers implements LocalWebAdminUsers
 
     public function create(array $command): bool
     {
-        $actor = $this->auth->guard('web')->user();
-        if (! $actor instanceof LegacyUser || (int) $actor->getKey() < 1
-            || $actor->auth_source !== 'local'
-            || ! in_array($actor->role, ['user', 'supervisor', 'admin'], true)) {
-            throw new AuthenticationException('Unauthenticated.', ['web']);
-        }
+        $actor = WebWriteIdentity::local($this->auth);
         if ($actor->role !== 'admin') {
             throw new AuthorizationException('Nur die Verwaltung darf Benutzer erstellen.');
         }
@@ -38,10 +33,7 @@ final class LegacyLocalWebAdminUsers implements LocalWebAdminUsers
         // V4 reads and closes its fresh current policy/Admin snapshot before writer resolution.
         $context = $this->intake?->manualContext();
         // Never resolve a writer for nonadmins or mixed/unsupported commands.
-        $writer = ($this->writer)();
-        if (! $writer instanceof AttendanceWriter) {
-            throw new LogicException('A trusted admitted operation-scoped attendance writer is required.');
-        }
+        $writer = OperationWriter::resolve($this->writer);
 
         try {
             return $writer->createLocalUser(

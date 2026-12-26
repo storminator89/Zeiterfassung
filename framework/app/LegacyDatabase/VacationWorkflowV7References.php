@@ -3,10 +3,6 @@
 namespace App\LegacyDatabase;
 
 use App\Accounts\IntakePolicy;
-use Illuminate\Database\ConnectionResolver;
-use Illuminate\Database\Connectors\SQLiteConnector;
-use Illuminate\Database\Migrations\DatabaseMigrationRepository;
-use Illuminate\Database\SQLiteConnection;
 use PDO;
 use RuntimeException;
 
@@ -62,8 +58,7 @@ final class VacationWorkflowV7References
             throw new RuntimeException('Exact vacation profile admission required.');
         }
         self::requireSourceConnection($pdo,$admission);
-        $mapping = json_decode(file_get_contents(dirname(__DIR__, 3).'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
-        $references = self::build($mapping);
+        $references = RuntimeSchemaReference::forAdmission($admission);
         if ($references->signatures() !== $admission->vacationSchemaSignatures()) {
             throw new RuntimeException('Canonical vacation lineage required.');
         }
@@ -80,16 +75,13 @@ final class VacationWorkflowV7References
     /** Trusted unchanged source inventory, not request/configuration mapping. */
     public static function build(array $mapping): self
     {
+        $lineage = new SchemaLineage($mapping);
         $preflight = new V2Preflight($mapping);
-        $predecessors = AccountLifecycleV5References::build($mapping)->signatures();
-        $v7 = (new SQLiteConnector)->connect(['database' => ':memory:', 'busy_timeout' => 5000]);
-        MemoryOnly::connection($v7);
+        $predecessors = $lineage->accounts()->signatures();
+        $v7 = ReferenceDatabase::create();
         $build = require dirname(__DIR__, 2).'/database/fixtures/vacation_workflow_v7.php';
-        $build($v7, $mapping);
-        $connection = new SQLiteConnection($v7, ':memory:', '', ['name' => 'chrono_lifecycle_reference']);
-        $repository = new DatabaseMigrationRepository(new ConnectionResolver(['chrono_lifecycle_reference' => $connection]), V2Preflight::LEDGER);
-        $repository->setSource('chrono_lifecycle_reference');
-        $repository->createRepository();
+        $build($v7, $lineage);
+        ReferenceDatabase::createLedger($v7);
         $signatures = [
             'base_schema_signature' => $predecessors['base_schema_signature'],
             'user_audit_schema_signature' => $predecessors['user_audit_schema_signature'],
@@ -98,6 +90,8 @@ final class VacationWorkflowV7References
             'schema_signature' => $preflight->inspectVacationWorkflowV7($v7, $v7)['schema_signature'],
         ];
         RuntimeAdmission::vacationWorkflowV7LedgerRows(...array_values($signatures));
+
+        $v7->exec('PRAGMA query_only=ON');
 
         return new self($mapping, $preflight, $v7, $signatures);
     }
@@ -140,39 +134,8 @@ final class VacationWorkflowV7References
     /** NEW budget-ready producer only; generic absent/empty compatibility stays exact. */
     public function requireFreshLoginBudget(PDO $target): array
     {
-        // Includes full canonical structural preflight for a PRESENT table, not
-        // merely the signature that historically normalizes absent vs empty.
         $checked = $this->requireFresh($target);
-        $statement = null;
-        try {
-            $statement = $target->query("SELECT type FROM main.sqlite_schema WHERE name='login_attempts'");
-            if ($statement === false || $statement->fetchColumn() !== 'table'
-                || $statement->fetchColumn() !== false) {
-                throw new RuntimeException('The physical canonical fresh login-budget table is required.');
-            }
-        } finally {
-            try {
-                if ($statement !== null && $statement !== false && ! $statement->closeCursor()) {
-                    throw new RuntimeException('Fresh login-budget presence cursor was not closed.');
-                }
-            } finally {
-                $statement = null;
-            }
-        }
-        try {
-            $statement = $target->query('SELECT 1 FROM main.login_attempts LIMIT 1');
-            if ($statement === false || $statement->fetchColumn() !== false) {
-                throw new RuntimeException('A fresh login-budget table must be empty.');
-            }
-        } finally {
-            try {
-                if ($statement !== null && $statement !== false && ! $statement->closeCursor()) {
-                    throw new RuntimeException('Fresh login-budget emptiness cursor was not closed.');
-                }
-            } finally {
-                $statement = null;
-            }
-        }
+        FreshLoginBudgetTable::requireEmpty($target);
 
         return $checked;
     }

@@ -11,15 +11,13 @@ use App\Chrono\LocalWebAttendance;
 use App\LegacyDatabase\AttendanceWriter;
 use App\LegacyDatabase\AuditContext;
 use App\LegacyDatabase\AuditFunctions;
-use App\LegacyDatabase\OfflineFiles;
 use App\LegacyDatabase\SourceSnapshot;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Database\Connectors\SQLiteConnector;
 
 umask(0077);
-$root = dirname(__DIR__, 2);
 require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/support/LegacyWriterFixture.php';
 $app = require dirname(__DIR__).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 $config = $app->make('config');
@@ -57,26 +55,11 @@ try {
     $ensure($database->getConnections() === []);
 
     $phase = 'known-v2 synthetic offline prerequisite';
-    $directory = sys_get_temp_dir().'/chrono-web-attendance-'.bin2hex(random_bytes(8));
-    $ensure(mkdir($directory, 0700));
-    $mapping = json_decode(file_get_contents($root.'/docs/framework/schema-map.json'), true, 512, JSON_THROW_ON_ERROR);
-    $source = (new SQLiteConnector)->connect(['database' => ':memory:', 'busy_timeout' => 5000]);
-    $build = require dirname(__DIR__).'/database/fixtures/legacy_v2.php';
-    $build($source, $mapping, true);
-    $source->exec('VACUUM INTO '.$source->quote($directory.'/original.sqlite'));
+    $mapping = LegacyWriterFixture::mapping();
+    $source = LegacyWriterFixture::source($mapping);
+    $fixture = LegacyWriterFixture::adopt($app->make(Kernel::class), $source);
     $source = null;
-    $ensure(copy($directory.'/original.sqlite', $directory.'/target.sqlite')
-        && copy($directory.'/original.sqlite', $directory.'/backup.sqlite'));
-    $originalHash = hash_file('sha256', $directory.'/original.sqlite');
-    $path = $directory.'/target.sqlite';
-    $ensure($app->make(Kernel::class)->call('chrono:legacy-v2', [
-        'action' => 'adopt', '--target' => $path, '--backup' => $directory.'/backup.sqlite', '--offline' => true,
-    ]) === 0);
-    $open = static function () use ($root, $path): array {
-        $files = new OfflineFiles([$root, $root.'/framework/public']);
-        $configuration = $files->readWriteConfiguration($path, $files->snapshot($path));
-        return [(new SQLiteConnector)->connect($configuration), $configuration];
-    };
+    $open = $fixture->open(...);
     $opened = 0;
     // Trusted composition root ONLY. No runtime provider/path factory is added.
     // Each call gets a newly admitted dedicated PDO and the unchanged #75 writer.
@@ -126,12 +109,9 @@ try {
         && $observer->query('PRAGMA quick_check')->fetchColumn() === 'ok');
     $ensure($GLOBALS['audit_actor'] === null && $GLOBALS['audit_reason'] === 'synthetic previous context');
     $ensure($database->getConnections() === [] && ! $config->has('database.connections.chrono')
-        && hash_file('sha256', $directory.'/original.sqlite') === $originalHash
-        && hash_file('sha256', $directory.'/backup.sqlite') === $originalHash);
+        && $fixture->backupsUnchanged());
     $observer = null;
-    foreach (['-journal', '-wal', '-shm'] as $suffix) {
-        $ensure(! file_exists($path.$suffix));
-    }
+    $ensure(! $fixture->hasSidecars());
     echo json_encode([
         'passed' => true,
         'groups' => ['lazy/authenticated writer boundary', 'own web source and unchanged replay/conflict', 'pause/resume/end persisted once', 'no default connection or leaked audit context'],

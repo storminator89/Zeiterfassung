@@ -1,0 +1,59 @@
+{
+  "package": "swagger-ui-dist",
+  "version": "5.36.0",
+  "license": "Apache-2.0",
+  "tarball": "https://registry.npmjs.org/swagger-ui-dist/-/swagger-ui-dist-5.36.0.tgz",
+  "tarball_integrity": "sha512-Lt6/Kb0gXmLdiabLhvso4VdJP9V7qJWB0zh0gzeXUV3+CMOTzMmvpJRSXN7EAjfwixwmoi9ezDbLHiexC7lA9A==",
+  "tarball_sha256": "685a2b38b5d6eab2dbc096a8596db11cc7409cdb671d2e3bec8f9b017d0d566b",
+  "source_commit": "d157bfe091710f3a21d4c3be55985293d84b6e57",
+  "files": {
+    "swagger-ui.css": {
+      "sha256": "7eb9f5a125e4bc9b3f0b71869b66d1a3d7c501f972f53d44ef91c2ae6c5bda5e",
+      "bytes": 205828
+    },
+    "index.css": {
+      "sha256": "9324807d424565a1639bb29f3754c8d4d45c1009c67674e996e33355f6929ce7",
+      "bytes": 202
+    },
+    "swagger-ui-bundle.js": {
+      "sha256": "b164c5a22535e40dae08c00271674a67e437ec195098c55fcedf8ffac7ac3c88",
+      "bytes": 1806268
+    },
+    "swagger-ui-standalone-preset.js": {
+      "sha256": "5243d492e14505e0cab87ac8b0195d0e615943e651743b2b698450a46eb470be",
+      "bytes": 267767
+    },
+    "swagger-ui-bundle.js.LICENSE.txt": {
+      "sha256": "37eb6e7e59aed57b2c1acf076574b818ea07b74265717e0bd67b59e0baf9abbb",
+      "bytes": 4606
+    },
+    "swagger-ui-standalone-preset.js.LICENSE.txt": {
+      "sha256": "000580e4e2255ea6ccde0c47f6d75e2f703a1931298fde58756793b67c0daed9",
+      "bytes": 1732
+    },
+    "favicon-16x16.png": {
+      "sha256": "af24ad604dd7b3bcda8f975ab973075f4a2f70a4087944a12f8ef8b63a3e07c2",
+      "bytes": 665
+    },
+    "favicon-32x32.png": {
+      "sha256": "3ed612f41e050ca5e7000cad6f1cbe7e7da39f65fca99c02e99e6591056e5837",
+      "bytes": 628
+    },
+    "oauth2-redirect.html": {
+      "sha256": "f3546c5b74b44eac7de5b4193a641b4f23365470c109b490c566bac0de446745",
+      "bytes": 102
+    },
+    "oauth2-redirect.js": {
+      "sha256": "a5c8a34e09e49737382cc5019446eec7c3db3461963fc5bfe448361d3c5549e9",
+      "bytes": 1329
+    },
+    "LICENSE": {
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    },
+    "NOTICE": {
+      "sha256": "0d20d1adef18aee3f40dd258172155521ce702ac445cb5f7b7d60ed32dad2fb2",
+      "bytes": 55
+    }
+  }
+}

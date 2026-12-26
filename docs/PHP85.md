@@ -1,5 +1,7 @@
 # PHP 8.5 runtime upgrade
 
+Historical record of the 8.5 transition. See [PHP 8.6](PHP86.md) for the current runtime.
+
 Scope: [#58](https://github.com/storminator89/Zeiterfassung/issues/58). The existing UI, routes, authentication, booking rules, database schema, audit triggers and API responses are retained. There is no Laravel migration in this change.
 
 ## Runtime and dependencies

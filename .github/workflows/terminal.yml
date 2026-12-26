@@ -15,11 +15,12 @@ jobs:
       - name: Start isolated PHP fixture
         run: |
           mkdir -p "$RUNNER_TEMP/chrono-data"
+          docker build -f deploy/php/cli.Dockerfile -t chrono-cli:test deploy/php
           docker run -d --name chrono-test -p 127.0.0.1:8084:8080 \
             --user "$(id -u):$(id -g)" \
             -e APP_DATA_DIR=/data -e APP_TERMINAL_ENABLED=1 -e PHP_CLI_SERVER_WORKERS=4 \
             -v "$RUNNER_TEMP/chrono-data:/data" -v "$GITHUB_WORKSPACE:/app:ro" -w /app \
-            php:8.5.13-cli-trixie@sha256:e33c9c494e41d56e18c4e9609b98dbdeac68682916cd7d2917582492a6e15618 php -S 0.0.0.0:8080 router.php
+            chrono-cli:test php -S 0.0.0.0:8080 router.php
           docker exec -e APP_TEST_MODE=1 chrono-test php tests/seed.php
       - name: PHP syntax and clock boundaries
         run: |
