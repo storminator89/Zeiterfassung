@@ -51,6 +51,23 @@ Web- und Operator-Image verwenden dasselbe
 [Installationsskript](../deploy/php/install-dependencies.sh) und denselben
 Composer-Cache. Der Cache und die CA-Datei bleiben außerhalb des Laufzeitimages.
 
+## Browserpakete
+
+| Bereich | Paket | Version |
+|---|---|---|
+| Laravel-Oberfläche | Tabler | 1.8.6 |
+| Symbole | Tabler Icons | 3.62.0 |
+| Teamdiagramme | Chart.js | 4.6.4 |
+| Kalender | FullCalendar Standard | 7.2.0 |
+| Native API-Dokumentation | Swagger UI | 5.36.0 |
+
+Laravel liefert diese UI-Dateien lokal aus. Die native API-Dokumentation verwendet
+die eigene `swagger.json` ohne externen Validator. Die native PHP-Oberfläche behält
+ihre bisherigen CSS-Klassen und externe Ressourcen. Für DaisyUI 3.9.4 und Chart.js
+4.6.4 prüft der Browser die ausgelieferten Bytes per Subresource Integrity.
+DaisyUI 5 liefert das bisher genutzte vollständige Stylesheet nicht mehr aus.
+Eine ungenutzte Laravel-Kopie des alten Stylesheets wurde entfernt.
+
 ## Entwicklung
 
 Im Verzeichnis `framework` prüfen `composer validate --strict`,
@@ -61,5 +78,7 @@ native Testsuite entsteht das CLI-Image im Projektstamm mit
 ```sh
 docker build -f deploy/php/cli.Dockerfile -t chrono-cli:test deploy/php
 ```
+
+Die [lokalen Testabläufe](ARCHITEKTUR.md) prüfen die fachlichen Regeln und die Ansicht im Browser.
 
 Der [frühere Wechsel auf PHP 8.5](PHP85.md) bleibt als historische Referenz erhalten.

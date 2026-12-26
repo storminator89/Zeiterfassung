@@ -94,6 +94,7 @@ Die API ist im Laravel-Standardstart **ausgeschaltet**. Nach der Browser-Erstein
 
 ## Dokumentation und Ressourcen
 
+- [Architektur und lokale Tests](docs/ARCHITEKTUR.md) · [PHP 8.6, Update und Rückkehr zur vorherigen Version](docs/PHP86.md)
 - [Praxisfunktionen und Fachregeln](docs/PRAXISFUNKTIONEN.md) · [Terminal-Konzept](docs/PRAXIS-TERMINAL-PLAN.md)
 - [Sicherheit und Betrieb](SECURITY.md) · [Sicherheitsreview und Grenzen](SECURITY-REVIEW.md) · [MIT-Lizenz](LICENSE)
 

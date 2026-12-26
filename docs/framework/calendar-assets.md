@@ -1,5 +1,7 @@
 # FW-08 Calendar — pinned FullCalendar Standard, Laravel-only
 
+> Historischer Prüfstand. Die [aktuellen Browserpakete und Prüfungen](../PHP86.md#browserpakete) sind separat dokumentiert.
+
 The user approved replacing only the Calendar component on 2026-10-27. The existing nine cards, three server-navigation links/URLs, business colors, 700px container, read-only behavior and text-only details modal remain. The internal grid is FullCalendar's stock Classic renderer rather than TOAST; small grid/stacking/focus differences are expected, not a new application UI.
 
 ## Narrow source boundary

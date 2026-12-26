@@ -1,5 +1,7 @@
 # FW-08 / #79 — vorhandene eigene Sprache und Darstellung
 
+> Historischer Prüfstand. Die [aktuellen Browserpakete und Prüfungen](../PHP86.md#browserpakete) sind separat dokumentiert.
+
 Basis: CSV-Main `f9177d56be436fc8380eb6a9329f41df5d054d24`.
 Ein zusammengehöriger 26-Pfad-Source-Schritt aus zwei disjunkten eingefrorenen
 Teilen: A17 für bestehende Sprach-/Kalenderkompatibilität, B9 für die vorhandene
