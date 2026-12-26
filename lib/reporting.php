@@ -22,9 +22,10 @@ function report_record_calculation(array $record): array {
     $isOpen=$rawEnd===null || $rawEnd==='';
     $end=$isOpen ? null : report_stored_epoch($rawEnd);
     $pause=filter_var($record['pause']??0,FILTER_VALIDATE_INT);
+    $localStart=$start===null?null:booking_local_date($start);
     $result=['status'=>'invalid','error'=>null,'start'=>$start,'end'=>$end,
-        'day'=>$start===null?null:booking_local_date($start)->format('Y-m-d'),
-        'week'=>$start===null?null:booking_local_date($start)->format('o-W'),
+        'day'=>$localStart?->format('Y-m-d'),
+        'week'=>$localStart?->format('o-W'),
         'minutes'=>null,'pause'=>$pause===false?null:$pause];
     if ($start===null) { $result['error']='Startzeit ist ungültig.'; }
     elseif (!$isOpen && $end===null) { $result['error']='Endzeit ist ungültig.'; }
@@ -136,13 +137,25 @@ function report_week_bounds(string $date): array {
  * Previously rejected negative intervals/net minutes remain excluded as before.
  * A third output opts into separate work/absence conflict evidence; those
  * callers must mark affected totals unresolved without choosing either as zero.
+ * Diagnostic views may observe each checked row in source order. The observer
+ * receives copies, never a reference to the accumulated minutes or conflicts.
+ *
+ * @param null|Closure(array, array): void $observe
  */
-function report_days(array $records, ?array &$invalidRecords=null, ?array &$absenceConflicts=null): array {
+function report_days(
+    array $records,
+    ?array &$invalidRecords = null,
+    ?array &$absenceConflicts = null,
+    ?Closure $observe = null,
+): array {
     $hasDiagnostics=func_num_args()>1;
     if ($hasDiagnostics) { $invalidRecords=[]; }
     $records=array_values($records);$days=[];$events=[];
     foreach ($records as $index=>$record) {
         $result=report_record_calculation($record);
+        if ($observe !== null) {
+            $observe($record, $result);
+        }
         if ($result['status']==='invalid') {
             if ($hasDiagnostics) {
                 $invalidRecords[]=['id'=>(int)($record['id']??0),'error'=>$result['error']];

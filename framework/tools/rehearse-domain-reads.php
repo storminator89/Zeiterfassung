@@ -128,6 +128,17 @@ try {
     $ensure(count($reads->corrections()) === 1 && count($reads->workModels()) === 2);
     $ensure(array_unique(array_column($reads->history(), 'user_id')) === [1]);
 
+    $phase = 'historical week, current attendance, holiday cache and daylight savings';
+    $calendar = $reads->calendarWeek('2026-10-25');
+    $ensure($calendar['range']['start']->format('Y-m-d') === '2026-10-19'
+        && $calendar['week_overview']['days']['2026-10-25']['booked'] === 270
+        && $calendar['holidays'] === [] && $calendar['status']['expected_record'] === '9007199254740993');
+    $nextWeek = $reads->calendarWeek('2026-10-28');
+    $ensure($nextWeek['statistics'] === $calendar['statistics']
+        && $nextWeek['week_overview']['days']['2026-10-26']['absence']
+        && $nextWeek['week_overview']['days']['2026-10-28']['open']
+        && array_column($nextWeek['holidays'], 'datum') === ['2026-10-27']);
+
     $phase = 'authenticated identity, fresh role, direct-team/admin visibility';
     $refuses(fn () => $reads->period('2026-10-23', '2026-10-28', 4), AuthorizationException::class);
     $authenticate(4);
@@ -195,7 +206,7 @@ try {
     $ensure(array_intersect_key($GLOBALS, array_flip(['audit_actor', 'audit_reason', '_SESSION'])) === $globals);
     echo json_encode([
         'passed' => true,
-        'groups' => ['inactive named-connection refusal', 'status and DST/model/absence parity', 'fresh authenticated visibility',
+        'groups' => ['inactive named-connection refusal', 'status and DST/model/absence parity', 'dashboard week and holiday projection', 'fresh authenticated visibility',
             'separate team, business admin and local admin policies', 'nested transactions refused', 'unchanged source/global state'],
         'synthetic_memory_only' => true,
         'http_ui_runtime_acceptance' => false,
