@@ -92,6 +92,7 @@ try {
     $diagnosticDays = report_days($raw, $invalidRecords, $conflicts);
     $expectedSummary = home_summary($pdo, 1, $diagnosticDays, 7, new DateTimeImmutable('now', new DateTimeZone('Europe/Berlin')));
     $expectedSummary['invalid_records'] = $invalidRecords;
+    $expectedSummary['invalid_record_ids'] = [5];
     $expectedSummary['absence_conflicts'] = $conflicts;
     $expectedSummary['report_finality'] = ['all' => false, 'week' => false, 'month' => false, 'year' => false];
     $expectedSummary['total_overtime_hours'] = null;
@@ -117,7 +118,7 @@ try {
         && $byDay['2026-10-29']['records'][0]['duration_label'] === 'Ungültig'
         && $byDay['2026-10-28']['entry_count'] === 1 && $byDay['2026-10-28']['total_duration'] === '00:00'
         && $byDay['2026-10-28']['records'][0]['end_label'] === 'Läuft'
-        && $byDay['2026-10-26']['records'][0]['duration_label'] === '270 Sollminuten'
+        && $byDay['2026-10-26']['records'][0]['duration_label'] === '04:30 h Gutschrift'
         && $byDay['2026-10-23']['total_duration'] === '08:30' && $byDay['2026-10-23']['total_pause'] === 30);
 
     $phase = 'unchanged snapshot, globals and timezone';

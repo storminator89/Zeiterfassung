@@ -202,7 +202,7 @@ try {
     $phase = 'normal login and guarded persisted attendance';
     $csrf = $token($request('GET', 'login.php?setup=complete'));
     $result = $request('POST', 'login.php', ['username' => 'rehearsal.admin', 'password' => $password, '_token' => $csrf]);
-    fresh_rehearsal_require($result['status'] === 302 && $result['location'] === 'index.php');
+    fresh_rehearsal_require($result['status'] === 303 && $result['location'] === 'index.php');
     $home = $request('GET', 'index.php');
     $csrf = $token($home);
     $event = 'rehearsal-'.bin2hex(random_bytes(12));

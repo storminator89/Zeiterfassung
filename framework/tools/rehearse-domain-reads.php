@@ -94,14 +94,25 @@ try {
 
     $phase = 'own status and Berlin DST/model/absence projection parity';
     $statement = $pdo->query('SELECT id,CAST(id AS TEXT) AS id_string,startzeit,endzeit,pause,absence_kind,planned_minutes FROM zeiterfassung WHERE user_id=1 ORDER BY id DESC LIMIT 30');
+    $beforeStatus = time();
+    $status = $reads->attendanceStatus();
+    $now = $status['live_timing']['as_of_epoch'];
+    $ensure(is_int($now) && $now >= $beforeStatus && $now <= time());
     $expectedStatus = ['success' => true, 'start_metadata_version' => 1, 'records' => $statement->fetchAll(PDO::FETCH_ASSOC),
+        'live_timing' => [
+            'version' => 1, 'record_id' => '9007199254740993', 'state' => 'paused',
+            'as_of_epoch' => $now, 'started_at_epoch' => 1793170800,
+            'closed_pause_seconds' => 0, 'pause_started_at_epoch' => 1793174400,
+            'elapsed_work_seconds' => 3600,
+        ],
+        'today_progress' => null, // This open session began on an earlier Berlin day.
         'report_finality' => ['all' => false, 'week' => false, 'month' => false, 'year' => false],
         'expected_record' => '9007199254740993',
     ] + attendance_status($pdo, 1);
     $statement->closeCursor();
     // Keep the additive wire contract exact, including a binding beyond JS-safe integers.
     $ensure($expectedStatus['records'][0]['id_string'] === '9007199254740993');
-    $ensure($reads->attendanceStatus() === $expectedStatus && $expectedStatus['state'] === 'paused');
+    $ensure($status === $expectedStatus && $expectedStatus['state'] === 'paused');
     $raw = $pdo->query('SELECT * FROM zeiterfassung WHERE user_id=1 ORDER BY startzeit DESC')->fetchAll(PDO::FETCH_ASSOC);
     $ensure($reads->reportRows() === $raw);
     $period = $reads->period('2026-10-23', '2026-10-28');
@@ -118,7 +129,17 @@ try {
     $phase = 'authenticated identity, fresh role, direct-team/admin visibility';
     $refuses(fn () => $reads->period('2026-10-23', '2026-10-28', 4), AuthorizationException::class);
     $authenticate(4);
-    $ensure($reads->attendanceStatus() === ['success' => true, 'start_metadata_version' => 1, 'records' => [],
+    $beforeStatus = time();
+    $empty = $reads->attendanceStatus();
+    $now = $empty['today_progress']['as_of_epoch'];
+    $ensure(is_int($now) && $now >= $beforeStatus && $now <= time());
+    $day = booking_local_date($now)->format('Y-m-d');
+    $ensure($empty === ['success' => true, 'start_metadata_version' => 1, 'records' => [],
+        'live_timing' => null,
+        'today_progress' => [
+            'version' => 1, 'day' => $day, 'work_seconds' => 0, 'credit_seconds' => 0,
+            'target_seconds' => planned_minutes($pdo, 4, $day) * 60, 'as_of_epoch' => $now, 'advancing' => false,
+        ],
         'report_finality' => ['all' => false, 'week' => false, 'month' => false, 'year' => false],
         'expected_record' => null, 'state' => 'absent', 'record_id' => null,
     ]);

@@ -123,6 +123,11 @@ try {
 
     $phase = 'one API-owned booking, exact replay and strict pause/end';
     $startInput = ['event_id' => 'synthetic-api-start-0001', 'action' => 'start', 'user_id' => 2, 'source' => 'web:2', 'expected_record' => 999];
+    // A supplied binding must be a canonical decimal string. Reject a JSON
+    // number before starting a session, then exercise the legacy omitted form.
+    $ensure($request('POST', '/api.php/attendance', $startInput, $token)->getStatusCode() === 400
+        && SourceSnapshot::capture($observer, $mapping) === $before);
+    unset($startInput['expected_record']);
     $start = $request('POST', '/api.php/attendance', $startInput, $token);
     $started = json_decode($start->getContent(), true, 512, JSON_THROW_ON_ERROR);
     $ensure($start->getStatusCode() === 200 && $started['state'] === 'working');
