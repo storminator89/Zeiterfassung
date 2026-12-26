@@ -1,12 +1,12 @@
 /*!
-FullCalendar (Vanilla JS) v7.1.3
+FullCalendar (Vanilla JS) v7.2.0
 Docs & License: https://fullcalendar.io
 (c) 2026 Adam Shaw
 */
 (function ({ F: globalLocales }) {
     
 
-    var __zh_tw$l80 = {
+    var __zh_tw$l81 = {
         code: 'zh-tw',
         prevText: '上個',
         nextText: '下個',
@@ -21,6 +21,6 @@ Docs & License: https://fullcalendar.io
         noEventsText: '沒有任何活動',
     };
 
-    globalLocales.push(__zh_tw$l80);
+    globalLocales.push(__zh_tw$l81);
 
 })(FullCalendar.Shared);

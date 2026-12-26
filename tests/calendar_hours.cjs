@@ -6,7 +6,7 @@ class Calendar {
     constructor(element, options) { this.options = options; }
     render() {}
 }
-const window = {FullCalendar: {version: '7.1.3', Calendar}};
+const window = {FullCalendar: {version: '7.2.0', Calendar}};
 const document = {getElementById() { return {querySelectorAll: () => []}; }};
 vm.runInNewContext(fs.readFileSync('framework/public/assets/js/chrono-calendar.js', 'utf8'), {window, document});
 

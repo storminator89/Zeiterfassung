@@ -120,7 +120,7 @@ function calculateRemainingHours($workedHours, $expectedHours)
     <link rel="icon" href="assets/brand/favicon-32.png?v=chrono-q1" type="image/png">
 
     <!-- DaisyUI and Tailwind CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@3.9.4/dist/full.css" rel="stylesheet" type="text/css" />
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@3.9.4/dist/full.css" integrity="sha384-4Qs/mIQb5GwPcwji6XaJ13KKUQBHdxy1lUIOyYdw5ZtIpFffnfv+pDddDJXAISSq" crossorigin="anonymous" rel="stylesheet" type="text/css" />
     <script src="https://cdn.tailwindcss.com"></script>
 
     <!-- Font Awesome -->

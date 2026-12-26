@@ -142,7 +142,7 @@ $totalUsers = $stmt->fetch(PDO::FETCH_OBJ)->count;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= LOGIN_TITLE ?></title>
     <link rel="icon" href="assets/brand/favicon-32.png?v=chrono-q1" type="image/png">
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@3.9.4/dist/full.css" rel="stylesheet" type="text/css" />
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@3.9.4/dist/full.css" integrity="sha384-4Qs/mIQb5GwPcwji6XaJ13KKUQBHdxy1lUIOyYdw5ZtIpFffnfv+pDddDJXAISSq" crossorigin="anonymous" rel="stylesheet" type="text/css" />
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
     <style>

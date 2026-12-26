@@ -7,10 +7,10 @@ use LogicException;
 /** Reviewed local files. The application never reads a manifest from the web root. */
 final class PublicAssets
 {
-    public const string TABLER = 'assets/vendor/tabler/1.7.1/tabler.min.css';
-    public const string ICONS = 'assets/vendor/tabler-icons/3.50.0/icons.svg';
-    public const string CHART = 'assets/vendor/chartjs/4.6.1/chart.umd.min.js';
-    public const string CALENDAR = 'vendor/fullcalendar/7.1.3/';
+    public const string TABLER = 'assets/vendor/tabler/1.8.6/tabler.min.css';
+    public const string ICONS = 'assets/vendor/tabler-icons/3.62.0/icons.svg';
+    public const string CHART = 'assets/vendor/chartjs/4.6.4/chart.umd.min.js';
+    public const string CALENDAR = 'vendor/fullcalendar/7.2.0/';
 
     private const array WEB = [
         'assets/brand/app-icon-512.png' => 'c860fb7440e3aa1cc127dc7e7232cd410756c8b33823e8b52f08d903f0f89427',
@@ -24,8 +24,8 @@ final class PublicAssets
         'assets/css/main.css' => 'd293dcf9d31e0adfc0c6cda1c2f03f4c57afe325c79e223794460dc9f94c4e6f',
         'assets/css/tokens.css' => 'd4a0b55858679a731daec994141a8c11b5567ec6266432b04c653d5a71c631b2',
         'assets/css/base.css' => 'b1af34b2cddc43ec320d7c664c2e94a529057cbab0654e09d8784ccaf4ba3b5d',
-        self::TABLER => 'dcf84d7b4319c29ab33450bfe2a7bbf607458d994ef71023f7509e912cafdbd5',
-        self::ICONS => '201655260188504fa0160c0f0ae2f49a199cc71c51364bccaf984460015f1f65',
+        self::TABLER => 'cff61f9ab4757ffdaa68a7969c7a44141bd038338c4635eb07c972fc302328bc',
+        self::ICONS => 'c06b94fe646c16279301bd0c34644d406db8469cc9b9dfa2bb403b009956c7a6',
         'assets/illustrations/calendar-plan.png' => '6bf044fd0d3ce2fa6c4f85fb4b851cfb64e7df251f8e0b3f22682b2e68b03734',
         'assets/illustrations/system-access.png' => '5bdfc67370aa4fb5f1b589d70092c90afcc2411971ad475febc806b757aef9ff',
         'assets/illustrations/focus-work.png' => '39e221e534fe0e33c3d8cd004b8ef9a7d9b2417a88d68bee8de1ec8da59f39bd',
@@ -46,12 +46,12 @@ final class PublicAssets
         'assets/illustrations/scene-contactless.webp' => '12f982a5b7cb51e22fbeaf7b6dbd511ab6e0ef8e1a4311ea5da0e599c1a621bc',
         'assets/illustrations/scene-planning.webp' => '83673780b481145026dac92c0575e9364243861c104828b8ee4526343cbaa2d1',
         'assets/illustrations/scene-sign-in.webp' => 'da53c617fe28a96f6a8605230da6e8f029b75e7e27c2b962fd242c54b1a1376f',
-        'assets/css/terminal_ui.css' => 'e39c5831d2def1150020189d78d335ebc4173cd075f6c65c944e09d5c91bdeb2',
-        'assets/css/vacation_ui.css' => '08e14a53e42c3759ed04ac64c91de1a6c540cdd53ada1b9081102ac5d2875b5b',
-        'assets/css/supervisor_ui.css' => 'd232eb33c8c4c756da0b1de965d396e6a995d7e8e781a36596b63269971be0d1',
-        'assets/css/app_ui.css' => '60ff75846ddb99444589bb14a775cad1a14f565e77b65eb324e915d9490224c4',
+        'assets/css/terminal_ui.css' => 'd8d79947b8a97c50ccd1d3f37d1c97a3ad626f0f92c245875b67780a2cf1f26f',
+        'assets/css/vacation_ui.css' => '31d7877c68c2d884a98c9baa179199efda475895b161a556274bde3668bfce5c',
+        'assets/css/supervisor_ui.css' => '50d4583d2ff2661007d1b8eba493ea2f62b3e1dd82bf7563735dccc03c057ff5',
+        'assets/css/app_ui.css' => 'dcc0b25818cb250618edf6a29899ee0857311e9e712d34857060680604ead18f',
         'assets/css/chrono-records.css' => '1d8a1ab9e345e6e1e7d5635f7159d57b1358853bd50d95ee0e6120d5e67a4c4e',
-        'assets/js/chrono-calendar.js' => '5d60b0f275f3f53f167bd2c303b80cd0a97cdb40cad054bf75d5e5087590597e',
+        'assets/js/chrono-calendar.js' => '8260f7ac15f89c16458a644c9d1468b5f10096bf47bf6d336fb88cf9266e6323',
         'assets/icons/select-chevron.svg' => '50b039d536174290b67ac1265ec290596da0deab8d6a2038403496dfb7873b11',
         'assets/css/chrono-workspace.css' => '81bb7a6b315e94176e6d8ae2c203f52a325dc03c174f09354622623e2c673160',
         'assets/css/chrono-date-fields.css' => 'bfc0803f107613d360fb9f3427f6ec95b786acc586a41715b60ade644c236820',
@@ -65,26 +65,27 @@ final class PublicAssets
     ];
 
     private const array SUPERVISOR = [
-        self::CHART => '87364cc2b2a76a6684929e7d6b80b18a897794db38400caff1fcf1791c6925d2',
-        'assets/vendor/chartjs/4.6.1/LICENSE.md' => '41a84aa2caba645f966a18d9c2056b73e6d3a81d80bc0046bc0011a2634d4cce',
-        'assets/vendor/chartjs/4.6.1/LICENSE-kurkle-color.md' => '2859c50313bad2ba77b081410c477beaf92b60ca13a77a248d89859a6dd6ac81',
+        self::CHART => '372b48e7d4d88925b6209150e6089664f6fa8665bddf265d9996498c4d9f1f2f',
+        'assets/vendor/chartjs/4.6.4/provenance.json' => '43b3cb06e8f81824b61c9b0992e5bfe1e02cf427c546c7e17ae46e0e7da9dcb2',
+        'assets/vendor/chartjs/4.6.4/LICENSE.md' => '41a84aa2caba645f966a18d9c2056b73e6d3a81d80bc0046bc0011a2634d4cce',
+        'assets/vendor/chartjs/4.6.4/LICENSE-kurkle-color.md' => '89ba0032731489153d552db918b727feb05128cf9eca20092875a9ad14147671',
     ];
 
     private const array DASHBOARD = [
         self::CALENDAR.'LICENSE.md' => '000882c713ee4c9729c7eeafbebb04a98a633517c2e95f1258fc488853124df3',
-        self::CALENDAR.'all/global.js' => '14564575f16e82de18da6ccf6d21da12fdd0d0f5d50100f22daad59f2cdeb9bd',
+        self::CALENDAR.'all/global.js' => 'aa5f9e0dbe4ff296f4ac4d0b58b7cc36385a6d62acd1d34e6336e4e69d63abb6',
         self::CALENDAR.'licenses/Apache-2.0.txt' => 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
         self::CALENDAR.'licenses/preact-LICENSE' => '1fe6958409c8c257a70c587a18b6f7f412b179b456630790d30b2ec9a8e4b7d4',
         self::CALENDAR.'licenses/temporal-polyfill-LICENSE' => 'c29814b29591d08896b63870ffdd652785f5b2e3f902860645f00871b596068d',
         self::CALENDAR.'licenses/temporal-spec-LICENSE' => 'fea66f1be8df22727cd9750a85865270949107151b6414986c23ebe1929f66b3',
         self::CALENDAR.'licenses/temporal-utils-LICENSE' => 'c29814b29591d08896b63870ffdd652785f5b2e3f902860645f00871b596068d',
-        self::CALENDAR.'locales/de/global.js' => '28e51fb439c94d51ae92d27162842a7666a03c96e5d74133b5e75b566bbbbe22',
-        self::CALENDAR.'locales/zh-tw/global.js' => 'eed62343d77e5e072ac26ab84713eeebdd376b4c711c3d18c5e131acc11f07fd',
-        self::CALENDAR.'provenance.json' => '3eb6b91f243a86b4be2ab7891d8b6be8ed7b5791a2307934dca7bf735b7ed36a',
-        self::CALENDAR.'skeleton.css' => '08b1350f84d3ba970d1533a22f6f58c877d3175a68c9617d470f2421ece4a112',
-        self::CALENDAR.'themes/classic/global.js' => 'a66eb65fc730f3b662f9c1ef30f8f741c42dcfe381d089f78dac322bf4dfbd5d',
-        self::CALENDAR.'themes/classic/palette.css' => '5fa284fcef81b68bca7780f72fd110929284d0bf993b9ce5a8bffed54e3d38ee',
-        self::CALENDAR.'themes/classic/theme.css' => 'e284a8b53bc52d362d172d37fdc59fe3ae821bc11d6a85d6fab7e20bdf45f043',
+        self::CALENDAR.'locales/de/global.js' => 'bd83b03d856d4c29ea8451cb2d09b800097797b80965c0dfef52738709e9976a',
+        self::CALENDAR.'locales/zh-tw/global.js' => 'f758ac986d8c0f7354183be01c4aae386cba337193d6787fcd0e610e53a4e3f7',
+        self::CALENDAR.'provenance.json' => 'ffb291fdb1cc969ccdbe4a04d8a616188099f0ab82bed6aca62d588660027c24',
+        self::CALENDAR.'skeleton.css' => '11ccdbeabb02f09b032116d558e5e128cfe36aa0640eebce306a6f0a0438e3e7',
+        self::CALENDAR.'themes/classic/global.js' => '3de84db0d88807a691b480c42d92c0a7e9e26be7aa64e972dac714bdc8f6dbae',
+        self::CALENDAR.'themes/classic/palette.css' => '485b3f677b1d6a757b5a1ac68c546c5beaac9d0d23a85dbf87a980d34d3fe8da',
+        self::CALENDAR.'themes/classic/theme.css' => '054411844c6a9b10098aaa54213b74c05dc4f81fc718c88a9a26ae37d3a91211',
     ];
 
     public static function requireWeb(string $public): void

@@ -40,7 +40,7 @@ $attendanceLabels = ['absent' => 'Nicht angemeldet', 'working' => 'Arbeitszeit l
     <title><?= TITLE ?></title>
 
     <link rel="icon" href="assets/brand/favicon-32.png?v=chrono-q1" type="image/png">
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@3.9.4/dist/full.css" rel="stylesheet" type="text/css" />
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@3.9.4/dist/full.css" integrity="sha384-4Qs/mIQb5GwPcwji6XaJ13KKUQBHdxy1lUIOyYdw5ZtIpFffnfv+pDddDJXAISSq" crossorigin="anonymous" rel="stylesheet" type="text/css" />
     <?php if (!$strictAppUi): ?><script src="https://cdn.tailwindcss.com"></script><?php endif; ?>
     <?php if (!$strictAppUi): ?><script src="https://code.jquery.com/jquery-3.7.1.min.js"></script><?php endif; ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
