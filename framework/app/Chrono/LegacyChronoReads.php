@@ -454,60 +454,9 @@ final class LegacyChronoReads implements ChronoReads, OwnApiTimeEntryKindReads, 
     private function apiTimeEntriesSnapshot(ApiTimeEntriesQuery $query, ?string $entryKind): array
     {
         return $this->snapshot(function (PDO $pdo, LegacyUser $actor) use ($query, $entryKind): array {
-            $where = ['user_id = :user_id'];
-            $parameters = [':user_id' => $actor->getKey()];
-            foreach (['start_date' => $query->startDate, 'end_date' => $query->endDate] as $field => $date) {
-                if ($date !== null) {
-                    $where[] = 'chrono_api_booking_day(startzeit) '.($field === 'start_date' ? '>=' : '<=').' :'.$field;
-                    $parameters[':'.$field] = $date;
-                }
-            }
-            if ($query->startDate !== null || $query->endDate !== null) {
-                require_once dirname(__DIR__, 3).'/lib/api_booking_day.php';
-                api_register_booking_day($pdo);
-            }
-            if ($entryKind !== null) {
-                require_once dirname(__DIR__, 3).'/lib/api_time_entry_kind.php';
-                $where[] = \api_time_entry_kind_predicate($pdo, $entryKind);
-            }
-            require_once dirname(__DIR__, 3).'/lib/report_ordering.php';
-            report_register_start_order($pdo);
-            $predicate = implode(' AND ', $where);
-            $statement = $pdo->prepare('SELECT COUNT(*) FROM zeiterfassung WHERE '.$predicate);
-            foreach ($parameters as $name => $value) {
-                $statement->bindValue($name, $value);
-            }
-            $statement->execute();
-            $total = $statement->fetchColumn();
-            $statement->closeCursor();
+            require_once dirname(__DIR__, 3).'/lib/api_time_entries.php';
 
-            $sql = 'SELECT * FROM zeiterfassung WHERE '.$predicate.' ORDER BY chrono_report_start_epoch(startzeit) DESC, id DESC';
-            if ($query->limit !== null) {
-                $sql .= ' LIMIT :limit';
-                $parameters[':limit'] = $query->limit;
-            }
-            if ($query->offset !== null) {
-                if ($query->limit === null) {
-                    // SQLite requires LIMIT before OFFSET; -1 leaves the page unbounded.
-                    $sql .= ' LIMIT -1';
-                }
-                $sql .= ' OFFSET :offset';
-                $parameters[':offset'] = $query->offset;
-            }
-            $statement = $pdo->prepare($sql);
-            foreach ($parameters as $name => $value) {
-                // Keep the existing PDO binding and response shape. The HTTP
-                // adapter validates pagination before this read snapshot.
-                $statement->bindValue($name, $value);
-            }
-            $statement->execute();
-            $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-            $statement->closeCursor();
-
-            return ['success' => true, 'data' => $rows, 'meta' => [
-                'total' => $total, 'filtered' => count($rows),
-                'limit' => $query->limitMetadata, 'offset' => $query->offsetMetadata,
-            ] + ($entryKind === null ? [] : ['entry_kind' => $entryKind])];
+            return \api_own_time_entries_snapshot($pdo, (int) $actor->getKey(), $query, $entryKind);
         }, false);
     }
 

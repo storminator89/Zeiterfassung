@@ -13,6 +13,7 @@
 !lib/*.php
 !languages/*.php
 !framework/.htaccess
+!framework/app/Chrono/ApiTimeEntriesQuery.php
 !framework/lang/*/*.php
 !framework/app/View/ExistingUi/*.php
 assets/db/

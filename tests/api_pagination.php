@@ -11,7 +11,7 @@ function ensure_pagination(bool $condition, string $group): void
     }
 }
 
-function native_pagination_read($connection, array $query): array
+function native_pagination_read(PDO $connection, array $query): array
 {
     $_GET = $query;
     $_SERVER['QUERY_STRING'] = http_build_query($query);
@@ -26,8 +26,10 @@ function native_pagination_read($connection, array $query): array
 ensure_pagination(api_pagination([]) === ['limit' => 100, 'offset' => null]
     && api_pagination(['limit' => '0001000', 'offset' => '0002147483647']) === ['limit' => 1000, 'offset' => 2147483647]
     && api_pagination(['limit' => 0, 'offset' => 0]) === ['limit' => 0, 'offset' => 0], 'defaults, leading zeros and inclusive integer bounds');
-$noSql = new class {
-    public function prepare(string $sql): never { throw new LogicException('invalid pagination reached SQL'); }
+$noSql = new class extends PDO {
+    public function __construct() { parent::__construct('sqlite::memory:'); }
+    public function beginTransaction(): never { throw new LogicException('invalid pagination started a snapshot'); }
+    public function prepare(string $query, array $options = []): never { throw new LogicException('invalid pagination reached SQL'); }
 };
 $invalid = ['', ' ', ' 1', '1 ', '+1', '-1', '1.5', '1.0', '1e2', "1\n", 'NaN', '9223372036854775808', str_repeat('9', 128), [], ['1'], null, true, false, 1.0, -1];
 foreach (['limit' => 1000, 'offset' => 2147483647] as $field => $maximum) {
