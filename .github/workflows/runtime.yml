@@ -1,0 +1,46 @@
+name: Runtime regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5', '8.6']
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pcntl, pdo_sqlite, posix, sodium, sqlite3, xml
+          tools: composer:2.11.4
+          coverage: none
+      - name: Validate dependencies and platform
+        working-directory: framework
+        run: |
+          composer validate --strict
+          composer install --no-dev --no-interaction --prefer-dist --no-progress --no-plugins
+          composer check-platform-reqs --no-dev
+          composer audit --locked --no-dev
+      - name: Check PHP sources and compile Blade views
+        run: |
+          git ls-files -z '*.php' ':!*.blade.php' | xargs -0 -r -n 40 php -l
+          php framework/artisan view:cache
+          find framework/storage/framework/views -name '*.php' -print0 | xargs -0 -r -n 40 php -l
+          php framework/artisan view:clear
+      - name: Exercise domain, database and HTTP adapters
+        run: bash tests/regression.sh
+      - name: Check browser scripts
+        if: matrix.php == '8.6'
+        run: |
+          for file in framework/public/assets/js/*.js; do node --check "$file"; done
+          node --test tests/*.mjs tests/*.cjs
