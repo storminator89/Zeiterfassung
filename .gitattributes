@@ -1,0 +1,5 @@
+# Keep the API documentation integrity hashes stable across operating systems.
+/swagger-ui/** -text linguist-vendored
+/swagger-ui/*.LICENSE.txt -whitespace
+/swagger-ui/swagger-initializer.js text eol=lf -linguist-vendored
+/swagger-ui/index.html text eol=lf -linguist-vendored
